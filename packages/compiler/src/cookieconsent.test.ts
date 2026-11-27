@@ -109,6 +109,17 @@ describe('cookieConsentConfig', () => {
     ]);
   });
 
+  it('shows the declared lifetime of a storage entry', () => {
+    const registry = fixtureRegistry();
+    registry.artefacts.push(
+      { id: 'draft', kind: 'storage', area: 'local', key: 'draft', duration: '30d', purposes: ['essential'] },
+      { id: 'pinned', kind: 'storage', area: 'session', key: 'pinned', duration: 'persistent', purposes: ['essential'] },
+    );
+    const rows = cookieConsentConfig(registry, { revision: 1 }).language.translations.en!.preferencesModal.sections[0]!.cookieTable!.body;
+    expect(rows).toContainEqual({ name: 'draft (localStorage)', provider: 'Example GmbH', duration: '30 days', purpose: 'Running the site' });
+    expect(rows).toContainEqual({ name: 'pinned (sessionStorage)', provider: 'Example GmbH', duration: 'Until deleted', purpose: 'Running the site' });
+  });
+
   it('does not add the built-in cc_cookie row when the registry declares it', () => {
     const registry = fixtureRegistry();
     registry.artefacts.push({ id: 'consent-cookie', kind: 'cookie', name: 'cc_cookie', duration: '182d', purposes: ['essential'] });

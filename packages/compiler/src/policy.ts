@@ -36,14 +36,21 @@ function sortKeys(value: unknown): unknown {
  * Order-independent for everything whose order carries no meaning: the id-keyed
  * lists (purposes, processors, artefacts, collection points), fields within a
  * collection point (keyed by name), and the set-like lists (locales, an
- * artefact's purposes, a purpose's data categories). Any other change, including
+ * artefact's purposes, a purpose's data categories, data subjects and
+ * processors). The glossary maps are keyed objects, so their order never
+ * counts. Any other change, including
  * a typo fix in a text, changes the hash.
  */
 export function policySnapshot(registry: Registry): PolicySnapshot {
   const normalised: Registry = {
     ...registry,
     locales: sortedUnique(registry.locales),
-    purposes: sortById(registry.purposes).map((p) => ({ ...p, dataCategories: sortedUnique(p.dataCategories) })),
+    purposes: sortById(registry.purposes).map((p) => ({
+      ...p,
+      dataCategories: sortedUnique(p.dataCategories),
+      ...(p.dataSubjects === undefined ? {} : { dataSubjects: sortedUnique(p.dataSubjects) }),
+      ...(p.processors === undefined ? {} : { processors: sortedUnique(p.processors) }),
+    })),
     processors: sortById(registry.processors),
     artefacts: sortById(registry.artefacts).map((a) => ({ ...a, purposes: sortedUnique(a.purposes) })),
     collectionPoints: sortById(registry.collectionPoints).map((c) => ({

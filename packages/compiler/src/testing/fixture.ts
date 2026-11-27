@@ -1,8 +1,9 @@
+import { withRequiredStatements } from '../../../schema/src/testing/complete.ts';
 import type { Registry } from '@consent-kit/schema';
 
 /** A small but complete registry covering every artefact kind and both consent and non-consent bases. */
 export function fixtureRegistry(): Registry {
-  return {
+  return withRequiredStatements({
     version: 1,
     controller: { name: 'Example GmbH', contact: 'privacy@example.com' },
     locales: ['en', 'de'],
@@ -74,5 +75,5 @@ export function fixtureRegistry(): Registry {
         ],
       },
     ],
-  };
+  });
 }

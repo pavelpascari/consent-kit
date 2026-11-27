@@ -28,6 +28,12 @@ describe('policySnapshot', () => {
     shuffled.locales.reverse();
     shuffled.artefacts.forEach((a) => a.purposes.reverse());
     shuffled.purposes.forEach((p) => p.dataCategories.reverse());
+    const withSets = (registry: ReturnType<typeof fixtureRegistry>, order: (list: string[]) => string[]) => {
+      registry.purposes[0]!.dataSubjects = order(['customers', 'visitors']);
+      registry.purposes[0]!.processors = order(['acme-ads', 'plausible']);
+      return registry;
+    };
+    expect(policySnapshot(withSets(fixtureRegistry(), (list) => list)).hash).toBe(policySnapshot(withSets(fixtureRegistry(), (list) => list.reverse())).hash);
 
     const a = policySnapshot(fixtureRegistry());
     const b = policySnapshot(shuffled);

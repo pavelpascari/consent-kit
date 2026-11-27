@@ -40,7 +40,8 @@ type TableArtefact = CookieArtefact | StorageArtefact;
  *   An artefact with at least one consent purpose is never listed as necessary.
  * - `autoClear` and service `cookies` hold cookie artefacts only: CookieConsent
  *   cannot erase localStorage/sessionStorage/IndexedDB. Storage artefacts are
- *   listed in the cookie tables for information.
+ *   listed in the cookie tables for information, with their declared `duration`
+ *   when they have one.
  */
 export function cookieConsentConfig(registry: Registry, options: CookieConsentOptions): GeneratedCookieConsentConfig {
   const { revision } = options;
@@ -197,13 +198,14 @@ function displayName(artefact: TableArtefact): string {
 }
 
 function displayDuration(artefact: TableArtefact, strings: UiStrings): string {
-  if (artefact.kind === 'storage') {
-    return artefact.area === 'session' ? strings.duration.session : strings.duration.persistent;
+  if (artefact.kind === 'storage' && (artefact.duration === undefined || artefact.duration === 'persistent')) {
+    // Undeclared: what the browser does. Session storage ends with the tab, the other areas never expire.
+    return artefact.duration === undefined && artefact.area === 'session' ? strings.duration.session : strings.duration.persistent;
   }
   if (artefact.duration === 'session') return strings.duration.session;
-  const days = /^(\d+)d$/.exec(artefact.duration);
+  const days = /^(\d+)d$/.exec(artefact.duration ?? '');
   if (days) return `${days[1]} ${days[1] === '1' ? strings.duration.day : strings.duration.days}`;
-  return artefact.duration;
+  return artefact.duration ?? '';
 }
 
 export interface RenderModuleOptions {

@@ -1,0 +1,39 @@
+{
+  "name": "@consent-kit/guard",
+  "version": "0.0.0",
+  "description": "Browser runtime guard for consent-kit: checks cookie, storage, script and iframe writes against the registry and the visitor's consent.",
+  "type": "module",
+  "license": "MIT",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=20"
+  },
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "publishConfig": {
+    "access": "public",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      },
+      "./package.json": "./package.json"
+    }
+  },
+  "scripts": {
+    "build": "tsup",
+    "generate": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/generate-runtime.ts"
+  },
+  "dependencies": {
+    "@consent-kit/schema": "workspace:*"
+  },
+  "devDependencies": {
+    "@consent-kit/compiler": "workspace:*"
+  }
+}

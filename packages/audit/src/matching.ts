@@ -1,5 +1,5 @@
 import { guardManifest } from '@consent-kit/compiler';
-import type { GuardEntry, GuardManifest, Registry } from '@consent-kit/schema';
+import { pathCovers, type GuardEntry, type GuardManifest, type Registry } from '@consent-kit/schema';
 import type { ObservedKind } from './types.ts';
 
 /**
@@ -69,8 +69,9 @@ function safeRegExp(source: string): RegExp | null {
  * The `GuardManifest` matching contract (see its comment in @consent-kit/schema):
  *  - cookies and storage: `name` exactly, else the first `pattern` that matches the whole key;
  *  - URLs: `name` is an origin, an absolute URL prefix or a site-relative path
- *    prefix; origin must be equal and the pathname must start with the prefix's
- *    path; the longest prefix wins; `pattern` is tested against origin + pathname.
+ *    prefix; origin must be equal and the pathname must be under the prefix's
+ *    path by whole segments (`pathCovers`: "/collect" covers "/collect/x", not
+ *    "/collector"); the longest prefix wins; `pattern` is tested against origin + pathname.
  *
  * For URL kinds `key` is the absolute URL (query and hash are ignored).
  */
@@ -87,7 +88,7 @@ export function match(declared: Declared, kind: ObservedKind, key: string): Matc
         if (candidate.pattern !== undefined || candidate.name === undefined) continue;
         const relative = candidate.name.startsWith('/') && !candidate.name.startsWith('//');
         const prefix = parseUrl(relative ? declared.siteOrigin + candidate.name : candidate.name);
-        if (!prefix || prefix.origin !== url.origin || !url.pathname.startsWith(prefix.pathname)) continue;
+        if (!prefix || prefix.origin !== url.origin || !pathCovers(prefix.pathname, url.pathname)) continue;
         all.push(candidate);
         if (prefix.pathname.length > bestLength) {
           bestLength = prefix.pathname.length;

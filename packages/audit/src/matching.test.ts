@@ -96,6 +96,28 @@ describe('match: URLs', () => {
     expect(match(prefixes, 'request', 'https://api.example/health').entry?.id).toBe('whole_origin');
   });
 
+  it('matches a declared path by whole segments: /collect is not /collector', () => {
+    const declared = withManifest({
+      endpoints: [
+        { id: 'collect', name: 'https://api.example/collect', categories: [] },
+        { id: 'dir', name: 'https://api.example/dir/', categories: [] },
+        { id: 'origin', name: 'https://whole.example', categories: [] },
+        { id: 'own', name: '/api', categories: [] },
+      ],
+    });
+    const id = (url: string) => match(declared, 'request', url).entry?.id ?? null;
+    expect(id('https://api.example/collect')).toBe('collect');
+    expect(id('https://api.example/collect/x')).toBe('collect');
+    expect(id('https://api.example/collect?x=1')).toBe('collect');
+    expect(id('https://api.example/collector')).toBeNull();
+    expect(id('https://api.example/collect-evil')).toBeNull();
+    expect(id('https://api.example/dir/x')).toBe('dir');
+    expect(id('https://api.example/dir')).toBeNull();
+    expect(id('https://whole.example/any/path')).toBe('origin');
+    expect(id(`${SITE}/api/items`)).toBe('own');
+    expect(id(`${SITE}/apiary`)).toBeNull();
+  });
+
   it('tests a pattern against origin + pathname, after the prefixes', () => {
     const patterns = withManifest({ scripts: [{ id: 'cdn', pattern: '^https://cdn\\d+\\.example/lib/', categories: [] }] });
     expect(match(patterns, 'script', 'https://cdn7.example/lib/a.js?x=1').entry?.id).toBe('cdn');

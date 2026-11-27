@@ -1,6 +1,6 @@
 import { isMaterial } from '@consent-kit/schema';
 import type { Artefact, Change, ChangeKind, LawfulBasis, LocalizedText, Registry, RegistryDiff } from '@consent-kit/schema';
-import { BASIS_ORDER, createCollector, createDoc, resolveLocales, type CommonOptions, type Doc, type GeneratedDocuments, type Labels, type Meta, type Shared } from './context.ts';
+import { BASIS_ORDER, createCollector, createDoc, resolveLocales, type CommonOptions, type Doc, type GeneratedDocuments, type Meta, type Shared } from './context.ts';
 import { jsonFile, mdCode, sortKeys } from './internal.ts';
 import { checkOverrides } from './phrases/phrases.ts';
 
@@ -11,9 +11,7 @@ export interface ChangelogSource {
   previousPolicyHash?: string;
 }
 
-export interface ChangelogOptions extends CommonOptions, ChangelogSource {
-  labels?: Labels;
-}
+export interface ChangelogOptions extends CommonOptions, ChangelogSource {}
 
 /** What visitors are told about one release, in one locale. Feeds the "what changed" page and the re-ask prompt. */
 export interface ChangelogEntry {
@@ -56,6 +54,13 @@ type Topic =
   | 'collection_removed'
   | 'collection_changed'
   | 'locales_changed'
+  | 'contacts_changed'
+  | 'glossary_changed'
+  | 'special_category_changed'
+  | 'adm_changed'
+  | 'data_subjects_changed'
+  | 'purpose_recipient_added'
+  | 'purpose_recipient_removed'
   | 'other';
 
 /** Which sentence tells visitors about each kind of change. Exhaustive: a new change kind does not compile without one. */
@@ -66,6 +71,31 @@ export const CHANGE_TOPICS: Readonly<Record<ChangeKind, Topic>> = {
   'registry.default_locale_changed': 'locales_changed',
   'registry.unclassified_changed': 'other',
   'controller.changed': 'controller_changed',
+  'controller.dpo_changed': 'contacts_changed',
+  'controller.supervisory_authority_changed': 'contacts_changed',
+  'controller.eu_representative_changed': 'contacts_changed',
+  'registry.security_measures_changed': 'other',
+
+  'data_category.added': 'editorial',
+  'data_category.removed': 'editorial',
+  'data_category.title_changed': 'glossary_changed',
+  'data_category.title_formatting_changed': 'editorial',
+  'data_category.title_locale_added': 'editorial',
+  'data_category.title_locale_removed': 'editorial',
+  'data_category.special_flagged': 'special_category_changed',
+  'data_category.special_unflagged': 'special_category_changed',
+  'data_subject_category.added': 'editorial',
+  'data_subject_category.removed': 'editorial',
+  'data_subject_category.title_changed': 'glossary_changed',
+  'data_subject_category.title_formatting_changed': 'editorial',
+  'data_subject_category.title_locale_added': 'editorial',
+  'data_subject_category.title_locale_removed': 'editorial',
+  'retention_event.added': 'editorial',
+  'retention_event.removed': 'editorial',
+  'retention_event.description_changed': 'glossary_changed',
+  'retention_event.description_formatting_changed': 'editorial',
+  'retention_event.description_locale_added': 'editorial',
+  'retention_event.description_locale_removed': 'editorial',
 
   'purpose.added': 'purpose_added',
   'purpose.removed': 'purpose_removed',
@@ -86,6 +116,21 @@ export const CHANGE_TOPICS: Readonly<Record<ChangeKind, Topic>> = {
   'purpose.retention_reformatted': 'editorial',
   'purpose.default_granted': 'default_changed',
   'purpose.default_denied': 'default_changed',
+  'purpose.legitimate_interest_added': 'purpose_text_changed',
+  'purpose.legitimate_interest_removed': 'purpose_text_changed',
+  'purpose.legitimate_interest_changed': 'purpose_text_changed',
+  'purpose.legitimate_interest_formatting_changed': 'editorial',
+  'purpose.legitimate_interest_locale_added': 'editorial',
+  'purpose.legitimate_interest_locale_removed': 'editorial',
+  'purpose.adm_declared_none': 'adm_changed',
+  'purpose.adm_introduced': 'adm_changed',
+  'purpose.adm_changed': 'adm_changed',
+  'purpose.adm_removed': 'adm_changed',
+  'purpose.data_subject_added': 'data_subjects_changed',
+  'purpose.data_subject_removed': 'data_subjects_changed',
+  'purpose.processor_added': 'purpose_recipient_added',
+  'purpose.processor_removed': 'purpose_recipient_removed',
+  'purpose.processors_stated': 'editorial',
   'purpose.unclassified_changed': 'other',
 
   'processor.added': 'processor_added',
@@ -97,6 +142,7 @@ export const CHANGE_TOPICS: Readonly<Record<ChangeKind, Topic>> = {
   'processor.country_changed': 'processor_transfer_changed',
   'processor.transfer_changed': 'processor_transfer_changed',
   'processor.first_party_changed': 'processor_changed',
+  'processor.role_changed': 'processor_changed',
   'processor.metadata_changed': 'processor_changed',
   'processor.unclassified_changed': 'processor_changed',
 
@@ -130,10 +176,20 @@ export const CHANGE_TOPICS: Readonly<Record<ChangeKind, Topic>> = {
   'storage.matcher_broadened': 'artefact_changed',
   'storage.matcher_narrowed': 'artefact_changed',
   'storage.area_changed': 'artefact_changed',
+  'storage.duration_longer': 'artefact_changed',
+  'storage.duration_shorter': 'artefact_changed',
+  'storage.duration_changed': 'artefact_changed',
+  'storage.duration_reformatted': 'editorial',
+  'storage.duration_declared': 'artefact_changed',
+  'storage.duration_removed': 'artefact_changed',
 
   'collection_point.added': 'collection_added',
   'collection_point.removed': 'collection_removed',
   'collection_point.description_changed': 'collection_changed',
+  'collection_point.title_changed': 'collection_changed',
+  'collection_point.title_formatting_changed': 'editorial',
+  'collection_point.title_locale_added': 'editorial',
+  'collection_point.title_locale_removed': 'editorial',
   'collection_point.unclassified_changed': 'collection_changed',
   'collection_field.added': 'collection_added',
   'collection_field.removed': 'collection_removed',
@@ -145,11 +201,18 @@ export const CHANGE_TOPICS: Readonly<Record<ChangeKind, Topic>> = {
   'collection_field.notice_formatting_changed': 'editorial',
   'collection_field.notice_locale_added': 'editorial',
   'collection_field.notice_locale_removed': 'editorial',
+  'collection_field.provision_stated': 'collection_changed',
+  'collection_field.provision_changed': 'collection_changed',
+  'collection_field.consequence_changed': 'collection_changed',
+  'collection_field.consequence_formatting_changed': 'editorial',
+  'collection_field.consequence_locale_added': 'editorial',
+  'collection_field.consequence_locale_removed': 'editorial',
   'collection_field.unclassified_changed': 'collection_changed',
 };
 
 /** Change kinds whose path ends in the locale of the one text that changed. */
-const PER_LOCALE_TEXT = /^(purpose\.(title|description)|artefact\.description|collection_field\.notice)_(changed|formatting_changed|locale_added|locale_removed)$/;
+const PER_LOCALE_TEXT =
+  /^(purpose\.(title|description|legitimate_interest)|artefact\.description|collection_point\.title|collection_field\.(notice|consequence)|data_category\.title|data_subject_category\.title|retention_event\.description)_(changed|formatting_changed|locale_added|locale_removed)$/;
 
 /** Topics that already name a purpose, or concern every purpose: no "purposes affected" suffix. */
 const NO_SUFFIX: ReadonlySet<Topic> = new Set<Topic>([
@@ -164,6 +227,13 @@ const NO_SUFFIX: ReadonlySet<Topic> = new Set<Topic>([
   'default_changed',
   'controller_changed',
   'locales_changed',
+  'contacts_changed',
+  'glossary_changed',
+  'special_category_changed',
+  'adm_changed',
+  'data_subjects_changed',
+  'purpose_recipient_added',
+  'purpose_recipient_removed',
   'other',
 ]);
 
@@ -224,6 +294,18 @@ function sentence(doc: Doc, change: Change): string {
     case 'default_changed':
       text = t('change.default_changed', { purpose: purposeTitle() });
       break;
+    case 'adm_changed':
+      text = t('change.adm_changed', { purpose: purposeTitle() });
+      break;
+    case 'data_subjects_changed':
+      text = t('change.data_subjects_changed', { purpose: purposeTitle() });
+      break;
+    case 'purpose_recipient_added':
+    case 'purpose_recipient_removed': {
+      const processorId = String(change.after ?? change.before);
+      text = t(`change.${topic}`, { purpose: purposeTitle(), processor: doc.processor(processorId)?.name ?? processorId });
+      break;
+    }
     case 'processor_added':
       text = t('change.processor_added', { processor: processorName() });
       break;

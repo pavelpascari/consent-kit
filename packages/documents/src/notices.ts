@@ -1,4 +1,4 @@
-import type { LawfulBasis } from '@consent-kit/schema';
+import type { LawfulBasis, Provision } from '@consent-kit/schema';
 import type { Doc } from './context.ts';
 import { compareStrings, jsonFile, sortById } from './internal.ts';
 
@@ -13,6 +13,11 @@ export interface FieldNotice {
   /** Only for `consent_checkbox`, and always false: consent is never pre-ticked. */
   preChecked?: false;
   required: boolean;
+  /** Whether the data must be provided (Art. 13(2)(e) GDPR), in the registry's terms and in words. Null when the registry does not say. */
+  provision: Provision | null;
+  provisionLabel: string | null;
+  /** What happens if the data is not provided, when the registry says. */
+  consequence: string | null;
   text: string;
   /** `registry`: the field's own `notice`. `generated`: written from the purpose with the phrase library. */
   source: 'registry' | 'generated';
@@ -30,6 +35,7 @@ export function fieldNotices(doc: Doc): string {
     for (const field of [...point.fields].sort((a, b) => compareStrings(a.name, b.name))) {
       const purpose = doc.purpose(field.purpose);
       if (!purpose) continue;
+      if (field.provision === undefined) doc.missing(`collectionPoints.${point.id}.fields.${field.name}.provision`, t('slot.provision_requirement'));
       const consent = purpose.basis === 'consent';
       const own = doc.text(field.notice);
       let text: string;
@@ -53,6 +59,9 @@ export function fieldNotices(doc: Doc): string {
         kind: consent ? 'consent_checkbox' : 'notice',
         ...(consent ? { preChecked: false as const } : {}),
         required: field.required === true,
+        provision: field.provision ?? null,
+        provisionLabel: field.provision === undefined ? null : t(`provision.${field.provision}`),
+        consequence: doc.text(field.consequence) ?? null,
         text: text.replace(/\s+/g, ' ').trim(),
         source: own !== undefined ? 'registry' : 'generated',
       };

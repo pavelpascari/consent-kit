@@ -12,47 +12,104 @@ function link(url: string | undefined): string {
   return url === undefined ? '—' : `<${url}>`;
 }
 
-function controllerBlock(doc: Doc): string[] {
+/** Name, address and contact of the controller, as one Markdown paragraph. Reports a missing address. */
+export function controllerBlock(doc: Doc): string[] {
   const { controller } = doc.registry;
   if (controller.address === undefined) {
     doc.gap({
       code: 'controller_address_missing',
       severity: 'advisory',
       subject: 'controller.address',
-      message: 'The controller has no postal address in the registry; documents print the name and contact only.',
+      message: 'The controller has no postal address in the registry; documents print the name and contact only. Add "address" under controller.',
     });
   }
-  const lines = [`**${controller.name}**`, ...(controller.address === undefined ? [] : [controller.address]), doc.t('common.contact', { contact: controller.contact })];
+  return contactBlock(doc, controller);
+}
+
+/** A party as one Markdown paragraph: name in bold, then address and contact where given. */
+export function contactBlock(doc: Doc, party: { name?: string; address?: string; contact?: string; url?: string }): string[] {
+  const lines = [
+    ...(party.name === undefined ? [] : [`**${party.name}**`]),
+    ...(party.address === undefined ? [] : [party.address]),
+    ...(party.contact === undefined ? [] : [doc.t('common.contact', { contact: party.contact })]),
+    ...(party.url === undefined ? [] : [`<${party.url}>`]),
+  ];
   return [lines.join('  \n'), ''];
+}
+
+/** The data protection officer, under `heading`: nothing when the registry says there is none. */
+export function dpoBlock(doc: Doc, heading: string): string[] {
+  const { dpo } = doc.registry.controller;
+  if (dpo === false) return [];
+  if (dpo === undefined) return [heading, '', `> ${doc.missing('controller.dpo', doc.t('slot.dpo'))}`, ''];
+  return [heading, '', ...contactBlock(doc, dpo)];
 }
 
 function purposeBlock(doc: Doc, purpose: Purpose): string[] {
   const { t } = doc;
+  const categories = [...purpose.dataCategories].sort();
   const out = [`#### ${doc.text(purpose.title) ?? purpose.id}`, '', doc.text(purpose.description) ?? '', ''];
-  out.push(`- ${t('policy.purpose.data_categories')}: ${[...purpose.dataCategories].sort().map((category) => doc.dataCategory(category)).join(', ')}`);
+  out.push(`- ${t('policy.purpose.data_categories')}: ${categories.map((category) => doc.dataCategory(category)).join(', ')}`);
+  const special = categories.filter((category) => doc.specialCategory(category));
+  if (special.length > 0) out.push(`- ${t('policy.purpose.special_categories')}: ${special.map((category) => doc.dataCategory(category)).join(', ')}`);
   out.push(`- ${t('policy.purpose.retention')}: ${doc.retention(purpose.retention)}`);
   const recipients = doc.recipientsOf(purpose.id);
   if (recipients.length > 0) {
     out.push(`- ${t('policy.purpose.recipients')}: ${recipients.map((processor) => processor.name).join(', ')}`);
-  } else {
-    doc.gap({
-      code: 'purpose_recipients_unknown',
-      severity: 'advisory',
-      subject: `purposes.${purpose.id}`,
-      message: `No artefact binds a third-party processor to the purpose "${purpose.id}", so its recipients cannot be derived. The registry cannot say whether none exist or they are undeclared (for example for data from a form).`,
-      proposedField: 'purposes[].processors (processor ids; [] states that there are none)',
-    });
+  } else if (doc.recipientsStated(purpose)) {
+    out.push(`- ${t('policy.purpose.recipients')}: ${t('common.none')}`);
   }
   if (purpose.basis === 'legitimate_interest') {
     const title = doc.text(purpose.title) ?? purpose.id;
-    const interest = doc.slot(`legitimate_interest.${purpose.id}`, () => t('slot.legitimate_interest', { purpose: title }), true);
-    if (interest.state === 'filled') out.push(`- ${t('policy.purpose.legitimate_interest')}: ${interest.text}`);
-    if (interest.state === 'missing') {
-      out.push(`- ${t('policy.purpose.legitimate_interest')}: **${interest.marker}** \`slot: legitimate_interest.${purpose.id}\``);
-    }
+    const interest = doc.text(purpose.legitimateInterest) ?? doc.missing(`purposes.${purpose.id}.legitimateInterest`, t('slot.legitimate_interest', { purpose: title }));
+    out.push(`- ${t('policy.purpose.legitimate_interest')}: ${interest}`);
   }
   out.push('');
   return out;
+}
+
+/** Art. 13(2)(f): what the purposes declare about automated decision-making. */
+function admSection(doc: Doc): string[] {
+  const { t } = doc;
+  const out: string[] = [];
+  const purposes = doc.purposes();
+  const unstated = purposes.filter((purpose) => purpose.automatedDecisionMaking === undefined);
+  const using = purposes.filter((purpose) => purpose.automatedDecisionMaking !== undefined && purpose.automatedDecisionMaking !== false);
+  if (using.length > 0) {
+    out.push(t('policy.adm.intro'), '');
+    for (const purpose of using) {
+      const adm = purpose.automatedDecisionMaking;
+      if (adm === undefined || adm === false) continue;
+      out.push(`#### ${doc.text(purpose.title) ?? purpose.id}`, '');
+      out.push(`- ${t('policy.adm.logic')}: ${doc.text(adm.logic) ?? ''}`, `- ${t('policy.adm.consequences')}: ${doc.text(adm.consequences) ?? ''}`, '');
+    }
+  }
+  for (const purpose of unstated) {
+    out.push(`> ${doc.missing(`purposes.${purpose.id}.automatedDecisionMaking`, t('slot.automated_decision_making'))}`, '');
+  }
+  // "None" and "no other" are only said when every purpose that could contradict it has spoken.
+  if (unstated.length === 0) out.push(using.length === 0 ? t('policy.adm.none') : t('policy.adm.none_other'), '');
+  return out;
+}
+
+/** Art. 13(2)(e): for every collected field, whether it must be provided and what happens otherwise. */
+function provisionSection(doc: Doc): string[] {
+  const { t } = doc;
+  const rows: string[][] = [];
+  for (const point of sortById(doc.registry.collectionPoints)) {
+    for (const field of [...point.fields].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
+      const subject = `collectionPoints.${point.id}.fields.${field.name}`;
+      rows.push([
+        doc.text(point.title) ?? `\`${point.id}\``,
+        `\`${field.name}\``,
+        doc.purposeTitle(field.purpose),
+        field.provision === undefined ? doc.missing(`${subject}.provision`, t('slot.provision_requirement')) : t(`provision.${field.provision}`),
+        doc.text(field.consequence) ?? '—',
+      ]);
+    }
+  }
+  if (rows.length === 0) return [];
+  return [t('policy.provision.intro'), '', ...mdTable([t('table.form'), t('table.field'), t('table.purpose'), t('table.provision'), t('table.consequence')], rows), ''];
 }
 
 /** The privacy policy (Art. 13 GDPR) of one locale, as Markdown. */
@@ -66,21 +123,20 @@ export function privacyPolicy(doc: Doc, links: PolicyLinks): string {
     body.push(`## ${section}. ${title}`, '');
   };
 
-  body.push(...doc.slotBlock('intro', () => '', false));
+  body.push(...doc.slotBlock('intro'));
 
   heading(t('policy.controller.heading'));
   body.push(t('policy.controller.body'), '', ...controllerBlock(doc));
 
-  const representative = doc.slot('representative', () => '', false);
-  if (representative.state === 'filled') {
+  const representative = registry.controller.euRepresentative;
+  if (representative !== undefined) {
     heading(t('policy.representative.heading'));
-    body.push(representative.text, '');
+    body.push(...contactBlock(doc, representative));
   }
 
-  const dpo = doc.slotBlock('dpo', () => t('slot.dpo'), true);
-  if (dpo.length > 0) {
-    heading(t('policy.dpo.heading'));
-    body.push(...dpo);
+  if (registry.controller.dpo !== false) {
+    section += 1;
+    body.push(...dpoBlock(doc, `## ${section}. ${t('policy.dpo.heading')}`));
   }
 
   heading(t('policy.purposes.heading'));
@@ -145,22 +201,23 @@ export function privacyPolicy(doc: Doc, links: PolicyLinks): string {
   }
 
   heading(t('policy.complaint.heading'));
-  body.push(t('policy.complaint.body'), '', ...doc.slotBlock('supervisory_authority', () => t('slot.supervisory_authority'), true));
-
-  const adm = doc.slotBlock('automated_decision_making', () => t('slot.automated_decision_making'), true);
-  if (adm.length > 0) {
-    heading(t('policy.adm.heading'));
-    body.push(...adm);
+  body.push(t('policy.complaint.body'), '');
+  const authority = registry.controller.supervisoryAuthority;
+  if (authority === undefined) {
+    body.push(`> ${doc.missing('controller.supervisoryAuthority', t('slot.supervisory_authority'))}`, '');
+  } else {
+    body.push(t('policy.complaint.authority'), '', ...contactBlock(doc, authority));
   }
 
-  if (registry.collectionPoints.length > 0) {
-    const provision = doc.slotBlock('provision_requirement', () => t('slot.provision_requirement'), true);
-    if (provision.length > 0) {
-      heading(t('policy.provision.heading'));
-      body.push(...provision);
-    }
+  heading(t('policy.adm.heading'));
+  body.push(...admSection(doc));
+
+  const provision = provisionSection(doc);
+  if (provision.length > 0) {
+    heading(t('policy.provision.heading'));
+    body.push(...provision);
   }
 
-  body.push(...doc.slotBlock('outro', () => '', false));
+  body.push(...doc.slotBlock('outro'));
   return doc.markdown(body);
 }

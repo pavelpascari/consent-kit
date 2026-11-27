@@ -22,6 +22,25 @@ describe('changelogEntry', () => {
     for (const topic of new Set(Object.values(CHANGE_TOPICS))) expect(PHRASES).toHaveProperty([`change.${topic}`]);
   });
 
+  it('has sentences for the statements the registry holds for the documents', () => {
+    const { entries, diff } = entry((registry) => {
+      registry.controller.dpo = { contact: 'dpo@example.com' };
+      purpose(registry, 'contact').processors = ['plausible'];
+      purpose(registry, 'contact').dataSubjects = ['visitors', 'customers'];
+      purpose(registry, 'analytics').automatedDecisionMaking = { logic: { en: 'A score.', de: 'Ein Score.' }, consequences: { en: 'Refusal.', de: 'Ablehnung.' } };
+      registry.dataCategories = { email: { title: { en: 'Email address', de: 'E-Mail-Adresse' }, special: true } };
+    });
+    expect(diff.reconsentRequired).toBe(true);
+    expect(entries.en?.material).toEqual([
+      'The details of the data protection officer, the supervisory authority or our representative in the European Union changed.',
+      'The classification of a category of data as a special category of personal data (Art. 9 GDPR) changed.',
+      '“Analytics”: the information on automated decision-making changed.',
+      '“Contact requests”: the groups of people whose data we process changed.',
+      '“Contact requests”: Plausible Insights OÜ now also receives data.',
+    ]);
+    expect(entries.de?.material).toContain('„Kontaktanfragen“: Plausible Insights OÜ erhält nun ebenfalls Daten.');
+  });
+
   it('tells visitors about a material change to a consent purpose and that they are asked again', () => {
     const { files, entries, diff } = entry((registry) => {
       purpose(registry, 'analytics').retention = '365d';

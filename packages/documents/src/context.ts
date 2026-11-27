@@ -16,13 +16,13 @@ import {
 
 export type DocumentId = 'privacy-policy' | 'cookies' | 'ropa' | 'processors' | 'field-notices' | 'changelog-entry';
 
-/** A hand-written text per registry locale, or `false`: "does not apply to us, leave the section out" (not for `legitimate_interest.*` and `data_subjects.*`, which are always owed). */
+/** A hand-written text per registry locale, or `false`: leave it out. */
 export type SlotValue = LocalizedText | false;
 
 /**
- * Hand-written texts, by slot id. Fixed ids: `intro`, `outro`, `dpo`, `representative`,
- * `supervisory_authority`, `automated_decision_making`, `provision_requirement`,
- * `security_measures`. Per purpose: `legitimate_interest.<purpose id>`, `data_subjects.<purpose id>`.
+ * Hand-written, free-form texts, by slot id: `intro` (before the first section of the privacy
+ * policy) and `outro` (after the last). Both are optional. Everything else a document states
+ * comes from the registry.
  */
 export type Slots = Readonly<Record<string, SlotValue>>;
 
@@ -46,24 +46,25 @@ export interface CommonOptions {
 
 export type GapSeverity = 'required' | 'advisory';
 
-/** Something a document needed that neither the registry nor the options supplied. */
+/** Something a document needed that the registry does not state. */
 export interface Gap {
   code:
-    | 'slot_missing'
+    /** A statement the validator requires is absent: only possible for a registry that was not validated. */
+    | 'registry_statement_missing'
     | 'locale_unsupported'
     | 'controller_address_missing'
     | 'data_category_label_missing'
+    | 'data_subject_label_missing'
     | 'retention_event_label_missing'
     | 'purpose_recipients_unknown'
     | 'processor_dpa_missing'
+    | 'security_measures_missing'
     | 'storage_lifetime_undeclared';
   /** `required`: the document is incomplete without it. `advisory`: it reads worse or may be incomplete. */
   severity: GapSeverity;
-  /** What is missing, as a path: `slots.dpo`, `controller.address`, `labels.dataCategories.email`. */
+  /** The registry field that would close the gap, as a path: `controller.address`, `dataCategories.email`, `purposes.contact.processors`. */
   subject: string;
   message: string;
-  /** The registry field that would close the gap for good, when there is none today. */
-  proposedField?: string;
   documents: DocumentId[];
   locales: string[];
 }
@@ -87,7 +88,7 @@ export interface OverrideInEffect {
 }
 
 export interface ReportError {
-  code: 'unreviewed_phrases' | 'override_rejected' | 'unknown_slot' | 'slot_not_optional' | 'unknown_locale';
+  code: 'unreviewed_phrases' | 'override_rejected' | 'unknown_slot' | 'unknown_locale';
   message: string;
 }
 
@@ -108,7 +109,7 @@ export interface DocumentsReport {
   /** Overrides that could not be applied; the library text was used instead. */
   rejectedOverrides: RejectedPhraseOverride[];
   gaps: Gap[];
-  slots: { filled: string[]; notApplicable: string[]; missing: string[] };
+  slots: { filled: string[]; notApplicable: string[] };
 }
 
 export interface GeneratedDocuments {
@@ -121,7 +122,7 @@ export interface GeneratedDocuments {
 export interface Collector {
   gap(gap: Omit<Gap, 'documents' | 'locales'>, document: DocumentId, locale: string): void;
   uses(files: readonly string[], uses: readonly PhraseUse[]): void;
-  slot(id: string, state: 'filled' | 'notApplicable' | 'missing'): void;
+  slot(id: string, state: 'filled' | 'notApplicable'): void;
   error(error: ReportError): void;
   report(base: Pick<DocumentsReport, 'policyHash' | 'locales' | 'skippedLocales' | 'rejectedOverrides'>, requireReviewed: boolean): DocumentsReport;
 }
@@ -129,7 +130,7 @@ export interface Collector {
 export function createCollector(): Collector {
   const gaps = new Map<string, Gap>();
   const phrases = new Map<string, { use: PhraseUse; files: Set<string> }>();
-  const slots = new Map<string, Set<'filled' | 'notApplicable' | 'missing'>>();
+  const slots = new Map<string, Set<'filled' | 'notApplicable'>>();
   const errors: ReportError[] = [];
 
   return {
@@ -179,7 +180,7 @@ export function createCollector(): Collector {
           message: `${unreviewedPhrases.length} phrase text(s) in use have not been legally reviewed`,
         });
       }
-      const slotsWith = (state: 'filled' | 'notApplicable' | 'missing') =>
+      const slotsWith = (state: 'filled' | 'notApplicable') =>
         [...slots].filter(([, states]) => states.has(state)).map(([id]) => id).sort(compareStrings);
       return {
         ok: allErrors.length === 0,
@@ -194,26 +195,15 @@ export function createCollector(): Collector {
         gaps: [...gaps.values()]
           .map((gap) => ({ ...gap, documents: [...gap.documents].sort(compareStrings), locales: [...gap.locales].sort(compareStrings) }))
           .sort((a, b) => compareStrings(a.severity, b.severity) * -1 || compareStrings(a.code, b.code) || compareStrings(a.subject, b.subject)),
-        slots: { filled: slotsWith('filled'), notApplicable: slotsWith('notApplicable'), missing: slotsWith('missing') },
+        slots: { filled: slotsWith('filled'), notApplicable: slotsWith('notApplicable') },
       };
     },
   };
 }
 
-/** Human labels the registry has no field for. */
-export interface Labels {
-  /** Data category id → name per locale, e.g. `ip_address: { en: 'IP address', de: 'IP-Adresse' }`. */
-  dataCategories?: Readonly<Record<string, LocalizedText>>;
-  /** Retention event id → what happens, e.g. `closed: { en: 'the report is closed', de: 'Abschluss der Meldung' }`. */
-  retentionEvents?: Readonly<Record<string, LocalizedText>>;
-}
-
 export interface DocInputs extends CommonOptions {
   slots?: Slots;
-  labels?: Labels;
 }
-
-export type SlotResult = { state: 'filled'; text: string } | { state: 'not_applicable' } | { state: 'missing'; marker: string };
 
 export const BASIS_ORDER: readonly LawfulBasis[] = ['consent', 'contract', 'legal_obligation', 'legitimate_interest', 'vital_interests', 'public_task'];
 
@@ -227,7 +217,6 @@ export interface Meta {
   phraseLibrary: string;
   phraseOverrides: string | null;
   slots: string | null;
-  labels: string | null;
   /** Ids of the phrases in this document that have not been legally reviewed. */
   unreviewedPhrases: string[];
   /** The visible "unreviewed draft" stamp, or null when every phrase used is reviewed. */
@@ -250,22 +239,31 @@ export interface Doc {
   purpose(id: string): Purpose | undefined;
   purposeTitle(id: string): string;
   processor(id: string | undefined): Processor | undefined;
-  /** Third-party processors (not `firstParty`) bound to a purpose through its artefacts, by id. */
+  /** Third-party processors (not `firstParty`) of a purpose: those of its artefacts and those it lists under `processors`, by id. */
   recipientsOf(purposeId: string): Processor[];
+  /** False when a purpose has no recipient and does not say so with `processors: []`. Reports the gap. */
+  recipientsStated(purpose: Purpose): boolean;
   purposesOf(processorId: string): Purpose[];
   processorName(processor: Processor): string;
   country(code: string): string;
   outsideEea(processor: Processor): boolean;
   /** The transfer safeguard in words; "not applicable" inside the EU/EEA. */
   safeguard(processor: Processor): string;
-  /** A data category as Markdown (`plain: false`) or plain text: its label, or its registry id. */
+  /** A data category as Markdown (`plain: false`) or plain text: its name from `dataCategories`, or its registry id. */
   dataCategory(id: string, plain?: boolean): string;
+  /** True when `dataCategories` flags the category as a special category (Art. 9 GDPR). */
+  specialCategory(id: string): boolean;
+  /** A category of data subjects: its name from `dataSubjectCategories`, or its registry id. */
+  dataSubject(id: string, plain?: boolean): string;
   retention(value: string): string;
   days(count: number): string;
-  /** A hand-written slot. `describe` words the TODO marker for a missing required slot. */
-  slot(id: string, describe: () => string, required: boolean): SlotResult;
-  /** A slot as Markdown paragraphs: its text, a TODO block, or nothing. */
-  slotBlock(id: string, describe: () => string, required: boolean): string[];
+  /** A hand-written slot as Markdown paragraphs: its text, or nothing. */
+  slotBlock(id: string): string[];
+  /**
+   * For a statement the validator requires and this registry lacks: reports a required gap at
+   * `subject` (a registry path) and returns the visible TODO marker to print in its place.
+   */
+  missing(subject: string, what: string): string;
   /** Wraps the body with the reproducibility comment, the unreviewed stamp and the version footer. */
   markdown(body: readonly string[], footer?: readonly string[]): string;
   /** `_meta` for a JSON document. Call it after every phrase of the document has been used. */
@@ -299,7 +297,6 @@ export function createDoc(shared: Shared, id: DocumentId, locale: string, phrase
     phraseLibrary: phraseLibraryHash().slice(0, 12),
     phraseOverrides: inputHash(inputs.phraseOverrides),
     slots: inputHash(inputs.slots),
-    labels: inputHash(inputs.labels),
   });
 
   const doc: Doc = {
@@ -316,13 +313,27 @@ export function createDoc(shared: Shared, id: DocumentId, locale: string, phrase
     purposeTitle: (purposeId) => text(purposeById.get(purposeId)?.title) ?? purposeId,
     processor: (processorId) => (processorId === undefined ? undefined : processorById.get(processorId)),
     recipientsOf(purposeId) {
-      const ids = sortedUnique(
-        registry.artefacts.filter((artefact) => artefact.purposes.includes(purposeId) && artefact.processor !== undefined).map((artefact) => artefact.processor as string),
-      );
+      const ids = sortedUnique([
+        ...registry.artefacts.filter((artefact) => artefact.purposes.includes(purposeId) && artefact.processor !== undefined).map((artefact) => artefact.processor as string),
+        ...(purposeById.get(purposeId)?.processors ?? []),
+      ]);
       return ids.map((processorId) => processorById.get(processorId)).filter((processor): processor is Processor => processor !== undefined && processor.firstParty !== true);
     },
+    recipientsStated(purpose) {
+      if (purpose.processors !== undefined || doc.recipientsOf(purpose.id).length > 0) return true;
+      gap({
+        code: 'purpose_recipients_unknown',
+        severity: 'advisory',
+        subject: `purposes.${purpose.id}.processors`,
+        message: `The purpose "${purpose.id}" has no recipient: no artefact binds a third-party processor to it and it lists none. Add "processors: []" to the purpose to state that there are none, or list the processors that receive its data (for example the email provider behind a form).`,
+      });
+      return false;
+    },
     purposesOf(processorId) {
-      const ids = sortedUnique(registry.artefacts.filter((artefact) => artefact.processor === processorId).flatMap((artefact) => artefact.purposes));
+      const ids = sortedUnique([
+        ...registry.artefacts.filter((artefact) => artefact.processor === processorId).flatMap((artefact) => artefact.purposes),
+        ...purposes.filter((purpose) => (purpose.processors ?? []).includes(processorId)).map((purpose) => purpose.id),
+      ]);
       return ids.map((purposeId) => purposeById.get(purposeId)).filter((purpose): purpose is Purpose => purpose !== undefined);
     },
     processorName: (processor) =>
@@ -335,63 +346,65 @@ export function createDoc(shared: Shared, id: DocumentId, locale: string, phrase
       return processor.transferMechanism === undefined ? t('common.not_declared') : t(`transfer.${processor.transferMechanism}`);
     },
     dataCategory(categoryId, plain = false) {
-      const label = inputs.labels?.dataCategories?.[categoryId]?.[locale];
+      const label = registry.dataCategories?.[categoryId]?.title[locale];
       if (label !== undefined) return label;
       gap({
         code: 'data_category_label_missing',
         severity: 'advisory',
-        subject: `labels.dataCategories.${categoryId}`,
-        message: `The data category "${categoryId}" has no name in every locale; documents print the registry identifier.`,
-        proposedField: 'dataCategories.<id>.title (LocalizedText)',
+        subject: `dataCategories.${categoryId}`,
+        message: `The data category "${categoryId}" has no name; documents print the registry identifier. Add "${categoryId}: { title: { <locale>: <name> } }" under the top-level dataCategories.`,
       });
       return plain ? categoryId : mdCode(categoryId);
+    },
+    specialCategory: (categoryId) => registry.dataCategories?.[categoryId]?.special === true,
+    dataSubject(subjectId, plain = false) {
+      const label = registry.dataSubjectCategories?.[subjectId]?.title[locale];
+      if (label !== undefined) return label;
+      gap({
+        code: 'data_subject_label_missing',
+        severity: 'advisory',
+        subject: `dataSubjectCategories.${subjectId}`,
+        message: `The data subject category "${subjectId}" has no name; documents print the registry identifier. Add "${subjectId}: { title: { <locale>: <name> } }" under the top-level dataSubjectCategories.`,
+      });
+      return plain ? subjectId : mdCode(subjectId);
     },
     retention(value) {
       const parsed = parseDuration(value);
       if (!parsed) return value;
       if (parsed.form === 'session') return t('retention.session');
       if (parsed.form === 'until-withdrawn') return t('retention.until_withdrawn');
+      if (parsed.form === 'persistent') return t('duration.storage_persistent');
       if (parsed.form === 'fixed') return days(parsed.days);
-      const label = inputs.labels?.retentionEvents?.[parsed.event]?.[locale];
+      const label = registry.retentionEvents?.[parsed.event]?.[locale];
       if (label !== undefined) return t('retention.after_event', { duration: days(parsed.days), event: label });
       gap({
         code: 'retention_event_label_missing',
         severity: 'advisory',
-        subject: `labels.retentionEvents.${parsed.event}`,
-        message: `The retention event "${parsed.event}" has no description in every locale; documents print the registry identifier.`,
-        proposedField: 'retentionEvents.<id>.title (LocalizedText)',
+        subject: `retentionEvents.${parsed.event}`,
+        message: `The retention event "${parsed.event}" has no description; documents print the registry identifier. Add "${parsed.event}: { <locale>: <what happens> }" under the top-level retentionEvents.`,
       });
       return t('retention.after_event_unlabelled', { duration: days(parsed.days), event: parsed.event });
     },
     days,
-    slot(slotId, describe, required) {
+    slotBlock(slotId) {
       const value = inputs.slots?.[slotId];
       if (value === false) {
         collector.slot(slotId, 'notApplicable');
-        return { state: 'not_applicable' };
+        return [];
       }
       const filled = value?.[locale];
-      if (typeof filled === 'string' && filled.trim() !== '') {
-        collector.slot(slotId, 'filled');
-        return { state: 'filled', text: filled.trim() };
-      }
-      if (!required) return { state: 'not_applicable' };
-      collector.slot(slotId, 'missing');
-      const what = describe();
-      gap({
-        code: 'slot_missing',
-        severity: 'required',
-        subject: `slots.${slotId}`,
-        message: `Hand-written text needed: ${what}. Supply slots["${slotId}"]["<locale>"]${MAY_NOT_APPLY.has(slotId) ? ', or set the slot to false if it does not apply' : ''}.`,
-        proposedField: PROPOSED_FIELDS[slotId.split('.')[0] as string],
-      });
-      return { state: 'missing', marker: t('common.required_slot', { what }) };
+      if (typeof filled !== 'string' || filled.trim() === '') return [];
+      collector.slot(slotId, 'filled');
+      return [filled.trim(), ''];
     },
-    slotBlock(slotId, describe, required) {
-      const result = doc.slot(slotId, describe, required);
-      if (result.state === 'filled') return [result.text, ''];
-      if (result.state === 'missing') return [`> **${result.marker}** ${mdCode(`slot: ${slotId}`)}`, ''];
-      return [];
+    missing(subject, what) {
+      gap({
+        code: 'registry_statement_missing',
+        severity: 'required',
+        subject,
+        message: `The registry does not state ${what}. Run "consent-kit check": the validator says exactly what to add at ${subject}.`,
+      });
+      return `**${t('common.required_slot', { what })}** ${mdCode(subject)}`;
     },
     markdown(body, footer = []) {
       const lines = [`${t('common.version_footer', { hash: mdCode(inputs.policyHash) })}`, ...footer];
@@ -409,7 +422,6 @@ export function createDoc(shared: Shared, id: DocumentId, locale: string, phrase
         `phrases=${h.phraseLibrary}`,
         `overrides=${h.phraseOverrides ?? 'none'}`,
         `slots=${h.slots ?? 'none'}`,
-        `labels=${h.labels ?? 'none'}`,
       ].join(' ');
       const out = [`<!-- ${comment.replace(/--/g, '- -')} -->`, ''];
       if (notice !== null) out.push(`> **${notice}**`, '');
@@ -433,21 +445,6 @@ export function createDoc(shared: Shared, id: DocumentId, locale: string, phrase
   };
   return doc;
 }
-
-/** Required slots that may be set to `false`: the information is only owed where the thing exists. */
-export const MAY_NOT_APPLY: ReadonlySet<string> = new Set(['dpo', 'supervisory_authority', 'automated_decision_making', 'provision_requirement', 'security_measures']);
-
-/** Slot → the registry field that would replace it. */
-const PROPOSED_FIELDS: Readonly<Record<string, string>> = {
-  dpo: 'controller.dpo ({ name?, contact } | false)',
-  representative: 'controller.euRepresentative ({ name, contact, address })',
-  supervisory_authority: 'controller.supervisoryAuthority ({ name, url?, address? })',
-  automated_decision_making: 'purposes[].automatedDecisionMaking (false | { logic: LocalizedText, consequences: LocalizedText })',
-  provision_requirement: 'collectionPoints[].fields[].provision ("statutory" | "contractual" | "voluntary") and .consequence (LocalizedText)',
-  legitimate_interest: 'purposes[].legitimateInterest (LocalizedText, required when basis is legitimate_interest)',
-  data_subjects: 'purposes[].dataSubjects (string[] with localized labels)',
-  security_measures: 'securityMeasures (LocalizedText or a link to the TOM document)',
-};
 
 function trimBlankLines(lines: readonly string[]): string[] {
   const out: string[] = [];

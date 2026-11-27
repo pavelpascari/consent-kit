@@ -15,7 +15,7 @@ interface CookieTableEntry {
   name: string | null;
   /** RegExp source, for artefacts declared by pattern. */
   pattern: string | null;
-  /** The registry value: "session" or "<n>d". Null for anything that is not a cookie. */
+  /** The registry value: "session" or "<n>d" for a cookie, "persistent" or "<n>d" for storage that declares one. Null otherwise. */
   duration: string | null;
   /** The duration in words. Null where the registry declares none and no technical default exists. */
   durationLabel: string | null;
@@ -53,13 +53,15 @@ function durationLabel(doc: Doc, artefact: Artefact): string | null {
     return artefact.duration;
   }
   if (artefact.kind === 'storage') {
+    const parsed = artefact.duration === undefined ? undefined : parseDuration(artefact.duration);
+    if (parsed?.form === 'fixed') return doc.days(parsed.days);
+    if (parsed?.form === 'persistent') return doc.t('duration.storage_persistent');
     if (artefact.area === 'session') return doc.t('duration.storage_session');
     doc.gap({
       code: 'storage_lifetime_undeclared',
       severity: 'advisory',
-      subject: `artefacts.${artefact.id}`,
-      message: `The storage artefact "${artefact.id}" has no declared lifetime; the table says it stays until deleted, which is what the browser does by default.`,
-      proposedField: 'artefacts[].duration for kind: storage ("<n>d" enforced by the storage facade, or "persistent")',
+      subject: `artefacts.${artefact.id}.duration`,
+      message: `The storage artefact "${artefact.id}" has no declared lifetime; the table says it stays until deleted, which is what the browser does by default. Add "duration: persistent" to confirm that, or "duration: <n>d" if your code deletes it sooner.`,
     });
     return doc.t('duration.storage_persistent');
   }
@@ -78,7 +80,7 @@ function entries(doc: Doc): CookieTableEntry[] {
         area: artefact.kind === 'storage' ? artefact.area : null,
         kindLabel: kindLabel(doc, artefact),
         ...matcher(artefact),
-        duration: artefact.kind === 'cookie' ? artefact.duration : null,
+        duration: artefact.kind === 'cookie' ? artefact.duration : artefact.kind === 'storage' ? (artefact.duration ?? null) : null,
         durationLabel: durationLabel(doc, artefact),
         purposes,
         consentRequired: purposes.some((purpose) => purpose.basis === 'consent'),

@@ -12,7 +12,6 @@ export type {
   Gap,
   GapSeverity,
   GeneratedDocuments,
-  Labels,
   Meta,
   OverrideInEffect,
   ReportError,

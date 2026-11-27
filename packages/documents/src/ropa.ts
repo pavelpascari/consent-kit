@@ -1,43 +1,38 @@
 import type { Doc } from './context.ts';
+import { contactBlock, controllerBlock, dpoBlock } from './policy.ts';
 import { csv, mdTable } from './internal.ts';
 
 /**
  * The record of processing activities (Art. 30(1) GDPR) of one locale: one activity per purpose.
- * The registry holds no categories of data subjects and no security measures; both are slots.
+ * Data subjects, recipients and security measures are read from the registry.
  */
 export function recordOfProcessing(doc: Doc): { markdown: string; csv: string } {
   const { t, registry } = doc;
-  const { controller } = registry;
 
   const rows = doc.purposes().map((purpose) => {
     const title = doc.text(purpose.title) ?? purpose.id;
-    const subjects = doc.slot(`data_subjects.${purpose.id}`, () => t('slot.data_subjects', { purpose: title }), true);
+    const subjectIds = [...(purpose.dataSubjects ?? [])].sort();
+    const subjectsMissing = subjectIds.length === 0 ? doc.missing(`purposes.${purpose.id}.dataSubjects`, t('slot.data_subjects', { purpose: title })) : undefined;
     const recipients = doc.recipientsOf(purpose.id);
     const abroad = recipients.filter((processor) => doc.outsideEea(processor));
-    if (recipients.length === 0) {
-      doc.gap({
-        code: 'purpose_recipients_unknown',
-        severity: 'advisory',
-        subject: `purposes.${purpose.id}`,
-        message: `No artefact binds a third-party processor to the purpose "${purpose.id}", so its recipients cannot be derived. The registry cannot say whether none exist or they are undeclared (for example for data from a form).`,
-        proposedField: 'purposes[].processors (processor ids; [] states that there are none)',
-      });
-    }
+    // "none" is only said when the purpose says so itself (`processors: []`).
+    const noRecipients = recipients.length === 0 ? (doc.recipientsStated(purpose) ? t('common.none') : t('ropa.recipients.none_declared')) : undefined;
     const categories = [...purpose.dataCategories].sort();
-    const noneDeclared = t('ropa.recipients.none_declared');
     return {
       id: purpose.id,
       version: purpose.version,
       title,
       description: doc.text(purpose.description) ?? '',
       basis: t(`basis.${purpose.basis}`),
-      subjects: subjects.state === 'filled' ? subjects.text : subjects.state === 'missing' ? subjects.marker : '—',
-      subjectsMissing: subjects.state === 'missing',
+      subjects: {
+        markdown: subjectsMissing ?? subjectIds.map((subject) => doc.dataSubject(subject)).join(', '),
+        plain: subjectsMissing === undefined ? subjectIds.map((subject) => doc.dataSubject(subject, true)).join('; ') : t('common.not_declared'),
+      },
       categories: { markdown: categories.map((category) => doc.dataCategory(category)).join(', '), plain: categories.map((category) => doc.dataCategory(category, true)).join('; ') },
-      recipients: recipients.length === 0 ? noneDeclared : recipients.map((processor) => doc.processorName(processor)).join('; '),
+      recipients: noRecipients ?? recipients.map((processor) => doc.processorName(processor)).join('; '),
       transfers:
-        recipients.length === 0
-          ? noneDeclared
+        noRecipients !== undefined
+          ? noRecipients
           : abroad.length === 0
             ? t('common.none')
             : abroad.map((processor) => `${doc.processorName(processor)}, ${doc.country(processor.country)}: ${doc.safeguard(processor)}`).join('; '),
@@ -46,19 +41,10 @@ export function recordOfProcessing(doc: Doc): { markdown: string; csv: string } 
   });
 
   const body = [`# ${t('ropa.title')}`, '', `## ${t('policy.controller.heading')}`, ''];
-  body.push([`**${controller.name}**`, ...(controller.address === undefined ? [] : [controller.address]), t('common.contact', { contact: controller.contact })].join('  \n'), '');
-  if (controller.address === undefined) {
-    doc.gap({
-      code: 'controller_address_missing',
-      severity: 'advisory',
-      subject: 'controller.address',
-      message: 'The controller has no postal address in the registry; documents print the name and contact only.',
-    });
-  }
-  const representative = doc.slot('representative', () => '', false);
-  if (representative.state === 'filled') body.push(`### ${t('policy.representative.heading')}`, '', representative.text, '');
-  const dpo = doc.slotBlock('dpo', () => t('slot.dpo'), true);
-  if (dpo.length > 0) body.push(`### ${t('policy.dpo.heading')}`, '', ...dpo);
+  body.push(...controllerBlock(doc));
+  const representative = registry.controller.euRepresentative;
+  if (representative !== undefined) body.push(`### ${t('policy.representative.heading')}`, '', ...contactBlock(doc, representative));
+  body.push(...dpoBlock(doc, `### ${t('policy.dpo.heading')}`));
 
   body.push(`## ${t('ropa.activities.heading')}`, '');
   const headers = [t('table.purpose'), t('table.legal_basis'), t('table.data_subjects'), t('table.personal_data'), t('table.recipients'), t('table.transfers'), t('table.erasure')];
@@ -68,7 +54,7 @@ export function recordOfProcessing(doc: Doc): { markdown: string; csv: string } 
       rows.map((row) => [
         `**${row.title}** (\`${row.id}\`, v${row.version})<br>${row.description}`,
         row.basis,
-        row.subjectsMissing ? `**${row.subjects}** \`slot: data_subjects.${row.id}\`` : row.subjects,
+        row.subjects.markdown,
         row.categories.markdown,
         row.recipients,
         row.transfers,
@@ -78,7 +64,17 @@ export function recordOfProcessing(doc: Doc): { markdown: string; csv: string } 
     '',
   );
 
-  body.push(`## ${t('ropa.security.heading')}`, '', ...doc.slotBlock('security_measures', () => t('slot.security_measures'), true));
+  body.push(`## ${t('ropa.security.heading')}`, '');
+  const measures = doc.text(registry.securityMeasures);
+  if (measures === undefined) {
+    doc.gap({
+      code: 'security_measures_missing',
+      severity: 'advisory',
+      subject: 'securityMeasures',
+      message: 'The registry holds no general description of the technical and organisational security measures (Art. 30(1)(g) GDPR asks for one where possible). Add the top-level "securityMeasures" with one text per locale.',
+    });
+  }
+  body.push(measures ?? t('common.not_declared'), '');
 
   const markdown = doc.markdown(body);
   const meta = doc.meta();
@@ -90,7 +86,7 @@ export function recordOfProcessing(doc: Doc): { markdown: string; csv: string } 
       row.title,
       row.description,
       row.basis,
-      row.subjects,
+      row.subjects.plain,
       row.categories.plain,
       row.recipients,
       row.transfers,

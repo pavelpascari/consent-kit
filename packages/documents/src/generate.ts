@@ -6,7 +6,6 @@ import {
   type CommonOptions,
   type DocumentId,
   type GeneratedDocuments,
-  type Labels,
   type Shared,
   type Slots,
 } from './context.ts';
@@ -20,35 +19,32 @@ import { processorList } from './processors.ts';
 import { recordOfProcessing } from './ropa.ts';
 
 export interface DocumentOptions extends CommonOptions {
-  /** Hand-written texts. A required slot that is not supplied becomes a visible TODO and a gap in the report. */
+  /** Hand-written, free-form texts around the generated sections: `intro` and `outro`. */
   slots?: Slots;
-  /** Names for data categories and retention events, which the registry holds only as identifiers. */
-  labels?: Labels;
   /** Registry locale → URL of the published cookie table, for the link in the privacy policy. Default: the generated file's name. */
   cookieTableLinks?: Readonly<Record<string, string>>;
   /** Also write the "What changed" entry for this diff (`changelog-entry.<locale>.md` and `.json`). */
   changelog?: ChangelogSource;
 }
 
-export const FIXED_SLOTS = [
-  'intro',
-  'outro',
-  'dpo',
-  'representative',
-  'supervisory_authority',
-  'automated_decision_making',
-  'provision_requirement',
-  'security_measures',
-] as const;
+export const FIXED_SLOTS = ['intro', 'outro'] as const;
 
-/** Every slot id that means something for this registry. */
-export function slotIds(registry: Registry): string[] {
-  return [
-    ...FIXED_SLOTS,
-    ...registry.purposes.filter((purpose) => purpose.basis === 'legitimate_interest').map((purpose) => `legitimate_interest.${purpose.id}`),
-    ...registry.purposes.map((purpose) => `data_subjects.${purpose.id}`),
-  ].sort(compareStrings);
+/** Every slot id there is. The registry no longer adds any: what used to be a slot is a registry field. */
+export function slotIds(_registry?: Registry): string[] {
+  return [...FIXED_SLOTS];
 }
+
+/** Slots of earlier versions, and the registry field each one became. */
+const MOVED_SLOTS: Readonly<Record<string, string>> = {
+  dpo: 'controller.dpo',
+  representative: 'controller.euRepresentative',
+  supervisory_authority: 'controller.supervisoryAuthority',
+  automated_decision_making: 'purposes[].automatedDecisionMaking',
+  provision_requirement: 'collectionPoints[].fields[].provision and .consequence',
+  security_measures: 'securityMeasures',
+  legitimate_interest: 'purposes[].legitimateInterest',
+  data_subjects: 'purposes[].dataSubjects',
+};
 
 const DOCUMENTS: readonly DocumentId[] = ['privacy-policy', 'cookies', 'ropa', 'processors', 'field-notices'];
 
@@ -66,12 +62,15 @@ export function generateDocuments(registry: Registry, options: DocumentOptions):
 
   const known = slotIds(registry);
   for (const slot of Object.keys(options.slots ?? {}).sort(compareStrings)) {
-    if (!known.includes(slot)) {
-      collector.error({ code: 'unknown_slot', message: `slot "${slot}" does not exist for this registry and was not used (slots: ${known.join(', ')})` });
-    }
-    if (options.slots?.[slot] === false && /^(legitimate_interest|data_subjects)\./.test(slot)) {
-      collector.error({ code: 'slot_not_optional', message: `slot "${slot}" cannot be set to false: this information is always required` });
-    }
+    if (known.includes(slot)) continue;
+    const moved = MOVED_SLOTS[slot.split('.')[0] as string];
+    collector.error({
+      code: 'unknown_slot',
+      message:
+        moved === undefined
+          ? `slot "${slot}" does not exist and was not used (slots: ${known.join(', ')})`
+          : `slot "${slot}" no longer exists and was not used: this information now belongs in the registry, as ${moved}`,
+    });
   }
 
   const { written, skipped } = resolveLocales(registry, options.locales, collector, options.changelog ? [...DOCUMENTS, 'changelog-entry'] : DOCUMENTS);

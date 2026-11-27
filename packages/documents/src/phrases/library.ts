@@ -11,7 +11,7 @@
  *    (the EN text defines the typed parameters of the phrase).
  *  - `note` tells the reviewer where the phrase appears. It is never printed in a document.
  *  - State nothing the registry does not declare. Where a document needs a fact the registry
- *    does not hold, add a slot (see `slots.ts`) instead of a sentence.
+ *    does not hold, add a registry field for it instead of a sentence.
  */
 export interface PhraseDefinition {
   en: string;
@@ -29,7 +29,7 @@ export const PHRASES = {
   'common.required_slot': {
     en: 'TODO (required information missing): {what}',
     de: 'TODO (erforderliche Angabe fehlt): {what}',
-    note: 'Marker printed where the operator has to supply a hand-written text. Addressed to the site operator.',
+    note: 'Marker printed where the registry lacks a statement the validator requires (only for a registry that was not validated). Addressed to the site operator.',
   },
   'common.version_footer': {
     en: 'Version of this document (policy hash): {hash}',
@@ -129,9 +129,9 @@ export const PHRASES = {
   'policy.representative.heading': {
     en: 'Representative in the European Union (Art. 27 GDPR)',
     de: 'Vertreter in der Europäischen Union (Art. 27 DSGVO)',
-    note: 'Section heading; printed only when the operator supplies the `representative` slot.',
+    note: 'Section heading; printed only when the registry declares `controller.euRepresentative`, whose name, address and contact follow.',
   },
-  'policy.dpo.heading': { en: 'Data protection officer', de: 'Datenschutzbeauftragter', note: 'Section heading (Art. 13(1)(b) GDPR). Body is a hand-written slot.' },
+  'policy.dpo.heading': { en: 'Data protection officer', de: 'Datenschutzbeauftragter', note: 'Section heading (Art. 13(1)(b) GDPR); printed when the registry names a data protection officer (`controller.dpo`), whose name and contact follow.' },
   'policy.purposes.heading': {
     en: 'Purposes and legal bases of processing',
     de: 'Zwecke und Rechtsgrundlagen der Verarbeitung',
@@ -148,7 +148,7 @@ export const PHRASES = {
   'policy.purpose.legitimate_interest': {
     en: 'Legitimate interest pursued',
     de: 'Verfolgtes berechtigtes Interesse',
-    note: 'Label of a list item under each purpose based on legitimate interests (Art. 13(1)(d) GDPR). The value is a hand-written slot.',
+    note: 'Label of a list item under each purpose based on legitimate interests (Art. 13(1)(d) GDPR). The value is the purpose\'s `legitimateInterest` from the registry.',
   },
   'policy.recipients.heading': {
     en: 'Recipients and processors',
@@ -158,7 +158,7 @@ export const PHRASES = {
   'policy.recipients.intro': {
     en: 'We use the following service providers, which receive personal data for the purposes stated.',
     de: 'Wir setzen die folgenden Dienstleister ein, die personenbezogene Daten zu den genannten Zwecken erhalten.',
-    note: 'Privacy policy and processor list, before the table of processors. Deliberately does not say that every provider is a processor under Art. 28: the registry does not record the role.',
+    note: 'Privacy policy and processor list, before the table of processors. Deliberately does not say that every provider is a processor under Art. 28: the role of each is in the table of the processor list.',
   },
   'policy.recipients.none': {
     en: 'We currently do not pass personal data to any service provider.',
@@ -284,54 +284,105 @@ export const PHRASES = {
   'policy.complaint.body': {
     en: 'You have the right to lodge a complaint with a data protection supervisory authority, in particular in the Member State of your habitual residence, your place of work or the place of the alleged infringement (Art. 77 GDPR).',
     de: 'Sie haben das Recht, sich bei einer Datenschutz-Aufsichtsbehörde zu beschweren, insbesondere in dem Mitgliedstaat Ihres gewöhnlichen Aufenthaltsorts, Ihres Arbeitsplatzes oder des Orts des mutmaßlichen Verstoßes (Art. 77 DSGVO).',
-    note: 'Privacy policy; followed by the hand-written `supervisory_authority` slot.',
+    note: 'Privacy policy; followed by `policy.complaint.authority` and the authority the registry names.',
   },
   'policy.adm.heading': {
     en: 'Automated decision-making, including profiling (Art. 22 GDPR)',
     de: 'Automatisierte Entscheidungsfindung einschließlich Profiling (Art. 22 DSGVO)',
-    note: 'Section heading (Art. 13(2)(f) GDPR). Body is a hand-written slot.',
+    note: 'Section heading (Art. 13(2)(f) GDPR). The body follows from `automatedDecisionMaking` of the purposes.',
   },
   'policy.provision.heading': {
     en: 'Whether you are required to provide data',
     de: 'Erforderlichkeit der Bereitstellung Ihrer Daten',
-    note: 'Section heading (Art. 13(2)(e) GDPR). Body is a hand-written slot. Printed when the registry has collection points.',
+    note: 'Section heading (Art. 13(2)(e) GDPR). Printed when the registry has collection points; followed by a table of their fields.',
   },
 
-  // --- Hand-written slots: what the operator is asked for ------------------------------------------
+  'policy.purpose.special_categories': {
+    en: 'Of these, special categories of personal data (Art. 9 GDPR)',
+    de: 'Davon besondere Kategorien personenbezogener Daten (Art. 9 DSGVO)',
+    note: 'Label of a list item under a purpose that uses a data category the registry flags `special: true`; the value lists those categories.',
+  },
+  'policy.complaint.authority': {
+    en: 'The supervisory authority responsible for us is:',
+    de: 'Die für uns zuständige Aufsichtsbehörde ist:',
+    note: 'Privacy policy, after `policy.complaint.body`; followed by name, address and website of `controller.supervisoryAuthority`.',
+  },
+  'policy.adm.none': {
+    en: 'We do not use automated decision-making, including profiling, within the meaning of Art. 22 GDPR.',
+    de: 'Eine automatisierte Entscheidungsfindung einschließlich Profiling im Sinne des Art. 22 DSGVO findet bei uns nicht statt.',
+    note: 'Printed when every purpose in the registry declares `automatedDecisionMaking: false`.',
+  },
+  'policy.adm.intro': {
+    en: 'We use automated decision-making, including profiling, within the meaning of Art. 22 GDPR for the following purposes:',
+    de: 'Für die folgenden Zwecke setzen wir eine automatisierte Entscheidungsfindung einschließlich Profiling im Sinne des Art. 22 DSGVO ein:',
+    note: 'Printed before the purposes that declare `automatedDecisionMaking` with a logic and consequences.',
+  },
+  'policy.adm.none_other': {
+    en: 'We do not use it for any other purpose.',
+    de: 'Für andere Zwecke setzen wir sie nicht ein.',
+    note: 'After the purposes with automated decision-making, when every other purpose declares `automatedDecisionMaking: false`.',
+  },
+  'policy.adm.logic': { en: 'Logic involved', de: 'Involvierte Logik', note: 'Label of a list item (Art. 13(2)(f) GDPR); the value is the registry text.' },
+  'policy.adm.consequences': {
+    en: 'Significance and envisaged consequences',
+    de: 'Tragweite und angestrebte Auswirkungen',
+    note: 'Label of a list item (Art. 13(2)(f) GDPR); the value is the registry text.',
+  },
+  'policy.provision.intro': {
+    en: 'The table shows, for the information we ask you for, whether providing it is required by law or by contract or is voluntary, and what happens if you do not provide it.',
+    de: 'Die Tabelle zeigt für die Angaben, um die wir Sie bitten, ob die Bereitstellung gesetzlich oder vertraglich vorgeschrieben oder freiwillig ist und welche Folgen die Nichtbereitstellung hat.',
+    note: 'Privacy policy, before the table of collection-point fields (Art. 13(2)(e) GDPR).',
+  },
+  'provision.statutory': { en: 'Required by law', de: 'Gesetzlich vorgeschrieben', note: 'Field `provision: statutory`.' },
+  'provision.contractual': {
+    en: 'Required by contract, or necessary to enter into a contract',
+    de: 'Vertraglich vorgeschrieben oder für einen Vertragsabschluss erforderlich',
+    note: 'Field `provision: contractual`.',
+  },
+  'provision.voluntary': { en: 'Voluntary', de: 'Freiwillig', note: 'Field `provision: voluntary`.' },
+  'role.processor': { en: 'Processor (Art. 28 GDPR)', de: 'Auftragsverarbeiter (Art. 28 DSGVO)', note: 'Processor `role: processor`, which is also the default.' },
+  'role.independent_controller': {
+    en: 'Independent controller',
+    de: 'Eigenständiger Verantwortlicher',
+    note: 'Processor `role: independent_controller`: the recipient decides on purposes and means itself.',
+  },
+  'role.joint_controller': { en: 'Joint controller (Art. 26 GDPR)', de: 'Gemeinsam Verantwortlicher (Art. 26 DSGVO)', note: 'Processor `role: joint_controller`.' },
+
+  // --- Missing registry statements: what the operator is asked for ----------------------------------
   'slot.dpo': {
     en: 'contact details of the data protection officer, where one has been designated (Art. 13(1)(b) GDPR)',
     de: 'Kontaktdaten des Datenschutzbeauftragten, sofern einer benannt ist (Art. 13 Abs. 1 lit. b DSGVO)',
-    note: 'Inside the TODO marker for the `dpo` slot.',
+    note: 'Inside the TODO marker printed when the registry does not state this (formerly the `dpo` slot).',
   },
   'slot.supervisory_authority': {
     en: 'name and contact details of the competent supervisory authority',
     de: 'Name und Kontaktdaten der zuständigen Aufsichtsbehörde',
-    note: 'Inside the TODO marker for the `supervisory_authority` slot.',
+    note: 'Inside the TODO marker printed when the registry does not state this (formerly the `supervisory_authority` slot).',
   },
   'slot.automated_decision_making': {
     en: 'whether automated decision-making, including profiling, takes place and, if so, meaningful information about the logic involved and the significance and envisaged consequences (Art. 13(2)(f) GDPR)',
     de: 'ob eine automatisierte Entscheidungsfindung einschließlich Profiling stattfindet und, falls ja, aussagekräftige Informationen über die involvierte Logik sowie die Tragweite und die angestrebten Auswirkungen (Art. 13 Abs. 2 lit. f DSGVO)',
-    note: 'Inside the TODO marker for the `automated_decision_making` slot.',
+    note: 'Inside the TODO marker printed when the registry does not state this (formerly the `automated_decision_making` slot).',
   },
   'slot.provision_requirement': {
     en: 'whether providing the data is a statutory or contractual requirement or necessary to enter into a contract, whether you are obliged to provide it, and the possible consequences of not providing it (Art. 13(2)(e) GDPR)',
     de: 'ob die Bereitstellung der Daten gesetzlich oder vertraglich vorgeschrieben oder für einen Vertragsabschluss erforderlich ist, ob Sie zur Bereitstellung verpflichtet sind und welche möglichen Folgen die Nichtbereitstellung hätte (Art. 13 Abs. 2 lit. e DSGVO)',
-    note: 'Inside the TODO marker for the `provision_requirement` slot.',
+    note: 'Inside the TODO marker printed when the registry does not state this (formerly the `provision_requirement` slot).',
   },
   'slot.legitimate_interest': {
     en: 'the legitimate interest pursued with the purpose “{purpose}” (Art. 13(1)(d) GDPR)',
     de: 'das mit dem Zweck „{purpose}“ verfolgte berechtigte Interesse (Art. 13 Abs. 1 lit. d DSGVO)',
-    note: 'Inside the TODO marker for a `legitimate_interest.<purpose id>` slot.',
+    note: 'Inside the TODO marker printed when the registry does not state this (formerly the `legitimate_interest.<purpose id>` slot).',
   },
   'slot.data_subjects': {
     en: 'categories of data subjects for the purpose “{purpose}” (Art. 30(1)(c) GDPR)',
     de: 'Kategorien betroffener Personen für den Zweck „{purpose}“ (Art. 30 Abs. 1 lit. c DSGVO)',
-    note: 'Inside the TODO marker for a `data_subjects.<purpose id>` slot (record of processing activities).',
+    note: 'Inside the TODO marker printed when the registry does not state this (formerly the `data_subjects.<purpose id>` slot).',
   },
   'slot.security_measures': {
     en: 'general description of the technical and organisational security measures (Art. 30(1)(g) GDPR)',
     de: 'allgemeine Beschreibung der technischen und organisatorischen Maßnahmen (Art. 30 Abs. 1 lit. g DSGVO)',
-    note: 'Inside the TODO marker for the `security_measures` slot (record of processing activities).',
+    note: 'Inside the TODO marker printed when the registry does not state this (formerly the `security_measures` slot).',
   },
 
   // --- Transfers ----------------------------------------------------------------------------------
@@ -387,6 +438,11 @@ export const PHRASES = {
   'table.transfers': { en: 'Transfers to third countries and safeguards', de: 'Übermittlungen in Drittländer und Garantien', note: 'Table header (Art. 30(1)(e) GDPR).' },
   'table.erasure': { en: 'Time limits for erasure', de: 'Löschfristen', note: 'Table header (Art. 30(1)(f) GDPR).' },
   'table.description': { en: 'Description', de: 'Beschreibung', note: 'Table header.' },
+  'table.role': { en: 'Role', de: 'Rolle', note: 'Table header in the processor list.' },
+  'table.form': { en: 'Form', de: 'Formular', note: 'Table header (collection point).' },
+  'table.field': { en: 'Information', de: 'Angabe', note: 'Table header (field of a collection point).' },
+  'table.provision': { en: 'Providing it is', de: 'Bereitstellung', note: 'Table header (Art. 13(2)(e) GDPR); cells are provision.* phrases.' },
+  'table.consequence': { en: 'If you do not provide it', de: 'Folgen der Nichtbereitstellung', note: 'Table header (Art. 13(2)(e) GDPR); cells are registry texts.' },
 
   // --- Cookie and storage table ---------------------------------------------------------------------
   'cookies.title': {
@@ -449,12 +505,12 @@ export const PHRASES = {
   'retention.after_event': {
     en: '{duration} after {event}',
     de: '{duration} nach {event}',
-    note: 'Retention `<n>d-after-<event>` when the operator supplied a label for the event, e.g. "the report is closed" / "Abschluss der Meldung".',
+    note: 'Retention `<n>d-after-<event>`; {event} is the text from `retentionEvents`, e.g. "the report is closed" / "Abschluss der Meldung".',
   },
   'retention.after_event_unlabelled': {
     en: '{duration} after the event “{event}”',
     de: '{duration} nach dem Ereignis „{event}“',
-    note: 'Retention `<n>d-after-<event>` when no label for the event was supplied; {event} is the registry identifier.',
+    note: 'Retention `<n>d-after-<event>` when `retentionEvents` does not describe the event; {event} is the registry identifier.',
   },
 
   // --- Record of processing activities ----------------------------------------------------------------
@@ -467,12 +523,12 @@ export const PHRASES = {
   'ropa.security.heading': {
     en: 'Technical and organisational security measures',
     de: 'Technische und organisatorische Maßnahmen',
-    note: 'Section heading (Art. 30(1)(g) GDPR). Body is a hand-written slot.',
+    note: 'Section heading (Art. 30(1)(g) GDPR). Body is `securityMeasures` from the registry.',
   },
   'ropa.recipients.none_declared': {
     en: 'none declared',
     de: 'keine angegeben',
-    note: 'Recipients cell when the registry binds no processor to the purpose.',
+    note: 'Recipients cell when no processor is bound to the purpose and the purpose does not state `processors: []`.',
   },
 
   // --- Processor list ---------------------------------------------------------------------------------
@@ -578,6 +634,41 @@ export const PHRASES = {
     de: 'Die Angaben zum Verantwortlichen wurden geändert.',
     note: 'Changelog item.',
   },
+  'change.contacts_changed': {
+    en: 'The details of the data protection officer, the supervisory authority or our representative in the European Union changed.',
+    de: 'Die Angaben zum Datenschutzbeauftragten, zur Aufsichtsbehörde oder zu unserem Vertreter in der Europäischen Union wurden geändert.',
+    note: 'Changelog item for controller.dpo, controller.supervisoryAuthority and controller.euRepresentative.',
+  },
+  'change.glossary_changed': {
+    en: 'We changed the name of a category of data, of a group of data subjects or of an event that starts a storage period.',
+    de: 'Wir haben die Bezeichnung einer Datenkategorie, einer Gruppe betroffener Personen oder eines Ereignisses, mit dem eine Speicherdauer beginnt, geändert.',
+    note: 'Changelog item for a reworded entry of dataCategories, dataSubjectCategories or retentionEvents.',
+  },
+  'change.special_category_changed': {
+    en: 'The classification of a category of data as a special category of personal data (Art. 9 GDPR) changed.',
+    de: 'Die Einstufung einer Datenkategorie als besondere Kategorie personenbezogener Daten (Art. 9 DSGVO) wurde geändert.',
+    note: 'Changelog item for the `special` flag of a data category.',
+  },
+  'change.adm_changed': {
+    en: '“{purpose}”: the information on automated decision-making changed.',
+    de: '„{purpose}“: Die Angaben zur automatisierten Entscheidungsfindung wurden geändert.',
+    note: 'Changelog item for `automatedDecisionMaking` of a purpose.',
+  },
+  'change.data_subjects_changed': {
+    en: '“{purpose}”: the groups of people whose data we process changed.',
+    de: '„{purpose}“: Die Gruppen von Personen, deren Daten wir verarbeiten, wurden geändert.',
+    note: 'Changelog item for `dataSubjects` of a purpose.',
+  },
+  'change.purpose_recipient_added': {
+    en: '“{purpose}”: {processor} now also receives data.',
+    de: '„{purpose}“: {processor} erhält nun ebenfalls Daten.',
+    note: 'Changelog item for a processor added to `processors` of a purpose.',
+  },
+  'change.purpose_recipient_removed': {
+    en: '“{purpose}”: {processor} no longer receives data.',
+    de: '„{purpose}“: {processor} erhält keine Daten mehr.',
+    note: 'Changelog item for a processor removed from `processors` of a purpose.',
+  },
   'change.processor_added': { en: 'New service provider: {processor}.', de: 'Neuer Dienstleister: {processor}.', note: 'Changelog item.' },
   'change.processor_removed': {
     en: 'We no longer use the service provider {processor}.',
@@ -587,7 +678,7 @@ export const PHRASES = {
   'change.processor_changed': {
     en: 'The details of the service provider {processor} changed.',
     de: 'Die Angaben zum Dienstleister {processor} wurden geändert.',
-    note: 'Changelog item for a changed name, company, links or first-party flag.',
+    note: 'Changelog item for a changed name, company, role, links or first-party flag.',
   },
   'change.processor_transfer_changed': {
     en: 'The country, or the safeguard for third-country transfer, of the service provider {processor} changed.',

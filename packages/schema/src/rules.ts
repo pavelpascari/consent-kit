@@ -1,5 +1,5 @@
 import type { ValidationError } from './errors.ts';
-import { CSP_DIRECTIVES, EEA_COUNTRIES, isAbsoluteUrl, isCspSource } from './formats.ts';
+import { CSP_DIRECTIVES, EEA_COUNTRIES, isAbsoluteUrl, isCspSource, locateUrl, pathCovers } from './formats.ts';
 import type { Artefact, LocalizedText, Registry } from './types.ts';
 import { parseDuration } from './diff/duration.ts';
 import { matchVaguePhrase } from './vague.ts';
@@ -238,10 +238,18 @@ export function checkSemanticRules(registry: Registry): ValidationError[] {
     });
 
     const target = networkUrl(artefact);
-    if (target !== undefined && /^[a-z][a-z0-9+.-]*:/i.test(target) && !/^https?:\/\//i.test(target)) {
+    const location = target === undefined ? undefined : locateUrl(target);
+    const targetPath = `${path}/${artefact.kind === 'pixel' || artefact.kind === 'endpoint' ? 'url' : 'src'}`;
+    if (location?.where === 'invalid') {
       report(
         'artefact/unsupported-url',
-        `${path}/${artefact.kind === 'pixel' || artefact.kind === 'endpoint' ? 'url' : 'src'}`,
+        targetPath,
+        `The URL ${JSON.stringify(target)} of artefact "${artefact.id}" cannot be used: ${location.problem}. Write an http(s) URL such as "https://cdn.example/tag.js", or a site-relative path such as "/js/app.js".`,
+      );
+    } else if (location?.where === 'remote' && !/^https?:$/.test(location.url.protocol)) {
+      report(
+        'artefact/unsupported-url',
+        targetPath,
         `Artefact "${artefact.id}" points at ${target}. Only http(s) URLs and site-relative paths can be gated and listed in the Content-Security-Policy; use one of those.`,
       );
     }
@@ -366,9 +374,19 @@ export function checkSemanticRules(registry: Registry): ValidationError[] {
   });
   if (csp?.reportUri !== undefined) {
     const uri = csp.reportUri;
-    if (/[\s;,]/.test(uri) || (!/^https?:\/\//i.test(uri) && !/^\/(?!\/)/.test(uri))) {
-      report('csp/invalid-report-uri', '/csp/reportUri', `csp.reportUri ${JSON.stringify(uri)} must be an http(s) URL or a site-relative path such as "/csp-reports", without spaces, ";" or ",".`);
-    } else if (isAbsoluteUrl(uri) && !registry.artefacts.some((artefact) => artefact.kind === 'endpoint' && covers(artefact.url, uri))) {
+    // Decided by parsing: "//host", "/\\host" and a URL with a tab in it all leave the site, whatever they look like.
+    const location = locateUrl(uri);
+    const problem =
+      location.where === 'invalid'
+        ? location.problem
+        : /[;,"]/.test(uri)
+          ? 'it contains ";", "," or a double quote, which would end the directive in the header'
+          : location.where === 'remote' && !/^https?:$/.test(location.url.protocol)
+            ? 'it is not an http(s) URL'
+            : undefined;
+    if (problem !== undefined) {
+      report('csp/invalid-report-uri', '/csp/reportUri', `csp.reportUri ${JSON.stringify(uri)} cannot be used: ${problem}. Write an http(s) URL, or a site-relative path such as "/csp-reports".`);
+    } else if (location.where === 'remote' && !registry.artefacts.some((artefact) => artefact.kind === 'endpoint' && covers(artefact.url, location.url))) {
       report(
         'csp/undeclared-report-endpoint',
         '/csp/reportUri',
@@ -418,15 +436,10 @@ function networkUrl(artefact: Artefact): string | undefined {
   }
 }
 
-/** True when the declared URL prefix covers `url`: same origin, and a path that starts with the declared one. */
-function covers(declaredUrl: string, url: string): boolean {
-  try {
-    const prefix = new URL(declaredUrl);
-    const target = new URL(url);
-    return prefix.origin === target.origin && target.pathname.startsWith(prefix.pathname);
-  } catch {
-    return false;
-  }
+/** True when the declared URL prefix covers `target`: the same origin, and a path under the declared one (`pathCovers`). */
+function covers(declaredUrl: string, target: URL): boolean {
+  const declared = locateUrl(declaredUrl);
+  return declared.where === 'remote' && declared.url.origin === target.origin && pathCovers(declared.url.pathname, target.pathname);
 }
 
 function regExpProblem(source: string): string | undefined {

@@ -75,7 +75,62 @@ export const EEA_COUNTRIES: ReadonlySet<string> = new Set([
   'IS', 'LI', 'NO',
 ]);
 
-/** True for "https://host/…", "//host/…" and any other scheme-qualified URL. */
+const SITE_PLACEHOLDER = 'https://consent-kit-site.invalid';
+
+/**
+ * Where a declared URL points, decided the way a browser decides it: by parsing, never by
+ * looking at the first characters.
+ *
+ *  - `site`: a site-relative path (starts with one "/", resolves to the site's own origin).
+ *  - `remote`: anything that resolves to another origin, including "//host/…". `url` is
+ *    the parsed URL; its protocol is not checked here.
+ *  - `invalid`: not usable as a declaration. Backslashes, whitespace and control characters
+ *    are refused outright: browsers read "/\\host" as "//host" and strip tabs and line
+ *    breaks, so such a value names a different place than it appears to. A path that does
+ *    not start with "/" is refused too, because it would resolve against each page's URL.
+ */
+export type UrlLocation = { where: 'site'; pathname: string } | { where: 'remote'; url: URL } | { where: 'invalid'; problem: string };
+
+export function locateUrl(value: string): UrlLocation {
+  if (/[\\\x00-\x20\x7f]/.test(value)) {
+    return { where: 'invalid', problem: 'it contains a backslash, whitespace or a control character, which browsers rewrite or strip, so it does not point where it appears to' };
+  }
+  let url: URL;
+  try {
+    url = new URL(value, SITE_PLACEHOLDER);
+  } catch {
+    return { where: 'invalid', problem: 'it is not a valid URL' };
+  }
+  if (url.origin !== SITE_PLACEHOLDER) return { where: 'remote', url };
+  // Resolved to the placeholder: only a path that starts with "/" is site-relative. (The
+  // placeholder origin written out in full is someone else's host, like any other.)
+  if (value.startsWith('/')) return { where: 'site', pathname: url.pathname };
+  if (/^[a-z][a-z0-9+.-]*:/i.test(value)) return { where: 'remote', url };
+  return { where: 'invalid', problem: 'it is neither an absolute URL nor a site-relative path starting with "/"' };
+}
+
+/** True for an http(s) URL on another origin than the site: "https://host/…" and "//host/…". Decided by parsing. */
 export function isAbsoluteUrl(value: string): boolean {
-  return /^([a-z][a-z0-9+.-]*:)?\/\//i.test(value);
+  const location = locateUrl(value);
+  return location.where === 'remote' && /^https?:$/.test(location.url.protocol);
+}
+
+/**
+ * THE path-prefix rule, shared by everything that asks "is this URL under that declared
+ * one": the guard manifest's matching contract (guard runtime, audit), `consentEmbed`, and
+ * the validator. Whole path segments only:
+ *
+ *  - the paths are equal, or
+ *  - the declared path ends in "/" and the target starts with it, or
+ *  - the target continues the declared path with a "/".
+ *
+ * So "/collect" covers "/collect" and "/collect/x" (and "/collect?x=1", whose pathname is
+ * "/collect"), but neither "/collector" nor "/collect-evil"; "/collect/" covers
+ * "/collect/x" but not "/collect". A bare origin has the path "/", which ends in "/" and
+ * therefore covers every path on the origin, as does the site-relative prefix "/".
+ */
+export function pathCovers(declaredPath: string, targetPath: string): boolean {
+  if (targetPath === declaredPath) return true;
+  if (declaredPath.endsWith('/')) return targetPath.startsWith(declaredPath);
+  return targetPath.startsWith(`${declaredPath}/`);
 }

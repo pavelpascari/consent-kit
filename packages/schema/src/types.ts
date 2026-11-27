@@ -405,8 +405,11 @@ export interface GuardEntry {
  *  - `name` is an origin ("https://plausible.io"), an absolute URL prefix
  *    ("https://cdn.example/widgets/"), or a site-relative path prefix starting
  *    with a single "/" (same origin as the page). A URL matches when its origin
- *    is equal and its pathname starts with the prefix's path; the longest
- *    matching prefix wins.
+ *    is equal and its pathname is under the prefix's path by whole segments
+ *    (`pathCovers`): equal to it, or continuing it with a "/", or starting with
+ *    it when the prefix itself ends in "/". "/collect" therefore matches
+ *    "/collect" and "/collect/x" but not "/collector"; a bare origin and the
+ *    prefix "/" match every path. The longest matching prefix wins.
  *  - `pattern` is tested against the URL's origin + pathname (no query, no hash).
  * A same-origin script or iframe that no entry matches is first-party code and
  * is allowed without a declaration; a same-origin entry that does match applies

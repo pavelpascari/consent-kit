@@ -13,5 +13,8 @@ export {
   RETENTION_PATTERN,
   isAbsoluteUrl,
   isCspSource,
+  locateUrl,
+  pathCovers,
+  type UrlLocation,
 } from './formats.ts';
 export * from './diff/index.ts';

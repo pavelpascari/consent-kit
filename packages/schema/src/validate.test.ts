@@ -5,7 +5,9 @@ import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import {
   RULES,
+  isAbsoluteUrl,
   parseRegistry,
+  pathCovers,
   registrySchema,
   validateRegistry,
   type Registry,
@@ -317,6 +319,19 @@ describe('semantic rules', () => {
   describe('purpose/reserved-id', () => {
     it('rejects a purpose called "necessary"', () => {
       expectRule(mutated((r) => (r.purposes[0].id = 'necessary')), 'purpose/reserved-id', '/purposes/0/id');
+    });
+  });
+
+  describe('artefact URLs that a browser reads differently from a person', () => {
+    const script = (src: string, processor?: string) => (r: any) => r.artefacts.push({ id: 'x', kind: 'script', src, purposes: ['essential'], ...(processor ? { processor } : {}) });
+    it.each(['/\\evil.example/x.js', '\\/evil.example/x.js', '/\t/evil.example/x.js', '/a\n.js', ' https://evil.example/x.js', 'js/app.js', 'https://'])('rejects %j', (src) => {
+      const errors = errorsOf(validateRegistry(mutated(script(src, 'cloudflare'))));
+      expect(errors.map((error) => [error.rule, error.path])).toEqual([['artefact/unsupported-url', '/artefacts/3/src']]);
+    });
+    it('treats a protocol-relative URL as third-party', () => {
+      expectRule(mutated(script('//evil.example/x.js')), 'artefact/third-party-without-processor', '/artefacts/3');
+      expectValid(mutated(script('//cdn.example/x.js', 'cloudflare')));
+      expectValid(mutated(script('/js/app.js?v=2')));
     });
   });
 
@@ -661,6 +676,37 @@ describe('semantic rules', () => {
       expectRule(mutated((r) => (r.csp = { reportUri: 'ftp://reports.example/csp' })), 'csp/invalid-report-uri', '/csp/reportUri');
       expectRule(mutated((r) => (r.csp = { reportUri: 'https://a.example/x; script-src *' })), 'csp/invalid-report-uri', '/csp/reportUri');
     });
+    it.each([
+      ['/\\evil.example/r', 'a backslash, which browsers read as "/"'],
+      ['\\/evil.example/r', 'a leading backslash'],
+      ['/\t/evil.example/r', 'a tab, which browsers strip'],
+      ['/csp\n//evil.example/r', 'an embedded newline'],
+      ['/csp reports', 'a space'],
+      ['csp-reports', 'a path relative to the page'],
+    ])('rejects the report URI %j (%s)', (uri) => {
+      const errors = errorsOf(validateRegistry(mutated((r) => (r.csp = { reportUri: uri }))));
+      expect(errors.map((error) => [error.rule, error.path])).toEqual([['csp/invalid-report-uri', '/csp/reportUri']]);
+    });
+    it('treats a protocol-relative report URI as the third party it is', () => {
+      expectRule(mutated((r) => (r.csp = { reportUri: '//evil.example/r' })), 'csp/undeclared-report-endpoint', '/csp/reportUri');
+      expectRule(mutated((r) => (r.csp = { reportUri: 'https://consent-kit-site.invalid/r' })), 'csp/undeclared-report-endpoint', '/csp/reportUri');
+      expectValid(mutated((r) => (r.csp = { reportUri: '/csp-reports?site=1' })));
+    });
+    it('matches the report URI against a declared endpoint by whole path segments', () => {
+      const withEndpoint = (url: string, uri: string) =>
+        mutated((r) => {
+          r.csp = { reportUri: uri };
+          r.artefacts.push({ id: 'csp_reports', kind: 'endpoint', url, processor: 'cloudflare', purposes: ['essential'] });
+        });
+      expectValid(withEndpoint('https://reports.example/collect', 'https://reports.example/collect'));
+      expectValid(withEndpoint('https://reports.example/collect', 'https://reports.example/collect/x'));
+      expectValid(withEndpoint('https://reports.example/collect', 'https://reports.example/collect?x=1'));
+      expectValid(withEndpoint('https://reports.example/collect/', 'https://reports.example/collect/x'));
+      expectValid(withEndpoint('https://reports.example', 'https://reports.example/anything'));
+      expectRule(withEndpoint('https://reports.example/collect', 'https://reports.example/collector'), 'csp/undeclared-report-endpoint', '/csp/reportUri');
+      expectRule(withEndpoint('https://reports.example/collect', 'https://reports.example/collect-evil'), 'csp/undeclared-report-endpoint', '/csp/reportUri');
+      expectRule(withEndpoint('https://reports.example/collect/', 'https://reports.example/collect'), 'csp/undeclared-report-endpoint', '/csp/reportUri');
+    });
     it('rejects unknown keys and a malformed group name', () => {
       expectRule(mutated((r) => (r.csp = { off: true })), 'schema/unknown-property', '/csp/off');
       expectRule(mutated((r) => (r.csp = { reportTo: 'csp group' })), 'schema/format', '/csp/reportTo');
@@ -812,5 +858,24 @@ describe('presets', () => {
       }),
       { numRuns: 300 },
     );
+  });
+});
+
+describe('URL helpers', () => {
+  it('isAbsoluteUrl decides by parsing', () => {
+    for (const url of ['https://a.example/x', '//a.example/x', 'HTTP://a.example']) expect(isAbsoluteUrl(url), url).toBe(true);
+    for (const url of ['/x', '/x//y', '/\\a.example/x', 'x/y', 'data:text/plain,x', '']) expect(isAbsoluteUrl(url), url).toBe(false);
+  });
+
+  it('pathCovers matches whole path segments', () => {
+    expect(pathCovers('/collect', '/collect')).toBe(true);
+    expect(pathCovers('/collect', '/collect/x')).toBe(true);
+    expect(pathCovers('/collect', '/collector')).toBe(false);
+    expect(pathCovers('/collect', '/collect-evil')).toBe(false);
+    expect(pathCovers('/collect/', '/collect/x')).toBe(true);
+    expect(pathCovers('/collect/', '/collect')).toBe(false);
+    expect(pathCovers('/', '/anything/at/all')).toBe(true);
+    expect(pathCovers('/js/app.js', '/js/app.js')).toBe(true);
+    expect(pathCovers('/js/app.js', '/js/app.jsx')).toBe(false);
   });
 });

@@ -1,5 +1,5 @@
 import type { ValidationError } from './errors.ts';
-import { EEA_COUNTRIES, isAbsoluteUrl } from './formats.ts';
+import { CSP_DIRECTIVES, EEA_COUNTRIES, isAbsoluteUrl, isCspSource } from './formats.ts';
 import type { Artefact, LocalizedText, Registry } from './types.ts';
 import { parseDuration } from './diff/duration.ts';
 import { matchVaguePhrase } from './vague.ts';
@@ -241,7 +241,7 @@ export function checkSemanticRules(registry: Registry): ValidationError[] {
     if (target !== undefined && /^[a-z][a-z0-9+.-]*:/i.test(target) && !/^https?:\/\//i.test(target)) {
       report(
         'artefact/unsupported-url',
-        `${path}/${artefact.kind === 'script' || artefact.kind === 'iframe' ? 'src' : 'url'}`,
+        `${path}/${artefact.kind === 'pixel' || artefact.kind === 'endpoint' ? 'url' : 'src'}`,
         `Artefact "${artefact.id}" points at ${target}. Only http(s) URLs and site-relative paths can be gated and listed in the Content-Security-Policy; use one of those.`,
       );
     }
@@ -253,6 +253,17 @@ export function checkSemanticRules(registry: Registry): ValidationError[] {
           'script/multiple-consent-purposes',
           `${path}/purposes`,
           `Script "${artefact.id}" is bound to ${consentPurposes.length} consent purposes (${consentPurposes.join(', ')}), but the banner can only gate a script on one. Bind it to a single consent purpose, or split it into one script per purpose.`,
+        );
+      }
+    }
+
+    if (artefact.kind === 'stylesheet' || artefact.kind === 'font' || artefact.kind === 'media') {
+      const consentPurposes = artefact.purposes.filter((id) => consentPurposeIds.has(id));
+      if (consentPurposes.length > 0) {
+        report(
+          'artefact/consent-not-enforceable',
+          `${path}/purposes`,
+          `The ${artefact.kind} "${artefact.id}" is bound to the consent purpose${consentPurposes.length === 1 ? '' : 's'} ${consentPurposes.join(', ')}, but nothing can hold it back until consent: the banner only manages <script> tags, the guard does not see <link>, CSS url() or <video> loads, and the Content-Security-Policy is the same before and after a decision. Host the file yourself (then it needs no declaration), bind it to a purpose with another lawful basis that you can defend, or load it from a consent-gated script.`,
         );
       }
     }
@@ -325,6 +336,47 @@ export function checkSemanticRules(registry: Registry): ValidationError[] {
     });
   });
 
+  // --- content security policy ------------------------------------------------
+  const csp = registry.csp;
+  const allowed = new Set<string>();
+  (csp?.allow ?? []).forEach((entry, index) => {
+    const path = `/csp/allow/${index}`;
+    if (!(CSP_DIRECTIVES as readonly string[]).includes(entry.directive)) {
+      report(
+        'csp/unknown-directive',
+        `${path}/directive`,
+        `"${entry.directive}" is not a directive of the generated Content-Security-Policy. Use one of: ${CSP_DIRECTIVES.join(', ')}.`,
+      );
+    }
+    entry.sources.forEach((source, sourceIndex) => {
+      const sourcePath = `${path}/sources/${sourceIndex}`;
+      if (source === "'none'") {
+        report('csp/redundant-source', sourcePath, `'none' allows nothing, so it cannot loosen ${entry.directive}. Remove it; csp.allow only ever adds sources.`);
+      } else if (!isCspSource(source)) {
+        report(
+          'csp/invalid-source',
+          sourcePath,
+          `${JSON.stringify(source)} is not a CSP source expression. Write one source per list item, exactly as it appears in the header: a quoted keyword such as "'unsafe-inline'", a scheme such as "data:", or a host such as "https://cdn.example" or "*.example.org".`,
+        );
+      } else if (allowed.has(`${entry.directive} ${source}`)) {
+        report('csp/redundant-source', sourcePath, `${source} is already allowed for ${entry.directive} by an earlier csp.allow entry. Keep one, with one reason.`);
+      }
+      allowed.add(`${entry.directive} ${source}`);
+    });
+  });
+  if (csp?.reportUri !== undefined) {
+    const uri = csp.reportUri;
+    if (/[\s;,]/.test(uri) || (!/^https?:\/\//i.test(uri) && !/^\/(?!\/)/.test(uri))) {
+      report('csp/invalid-report-uri', '/csp/reportUri', `csp.reportUri ${JSON.stringify(uri)} must be an http(s) URL or a site-relative path such as "/csp-reports", without spaces, ";" or ",".`);
+    } else if (isAbsoluteUrl(uri) && !registry.artefacts.some((artefact) => artefact.kind === 'endpoint' && covers(artefact.url, uri))) {
+      report(
+        'csp/undeclared-report-endpoint',
+        '/csp/reportUri',
+        `csp.reportUri sends every violation report, with the visitor's IP address and the page URL, to ${uri}, which no endpoint artefact declares. Add an artefact with "kind: endpoint", "url: ${uri}", its processor and a purpose.`,
+      );
+    }
+  }
+
   // --- unreferenced processors ----------------------------------------------
   // Not reported next to a reference to an undeclared processor: that is most likely this
   // processor's id misspelt, and one error per mistake is enough.
@@ -354,12 +406,26 @@ function networkUrl(artefact: Artefact): string | undefined {
   switch (artefact.kind) {
     case 'script':
     case 'iframe':
+    case 'stylesheet':
+    case 'font':
+    case 'media':
       return artefact.src;
     case 'pixel':
     case 'endpoint':
       return artefact.url;
     default:
       return undefined;
+  }
+}
+
+/** True when the declared URL prefix covers `url`: same origin, and a path that starts with the declared one. */
+function covers(declaredUrl: string, url: string): boolean {
+  try {
+    const prefix = new URL(declaredUrl);
+    const target = new URL(url);
+    return prefix.origin === target.origin && target.pathname.startsWith(prefix.pathname);
+  } catch {
+    return false;
   }
 }
 

@@ -159,6 +159,7 @@ const REGISTRY_KEYS = new Set([
   'dataSubjectCategories',
   'retentionEvents',
   'securityMeasures',
+  'csp',
 ]);
 
 const CONTROLLER_KINDS: Readonly<Record<string, ChangeKind>> = {
@@ -202,8 +203,49 @@ function diffTopLevel(ctx: Context): void {
     emit('registry.security_measures_changed', 'securityMeasures', allPurposes, previous.securityMeasures, next.securityMeasures);
   }
   diffGlossaries(ctx);
+  diffCsp(ctx);
 
   diffUnknownKeys(ctx, 'registry.unclassified_changed', '', allPurposes, previous, next, REGISTRY_KEYS);
+}
+
+/**
+ * The `csp` section, as the set of things that make the policy weaker than strict: every
+ * allowed (directive, source) pair, report-only, and a dropped `upgrade-insecure-requests`.
+ * One more of them is a loosening, one fewer a tightening. Registry-wide: every purpose.
+ */
+function diffCsp(ctx: Context): void {
+  const { previous, next, allPurposes, emit } = ctx;
+  const loosenings = (registry: Registry): Map<string, string | undefined> => {
+    const out = new Map<string, string | undefined>();
+    for (const entry of registry.csp?.allow ?? []) {
+      for (const source of entry.sources) out.set(`allow.${entry.directive}.${source}`, entry.reason);
+    }
+    if (registry.csp?.reportOnly === true) out.set('reportOnly', undefined);
+    if (registry.csp?.upgradeInsecureRequests === false) out.set('upgradeInsecureRequests', undefined);
+    return out;
+  };
+  const before = loosenings(previous);
+  const after = loosenings(next);
+  const value = (key: string, registry: Registry): unknown =>
+    key === 'reportOnly' ? registry.csp?.reportOnly : key === 'upgradeInsecureRequests' ? registry.csp?.upgradeInsecureRequests : undefined;
+  for (const [key, reason] of after) {
+    if (!before.has(key)) {
+      emit('csp.loosened', `csp.${key}`, allPurposes, key.startsWith('allow.') ? undefined : value(key, previous), key.startsWith('allow.') ? reason : value(key, next));
+    } else if (before.get(key) !== reason) {
+      emit('csp.reason_changed', `csp.${key}.reason`, allPurposes, before.get(key), reason);
+    }
+  }
+  for (const [key, reason] of before) {
+    if (!after.has(key)) {
+      emit('csp.tightened', `csp.${key}`, allPurposes, key.startsWith('allow.') ? reason : value(key, previous), key.startsWith('allow.') ? undefined : value(key, next));
+    }
+  }
+  for (const key of ['reportUri', 'reportTo'] as const) {
+    if (previous.csp?.[key] !== next.csp?.[key]) {
+      emit('csp.reporting_changed', `csp.${key}`, allPurposes, previous.csp?.[key], next.csp?.[key]);
+    }
+  }
+  // An explicit `false`/`true` that only restates the default is not a change of the policy.
 }
 
 /**
@@ -445,6 +487,9 @@ const ARTEFACT_KEYS: Record<Artefact['kind'], ReadonlySet<string>> = {
   iframe: new Set([...ARTEFACT_BASE_KEYS, 'src']),
   pixel: new Set([...ARTEFACT_BASE_KEYS, 'url']),
   endpoint: new Set([...ARTEFACT_BASE_KEYS, 'url']),
+  stylesheet: new Set([...ARTEFACT_BASE_KEYS, 'src']),
+  font: new Set([...ARTEFACT_BASE_KEYS, 'src']),
+  media: new Set([...ARTEFACT_BASE_KEYS, 'src']),
 };
 
 function diffArtefacts(ctx: Context): void {
@@ -494,10 +539,8 @@ function diffArtefactDetails(
   after: Artefact,
 ): void {
   const { emit } = ctx;
-  if (
-    (before.kind === 'script' && after.kind === 'script') ||
-    (before.kind === 'iframe' && after.kind === 'iframe')
-  ) {
+  if ('src' in before && 'src' in after) {
+    // script, iframe, stylesheet, font, media: the caller has already checked that the kinds are equal.
     if (before.src !== after.src) {
       emit('artefact.target_changed', `${path}.src`, purposes, before.src, after.src);
     }

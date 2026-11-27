@@ -7,9 +7,11 @@ export * from './presets/index.ts';
 export { VAGUE_PURPOSE_PHRASES, matchVaguePhrase } from './vague.ts';
 export {
   COOKIE_DURATION_PATTERN,
+  CSP_DIRECTIVES,
   EEA_COUNTRIES,
   ID_PATTERN,
   RETENTION_PATTERN,
   isAbsoluteUrl,
+  isCspSource,
 } from './formats.ts';
 export * from './diff/index.ts';

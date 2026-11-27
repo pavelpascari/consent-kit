@@ -20,6 +20,51 @@ export const COOKIE_DURATION_PATTERN = /^(session|[1-9][0-9]*d)$/;
 /** "persistent" or "<n>d". */
 export const STORAGE_DURATION_PATTERN = /^(persistent|[1-9][0-9]*d)$/;
 
+/** The directives of the generated Content-Security-Policy that a registry may loosen. */
+export const CSP_DIRECTIVES = [
+  'default-src',
+  'script-src',
+  'style-src',
+  'font-src',
+  'img-src',
+  'connect-src',
+  'frame-src',
+  'media-src',
+  'worker-src',
+  'manifest-src',
+  'object-src',
+  'base-uri',
+  'form-action',
+  'frame-ancestors',
+] as const;
+
+const CSP_KEYWORDS = new Set([
+  "'self'",
+  "'unsafe-inline'",
+  "'unsafe-eval'",
+  "'unsafe-hashes'",
+  "'wasm-unsafe-eval'",
+  "'strict-dynamic'",
+  "'report-sample'",
+]);
+const CSP_HASH = /^'sha(256|384|512)-[A-Za-z0-9+/_-]+={0,2}'$/;
+const CSP_NONCE = /^'nonce-[A-Za-z0-9+/_{}.-]+={0,2}'$/;
+const CSP_SCHEME = /^[a-z][a-z0-9+.-]*:$/;
+const CSP_HOST = /^([a-z][a-z0-9+.-]*:\/\/)?(\*|(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)*)(:([0-9]+|\*))?(\/[A-Za-z0-9._~!$&'()*+=:@%/-]*)?$/;
+
+/**
+ * True for one well-formed CSP source expression: a quoted keyword, a nonce or hash, a
+ * scheme ("data:"), or a host with optional scheme, wildcard, port and path. Anything with
+ * whitespace, ";" or "," is refused, so a value can never smuggle in another directive.
+ */
+export function isCspSource(value: string): boolean {
+  if (/[\s;,]/.test(value) || value === '') return false;
+  if (value.startsWith("'")) return CSP_KEYWORDS.has(value) || CSP_HASH.test(value) || CSP_NONCE.test(value);
+  // A keyword without its quotes would be read by the browser as a host name: the classic silent mistake.
+  if (CSP_KEYWORDS.has(`'${value}'`) || value === 'none' || /^(nonce|sha(256|384|512))-/.test(value)) return false;
+  return CSP_SCHEME.test(value) || CSP_HOST.test(value);
+}
+
 /**
  * EU-27 plus the EEA states Iceland, Liechtenstein and Norway.
  * A processor in any other country needs a `transferMechanism`.

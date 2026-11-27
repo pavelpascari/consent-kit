@@ -1,6 +1,7 @@
 import {
   COOKIE_DURATION_PATTERN,
   COUNTRY_PATTERN,
+  CSP_DIRECTIVES,
   ID_PATTERN,
   LOCALE_PATTERN,
   RETENTION_PATTERN,
@@ -20,7 +21,7 @@ const nonEmptyString = { type: 'string', minLength: 1 };
 const locale = { type: 'string', pattern: LOCALE_PATTERN.source };
 const ref = (name: string) => ({ $ref: `#/definitions/${name}` });
 
-const ARTEFACT_KINDS = ['script', 'cookie', 'storage', 'iframe', 'pixel', 'endpoint'] as const;
+const ARTEFACT_KINDS = ['script', 'cookie', 'storage', 'iframe', 'pixel', 'endpoint', 'stylesheet', 'font', 'media'] as const;
 
 function artefact(
   kind: (typeof ARTEFACT_KINDS)[number],
@@ -99,6 +100,7 @@ export const registrySchema = {
       ...ref('localizedText'),
       description: 'General description of the technical and organisational security measures (Art. 30(1)(g) GDPR).',
     },
+    csp: ref('csp'),
     presets: {
       description: 'Adopted provider presets. Each expands into a processor and its artefacts.',
       type: 'array',
@@ -307,6 +309,46 @@ export const registrySchema = {
     endpointArtefact: artefact('endpoint', ['url'], {
       url: { ...nonEmptyString, description: 'Origin or URL prefix first-party code sends data to.' },
     }),
+    stylesheetArtefact: artefact('stylesheet', ['src'], {
+      src: { ...nonEmptyString, description: 'Absolute URL of the stylesheet, or an origin or URL prefix.' },
+    }),
+    fontArtefact: artefact('font', ['src'], {
+      src: { ...nonEmptyString, description: 'Absolute URL of the font file, or an origin or URL prefix.' },
+    }),
+    mediaArtefact: artefact('media', ['src'], {
+      src: { ...nonEmptyString, description: 'Absolute URL of the audio or video file, or an origin or URL prefix.' },
+    }),
+    csp: {
+      description: 'Deviations from the strict Content-Security-Policy that consent-kit generates. Absent: strict and enforced.',
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        allow: {
+          description: 'Additional sources per directive, each with a reason.',
+          type: 'array',
+          items: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['directive', 'sources', 'reason'],
+            properties: {
+              directive: { description: `One of: ${CSP_DIRECTIVES.join(', ')}.`, type: 'string' },
+              sources: {
+                description: "Source expressions as written in the header, e.g. \"'unsafe-inline'\", \"data:\", \"https://cdn.example\".",
+                type: 'array',
+                minItems: 1,
+                uniqueItems: true,
+                items: nonEmptyString,
+              },
+              reason: { ...nonEmptyString, description: 'Why the site needs it.' },
+            },
+          },
+        },
+        reportOnly: { description: 'Emit Content-Security-Policy-Report-Only: nothing is blocked.', type: 'boolean' },
+        reportUri: { ...nonEmptyString, description: 'report-uri. A third-party URL must be a declared endpoint artefact.' },
+        reportTo: { description: 'report-to group name.', type: 'string', pattern: '^[A-Za-z0-9_-]+$' },
+        upgradeInsecureRequests: { description: 'false leaves out upgrade-insecure-requests.', type: 'boolean' },
+      },
+    },
     collectionPoint: {
       type: 'object',
       additionalProperties: false,

@@ -188,13 +188,44 @@ export interface EndpointArtefact extends ArtefactBase {
   url: string;
 }
 
+/**
+ * A resource the page loads without running it: a stylesheet, a font, or an audio or video
+ * file. Declared so that the Content-Security-Policy can admit its origin and the documents
+ * can name its provider (who learns the visitor's IP address when the file is fetched).
+ *
+ * Nothing consent-kit generates can hold such a load back until consent: CookieConsent
+ * only manages `<script>` tags, the guard does not intercept `<link>`, CSS `url()` or
+ * `<video>`, and the CSP is the same before and after a decision. A third-party resource
+ * may therefore only be bound to purposes whose basis is not consent; the validator
+ * rejects anything else. Site-relative resources need no declaration at all.
+ */
+interface ResourceArtefactBase extends ArtefactBase {
+  /** Absolute URL of the file, or an origin or URL prefix that covers several files. */
+  src: string;
+}
+
+export interface StylesheetArtefact extends ResourceArtefactBase {
+  kind: 'stylesheet';
+}
+
+export interface FontArtefact extends ResourceArtefactBase {
+  kind: 'font';
+}
+
+export interface MediaArtefact extends ResourceArtefactBase {
+  kind: 'media';
+}
+
 export type Artefact =
   | ScriptArtefact
   | CookieArtefact
   | StorageArtefact
   | IframeArtefact
   | PixelArtefact
-  | EndpointArtefact;
+  | EndpointArtefact
+  | StylesheetArtefact
+  | FontArtefact
+  | MediaArtefact;
 
 export type ArtefactKind = Artefact['kind'];
 
@@ -262,6 +293,45 @@ export interface Registry {
   retentionEvents?: Record<string, LocalizedText>;
   /** General description of the technical and organisational security measures (Art. 30(1)(g)). */
   securityMeasures?: LocalizedText;
+  /**
+   * Deviations from the strict Content-Security-Policy that `consent-kit build` generates.
+   * Absent means: the strict policy, enforced.
+   */
+  csp?: CspConfig;
+}
+
+/** One loosening of one directive of the generated Content-Security-Policy. */
+export interface CspAllowance {
+  /** The directive to loosen, e.g. "style-src". */
+  directive: string;
+  /** Source expressions to add, exactly as they appear in the header: `'unsafe-inline'`, `data:`, `https://cdn.example`. */
+  sources: string[];
+  /** Why the site needs it. Printed wherever the deviation is listed. */
+  reason: string;
+}
+
+/**
+ * Everything that makes the generated Content-Security-Policy weaker than, or different
+ * from, the strict default. It lives in the registry so that each loosening is validated,
+ * part of the policy hash, and classified by the diff like any other declaration.
+ */
+export interface CspConfig {
+  /** Additional sources per directive, each with a reason. */
+  allow?: CspAllowance[];
+  /**
+   * Emit `Content-Security-Policy-Report-Only` instead of the enforcing header: violations
+   * are reported but nothing is blocked. For rolling a policy out, not for staying on.
+   */
+  reportOnly?: boolean;
+  /** `report-uri`: where browsers POST violation reports. A third-party URL must be a declared endpoint artefact. */
+  reportUri?: string;
+  /** `report-to`: name of a reporting group. With `reportUri`, a `Reporting-Endpoints` header for it is generated too. */
+  reportTo?: string;
+  /**
+   * `false` leaves out `upgrade-insecure-requests`, for a site that is served over plain
+   * http. (It is also left out, and reported, when the registry declares an http: URL.)
+   */
+  upgradeInsecureRequests?: boolean;
 }
 
 /**
@@ -351,9 +421,12 @@ export interface GuardManifest {
   scripts: GuardEntry[];
   iframes: GuardEntry[];
   /**
-   * Where the page may send data with fetch / XMLHttpRequest / sendBeacon
-   * (endpoint and pixel artefacts). The guard only uses this to label observed
-   * requests as declared or undeclared; it never blocks them.
+   * Every other declared network destination: where the page may send data with
+   * fetch / XMLHttpRequest / sendBeacon (endpoint and pixel artefacts), and the
+   * stylesheets, fonts and media files it loads. The guard only uses this to
+   * label the requests it observes as declared or undeclared; it never blocks
+   * them, and it does not see `<link>`, CSS `url()` or `<video>` loads at all.
+   * Those are the Content-Security-Policy's to stop and the audit's to report.
    */
   endpoints: GuardEntry[];
 }

@@ -602,6 +602,71 @@ describe('semantic rules', () => {
     });
   });
 
+  describe('stylesheets, fonts and media', () => {
+    const font = { id: 'brand_font', kind: 'font', src: 'https://fonts.example/brand.woff2', processor: 'cloudflare', purposes: ['essential'] };
+    it.each(['stylesheet', 'font', 'media'])('accepts a third-party %s with a processor and a non-consent purpose', (kind) => {
+      expectValid(mutated((r) => r.artefacts.push({ ...font, kind })));
+    });
+    it.each(['stylesheet', 'font', 'media'])('requires a processor for a third-party %s', (kind) => {
+      expectRule(mutated((r) => r.artefacts.push({ ...font, kind, processor: undefined })), 'artefact/third-party-without-processor', '/artefacts/3');
+    });
+    it('rejects a consent purpose, which nothing could enforce, and says what to do instead', () => {
+      const errors = errorsOf(validateRegistry(mutated((r) => r.artefacts.push({ ...font, purposes: ['analytics', 'essential'] }))));
+      expect(errors.map((error) => [error.rule, error.path])).toEqual([['artefact/consent-not-enforceable', '/artefacts/3/purposes']]);
+      expect(errors[0]?.message).toContain('Host the file yourself');
+    });
+    it('needs src, and only http(s)', () => {
+      expectRule(mutated((r) => r.artefacts.push({ ...font, src: undefined })), 'schema/required', '/artefacts/3/src');
+      expectRule(mutated((r) => r.artefacts.push({ ...font, src: 'data:font/woff2;base64,AAAA' })), 'artefact/unsupported-url', '/artefacts/3/src');
+    });
+  });
+
+  describe('csp', () => {
+    const allow = (directive: string, sources: string[], reason = 'The legacy chat widget injects inline styles.') => ({ allow: [{ directive, sources, reason }] });
+    it('accepts a loosening with a reason', () => {
+      expectValid(mutated((r) => (r.csp = allow('style-src', ["'unsafe-inline'"]))));
+      expectValid(mutated((r) => (r.csp = allow('img-src', ['data:', 'https://images.example', '*.cdn.example:8443', "'sha256-n4bQgYhMfWWaL+qgxVrQFaO/TxsrC4Is0V1sFbDwCgg='"]))));
+      expectValid(mutated((r) => (r.csp = { reportOnly: true, reportUri: '/csp-reports', reportTo: 'csp', upgradeInsecureRequests: false })));
+    });
+    it('requires the reason', () => {
+      expectRule(mutated((r) => (r.csp = { allow: [{ directive: 'style-src', sources: ["'unsafe-inline'"] }] })), 'schema/required', '/csp/allow/0/reason');
+      expectRule(mutated((r) => (r.csp = allow('style-src', ["'unsafe-inline'"], ''))), 'schema/format', '/csp/allow/0/reason');
+    });
+    it('rejects a directive consent-kit does not generate', () => {
+      const errors = errorsOf(validateRegistry(mutated((r) => (r.csp = allow('style-source', ["'unsafe-inline'"])))));
+      expect(errors.map((error) => [error.rule, error.path])).toEqual([['csp/unknown-directive', '/csp/allow/0/directive']]);
+      expect(errors[0]?.message).toContain('style-src');
+    });
+    it.each(["unsafe-inline", "'unsafe-inlin'", "https://a.example; script-src *", 'a b', "'self' data:", 'https://', 'javascript:alert(1)'])('rejects the malformed source %j', (source) => {
+      expectRule(mutated((r) => (r.csp = allow('style-src', [source]))), 'csp/invalid-source', '/csp/allow/0/sources/0');
+    });
+    it("rejects 'none' and a source that is allowed twice", () => {
+      expectRule(mutated((r) => (r.csp = allow('object-src', ["'none'"]))), 'csp/redundant-source', '/csp/allow/0/sources/0');
+      expectRule(
+        mutated((r) => (r.csp = { allow: [...allow('img-src', ['data:']).allow, ...allow('img-src', ['data:'], 'Another reason for the same thing.').allow] })),
+        'csp/redundant-source',
+        '/csp/allow/1/sources/0',
+      );
+    });
+    it('requires a third-party report endpoint to be a declared endpoint artefact', () => {
+      const errors = errorsOf(validateRegistry(mutated((r) => (r.csp = { reportUri: 'https://reports.example/csp' }))));
+      expect(errors.map((error) => [error.rule, error.path])).toEqual([['csp/undeclared-report-endpoint', '/csp/reportUri']]);
+      expect(errors[0]?.message).toContain('kind: endpoint');
+      expectValid(
+        mutated((r) => {
+          r.csp = { reportUri: 'https://reports.example/csp' };
+          r.artefacts.push({ id: 'csp_reports', kind: 'endpoint', url: 'https://reports.example', processor: 'cloudflare', purposes: ['essential'] });
+        }),
+      );
+      expectRule(mutated((r) => (r.csp = { reportUri: 'ftp://reports.example/csp' })), 'csp/invalid-report-uri', '/csp/reportUri');
+      expectRule(mutated((r) => (r.csp = { reportUri: 'https://a.example/x; script-src *' })), 'csp/invalid-report-uri', '/csp/reportUri');
+    });
+    it('rejects unknown keys and a malformed group name', () => {
+      expectRule(mutated((r) => (r.csp = { off: true })), 'schema/unknown-property', '/csp/off');
+      expectRule(mutated((r) => (r.csp = { reportTo: 'csp group' })), 'schema/format', '/csp/reportTo');
+    });
+  });
+
   it('reports every semantic problem in one pass', () => {
     const errors = errorsOf(
       validateRegistry(

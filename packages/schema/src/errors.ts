@@ -25,6 +25,7 @@ export const RULES = {
   'artefact/third-party-without-processor': 'A third-party artefact has no processor.',
   'artefact/invalid-pattern': 'A `pattern` is not a valid regular expression.',
   'artefact/unsupported-url': 'An artefact URL uses a scheme other than http(s).',
+  'artefact/consent-not-enforceable': 'A stylesheet, font or media file is bound to a consent purpose, which nothing can enforce.',
   'script/multiple-consent-purposes': 'A script is bound to more than one consent purpose.',
   'cookie/invalid-duration': 'A cookie duration is not "session" or "<n>d".',
   'storage/invalid-duration': 'A storage duration is not "persistent" or "<n>d".',
@@ -53,6 +54,12 @@ export const RULES = {
 
   'processor/missing-transfer-mechanism': 'A processor outside the EU/EEA has no transfer mechanism.',
   'processor/unreferenced': 'A processor is used by no artefact and listed by no purpose.',
+
+  'csp/unknown-directive': 'A `csp.allow` entry names a directive consent-kit does not generate.',
+  'csp/invalid-source': 'A `csp.allow` source is not a well-formed CSP source expression.',
+  'csp/redundant-source': 'A `csp.allow` source is `\'none\'` or repeats what another entry already allows.',
+  'csp/invalid-report-uri': '`csp.reportUri` is not an http(s) URL or a site-relative path.',
+  'csp/undeclared-report-endpoint': '`csp.reportUri` points at a third party that no endpoint artefact declares.',
 
   'locale/default-not-declared': '`defaultLocale` is not listed in `locales`.',
   'locale/missing-text': 'A localized text lacks a declared locale.',

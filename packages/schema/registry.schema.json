@@ -92,6 +92,9 @@
       "$ref": "#/definitions/localizedText",
       "description": "General description of the technical and organisational security measures (Art. 30(1)(g) GDPR)."
     },
+    "csp": {
+      "$ref": "#/definitions/csp"
+    },
     "presets": {
       "description": "Adopted provider presets. Each expands into a processor and its artefacts.",
       "type": "array",
@@ -413,7 +416,10 @@
             "storage",
             "iframe",
             "pixel",
-            "endpoint"
+            "endpoint",
+            "stylesheet",
+            "font",
+            "media"
           ]
         }
       },
@@ -506,6 +512,51 @@
           },
           "then": {
             "$ref": "#/definitions/endpointArtefact"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "stylesheet"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "$ref": "#/definitions/stylesheetArtefact"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "font"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "$ref": "#/definitions/fontArtefact"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "media"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "$ref": "#/definitions/mediaArtefact"
           }
         }
       ]
@@ -825,6 +876,191 @@
           "type": "string",
           "minLength": 1,
           "description": "Origin or URL prefix first-party code sends data to."
+        }
+      }
+    },
+    "stylesheetArtefact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "purposes",
+        "src"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]*$"
+        },
+        "kind": {
+          "const": "stylesheet"
+        },
+        "purposes": {
+          "description": "Purpose ids. At least one.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          }
+        },
+        "processor": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]*$",
+          "description": "Processor id. Required for anything third-party."
+        },
+        "description": {
+          "$ref": "#/definitions/localizedText"
+        },
+        "src": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Absolute URL of the stylesheet, or an origin or URL prefix."
+        }
+      }
+    },
+    "fontArtefact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "purposes",
+        "src"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]*$"
+        },
+        "kind": {
+          "const": "font"
+        },
+        "purposes": {
+          "description": "Purpose ids. At least one.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          }
+        },
+        "processor": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]*$",
+          "description": "Processor id. Required for anything third-party."
+        },
+        "description": {
+          "$ref": "#/definitions/localizedText"
+        },
+        "src": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Absolute URL of the font file, or an origin or URL prefix."
+        }
+      }
+    },
+    "mediaArtefact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "purposes",
+        "src"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]*$"
+        },
+        "kind": {
+          "const": "media"
+        },
+        "purposes": {
+          "description": "Purpose ids. At least one.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          }
+        },
+        "processor": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]*$",
+          "description": "Processor id. Required for anything third-party."
+        },
+        "description": {
+          "$ref": "#/definitions/localizedText"
+        },
+        "src": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Absolute URL of the audio or video file, or an origin or URL prefix."
+        }
+      }
+    },
+    "csp": {
+      "description": "Deviations from the strict Content-Security-Policy that consent-kit generates. Absent: strict and enforced.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "allow": {
+          "description": "Additional sources per directive, each with a reason.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "directive",
+              "sources",
+              "reason"
+            ],
+            "properties": {
+              "directive": {
+                "description": "One of: default-src, script-src, style-src, font-src, img-src, connect-src, frame-src, media-src, worker-src, manifest-src, object-src, base-uri, form-action, frame-ancestors.",
+                "type": "string"
+              },
+              "sources": {
+                "description": "Source expressions as written in the header, e.g. \"'unsafe-inline'\", \"data:\", \"https://cdn.example\".",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Why the site needs it."
+              }
+            }
+          }
+        },
+        "reportOnly": {
+          "description": "Emit Content-Security-Policy-Report-Only: nothing is blocked.",
+          "type": "boolean"
+        },
+        "reportUri": {
+          "type": "string",
+          "minLength": 1,
+          "description": "report-uri. A third-party URL must be a declared endpoint artefact."
+        },
+        "reportTo": {
+          "description": "report-to group name.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "upgradeInsecureRequests": {
+          "description": "false leaves out upgrade-insecure-requests.",
+          "type": "boolean"
         }
       }
     },

@@ -288,3 +288,63 @@ describe('nothing new falls into the catch-all', () => {
     }
   });
 });
+
+describe('content security policy', () => {
+  const inline = { directive: 'style-src', sources: ["'unsafe-inline'"], reason: 'Legacy widget.' };
+
+  it('a loosening needs a confirmation and never re-consent; removing it is not material', () => {
+    const loosened = diffRegistry(full(), full((r) => (r.csp = { allow: [inline] })));
+    expect(shape(only(loosened))).toEqual({
+      kind: 'csp.loosened',
+      classification: 'needs_confirmation',
+      affects: ['analytics:confirmation', 'contact:confirmation'],
+    });
+    expect(only(loosened).path).toBe("csp.allow.style-src.'unsafe-inline'");
+    expect(loosened.reconsentRequired).toBe(false);
+    expect(loosened.purposesNeedingBump).toEqual([]);
+    expect(only(diffRegistry(full((r) => (r.csp = { allow: [inline] })), full()))).toMatchObject({ kind: 'csp.tightened', classification: 'not_material' });
+  });
+
+  it('is diffed per source, whatever the order or grouping of the entries', () => {
+    const before = full((r) => (r.csp = { allow: [{ ...inline, sources: ["'unsafe-inline'", 'https://a.example'] }] }));
+    const after = full((r) => (r.csp = { allow: [{ ...inline, sources: ['https://a.example'] }, { directive: 'img-src', sources: ['data:'], reason: 'Inline icons.' }, { ...inline, sources: ["'unsafe-inline'"] }] }));
+    expect(diffRegistry(before, after).changes.map((change) => [change.kind, change.path])).toEqual([['csp.loosened', 'csp.allow.img-src.data:']]);
+  });
+
+  it('report-only and a dropped upgrade-insecure-requests are loosenings', () => {
+    expect(only(diffRegistry(full(), full((r) => (r.csp = { reportOnly: true })))).kind).toBe('csp.loosened');
+    expect(only(diffRegistry(full((r) => (r.csp = { reportOnly: true })), full((r) => (r.csp = { reportOnly: false })))).kind).toBe('csp.tightened');
+    expect(only(diffRegistry(full(), full((r) => (r.csp = { upgradeInsecureRequests: false })))).kind).toBe('csp.loosened');
+    expect(diffRegistry(full(), full((r) => (r.csp = { upgradeInsecureRequests: true, reportOnly: false, allow: [] }))).changes).toEqual([]);
+  });
+
+  it('a reworded reason and a moved report endpoint are not material', () => {
+    expect(only(diffRegistry(full((r) => (r.csp = { allow: [inline] })), full((r) => (r.csp = { allow: [{ ...inline, reason: 'Legacy widget, ticket WEB-1.' }] })))).kind).toBe('csp.reason_changed');
+    expect(only(diffRegistry(full(), full((r) => (r.csp = { reportUri: '/csp-reports' })))).kind).toBe('csp.reporting_changed');
+  });
+
+  it('never falls into the catch-all', () => {
+    const diff = diffRegistry(full(), full((r) => (r.csp = { allow: [inline], reportOnly: true, reportUri: '/r', reportTo: 'csp', upgradeInsecureRequests: false })));
+    expect(diff.changes.map((change) => change.kind).sort()).toEqual(['csp.loosened', 'csp.loosened', 'csp.loosened', 'csp.reporting_changed', 'csp.reporting_changed']);
+  });
+});
+
+describe('stylesheets, fonts and media', () => {
+  const font = { id: 'brand_font', kind: 'font' as const, src: 'https://fonts.example/brand.woff2', processor: 'mailer', purposes: ['contact'] };
+
+  it('a new third-party resource is material for its purposes, and removing it is not', () => {
+    expect(shape(only(diffRegistry(full(), full((r) => r.artefacts.push(font)))))).toEqual({ kind: 'artefact.added', classification: 'material', affects: ['contact:notice_update'] });
+    expect(only(diffRegistry(full((r) => r.artefacts.push(font)), full())).kind).toBe('artefact.removed');
+  });
+
+  it.each(['stylesheet', 'font', 'media'] as const)('a %s loaded from somewhere else is a changed target', (kind) => {
+    const before = full((r) => r.artefacts.push({ ...font, kind }));
+    const after = full((r) => r.artefacts.push({ ...font, kind, src: 'https://other.example/brand.woff2' }));
+    expect(only(diffRegistry(before, after))).toMatchObject({ kind: 'artefact.target_changed', path: 'artefacts.brand_font.src', classification: 'material' });
+  });
+
+  it('a font that becomes a stylesheet is a kind change', () => {
+    const diff = diffRegistry(full((r) => r.artefacts.push(font)), full((r) => r.artefacts.push({ ...font, kind: 'stylesheet' })));
+    expect(only(diff).kind).toBe('artefact.kind_changed');
+  });
+});

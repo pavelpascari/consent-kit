@@ -279,6 +279,9 @@ function patternError(path: string, field: string, where: string, input?: unknow
       `${where} is not a valid cookie duration. Use "session" or a number of days such as "365d".`,
     );
   }
+  if (field === 'reportTo') {
+    return make('schema/format', path, `${where} must be a reporting group name of letters, digits, "-" and "_", such as "csp".`);
+  }
   if (field === 'country') {
     return make('schema/format', path, `${where} must be an upper-case ISO 3166-1 alpha-2 country code such as "DE" or "US".`);
   }

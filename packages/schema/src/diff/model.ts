@@ -108,6 +108,17 @@ export const CHANGE_KINDS = {
   'retention_event.description_locale_added': localizedText.locale_added,
   'retention_event.description_locale_removed': localizedText.locale_removed,
 
+  /**
+   * The Content-Security-Policy got weaker: a source was allowed, enforcement was switched to
+   * report-only, or `upgrade-insecure-requests` was dropped. Says nothing new to the visitor,
+   * so nobody is asked again, but a person confirms that the loosening is wanted.
+   */
+  'csp.loosened': CONFIRM,
+  'csp.tightened': NOT_MATERIAL,
+  /** `reportUri` or `reportTo`. A third-party endpoint is a declared artefact with a diff of its own. */
+  'csp.reporting_changed': NOT_MATERIAL,
+  'csp.reason_changed': NOT_MATERIAL,
+
   'purpose.added': MATERIAL,
   'purpose.removed': NOT_MATERIAL,
   'purpose.basis_changed': REVIEW,
@@ -179,7 +190,7 @@ export const CHANGE_KINDS = {
   'artefact.description_formatting_changed': localizedText.formatting_changed,
   'artefact.description_locale_added': localizedText.locale_added,
   'artefact.description_locale_removed': localizedText.locale_removed,
-  /** Script/iframe `src`, pixel/endpoint `url`. */
+  /** `src` of a script, iframe, stylesheet, font or media file; `url` of a pixel or endpoint. */
   'artefact.target_changed': MATERIAL,
   'artefact.unclassified_changed': MATERIAL,
 

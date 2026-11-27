@@ -8,7 +8,7 @@ import { renderReport } from './render.ts';
 import type { AuditOptions, AuditReport } from './types.ts';
 
 const REGISTRY = `version: 1
-controller: { name: Example, contact: privacy@example.org }
+controller: { name: Example, contact: privacy@example.org, dpo: false, supervisoryAuthority: { name: Example Data Protection Authority } }
 locales: [en]
 defaultLocale: en
 purposes:
@@ -19,6 +19,8 @@ purposes:
     description: { en: Counts page views to see which pages are read. }
     dataCategories: [usage_events]
     retention: 90d
+    automatedDecisionMaking: false
+    dataSubjects: [visitors]
 processors: []
 artefacts: []
 collectionPoints: []

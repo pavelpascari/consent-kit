@@ -1,10 +1,11 @@
+import { withRequiredStatements } from '../../../schema/src/testing/complete.ts';
 import type { Artefact, Registry } from '@consent-kit/schema';
 
 const text = (en: string) => ({ en });
 
 /** A small registry for the pure tests: one essential purpose, two consent purposes, artefacts of every matching flavour. */
 export function testRegistry(extra: Artefact[] = []): Registry {
-  return {
+  return withRequiredStatements({
     version: 1,
     controller: { name: 'Test', contact: 'privacy@test.example' },
     locales: ['en'],
@@ -28,7 +29,7 @@ export function testRegistry(extra: Artefact[] = []): Registry {
       ...extra,
     ],
     collectionPoints: [],
-  };
+  });
 }
 
 export const SITE = 'https://site.example';

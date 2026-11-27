@@ -1,9 +1,10 @@
+import { withRequiredStatements } from '../../../schema/src/testing/complete.ts';
 import type { Registry } from '@consent-kit/schema';
 
 /** A registry exercising every branch of the facade: bases, patterns, third parties, HttpOnly, each storage area. */
 export function fixtureRegistry(): Registry {
   const text = { en: 'x' };
-  return {
+  return withRequiredStatements({
     version: 1,
     controller: { name: 'Example GmbH', contact: 'privacy@example.com' },
     locales: ['en'],
@@ -32,5 +33,5 @@ export function fixtureRegistry(): Registry {
       { id: 'stats-db', kind: 'storage', area: 'indexeddb', key: 'stats', purposes: ['analytics'] },
     ],
     collectionPoints: [],
-  };
+  });
 }

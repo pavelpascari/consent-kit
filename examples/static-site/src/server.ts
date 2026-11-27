@@ -1,0 +1,164 @@
+/**
+ * Two tiny static servers on separate origins: the site, and the fake vendors.
+ * Used by `pnpm start` and by the audit's browser tests. node:http only.
+ *
+ * Both bind to 127.0.0.1. The site is addressed as http://localhost:<port> and
+ * the vendors as http://127.0.0.1:<port>: different hosts, so the browser treats
+ * the vendors as a genuine third party (separate cookie jar, cross-origin frames).
+ */
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { extname, join, normalize, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export const DEFAULT_SITE_PORT = 4173;
+export const DEFAULT_VENDOR_PORT = 4174;
+export const VENDOR_HOST = '127.0.0.1';
+export const SITE_HOST = 'localhost';
+
+const here = fileURLToPath(new URL('.', import.meta.url));
+export const DEFAULT_SITE_ROOT = resolve(here, '../dist');
+export const DEFAULT_VENDOR_ROOT = resolve(here, '../vendor');
+
+const CONTENT_TYPES: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+};
+
+export interface RunningServer {
+  /** e.g. "http://localhost:4173" (no trailing slash). */
+  origin: string;
+  port: number;
+  close(): Promise<void>;
+}
+
+export interface VendorServer extends RunningServer {
+  /** Every request the fake vendors received, in order: "GET /analytics.js", "POST /collect", … */
+  hits: string[];
+}
+
+export interface SiteServerOptions {
+  /** The built site (`dist/`). Its `_headers` file is applied to every response. */
+  root?: string;
+  /** 0 picks a free port. */
+  port?: number;
+}
+
+export interface VendorServerOptions {
+  /** Directory holding analytics.js and embed.html. */
+  root?: string;
+  port?: number;
+}
+
+/**
+ * Parses the Netlify / Cloudflare Pages `_headers` format: a path line, then
+ * indented `Name: value` lines. Only `/*` and exact paths are supported.
+ */
+export function parseHeadersFile(text: string): { path: string; headers: Record<string, string> }[] {
+  const blocks: { path: string; headers: Record<string, string> }[] = [];
+  for (const line of text.split('\n')) {
+    if (line.trim() === '' || line.trimStart().startsWith('#')) continue;
+    if (!/^\s/.test(line)) {
+      blocks.push({ path: line.trim(), headers: {} });
+      continue;
+    }
+    const separator = line.indexOf(':');
+    const block = blocks[blocks.length - 1];
+    if (separator === -1 || !block) continue;
+    block.headers[line.slice(0, separator).trim()] = line.slice(separator + 1).trim();
+  }
+  return blocks;
+}
+
+function headersFor(root: string, pathname: string): Record<string, string> {
+  const file = join(root, '_headers');
+  if (!existsSync(file)) return {};
+  const out: Record<string, string> = {};
+  for (const block of parseHeadersFile(readFileSync(file, 'utf8'))) {
+    if (block.path === '/*' || block.path === pathname) Object.assign(out, block.headers);
+  }
+  return out;
+}
+
+/** The file for a request path, or null when it is outside `root` or missing. */
+function resolveFile(root: string, pathname: string): string | null {
+  const relative = normalize(decodeURIComponent(pathname)).replace(/^[/\\]+/, '');
+  const file = resolve(root, relative === '' ? 'index.html' : relative);
+  if (file !== root && !file.startsWith(root + sep)) return null;
+  if (!existsSync(file) || !statSync(file).isFile()) return null;
+  return file;
+}
+
+function sendFile(response: ServerResponse, file: string, headers: Record<string, string> = {}): void {
+  response.writeHead(200, {
+    'Content-Type': CONTENT_TYPES[extname(file)] ?? 'application/octet-stream',
+    'Cache-Control': 'no-store',
+    ...headers,
+  });
+  response.end(readFileSync(file));
+}
+
+function notFound(response: ServerResponse, headers: Record<string, string> = {}): void {
+  response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', ...headers });
+  response.end('Not found\n');
+}
+
+function listen(server: Server, port: number, host: string): Promise<RunningServer> {
+  return new Promise((resolvePromise, reject) => {
+    server.once('error', reject);
+    server.listen(port, '127.0.0.1', () => {
+      const actual = (server.address() as AddressInfo).port;
+      resolvePromise({
+        origin: `http://${host}:${actual}`,
+        port: actual,
+        close: () =>
+          new Promise<void>((done) => {
+            server.close(() => done());
+            server.closeAllConnections();
+          }),
+      });
+    });
+  });
+}
+
+/** Serves the built site, with the real response headers from its `_headers` file. */
+export function startSiteServer(options: SiteServerOptions = {}): Promise<RunningServer> {
+  const root = resolve(options.root ?? DEFAULT_SITE_ROOT);
+  const server = createServer((request: IncomingMessage, response: ServerResponse) => {
+    const { pathname } = new URL(request.url ?? '/', 'http://site.invalid');
+    const headers = headersFor(root, pathname);
+    const file = pathname === '/_headers' ? null : resolveFile(root, pathname);
+    if (file) sendFile(response, file, headers);
+    else notFound(response, headers);
+  });
+  return listen(server, options.port ?? DEFAULT_SITE_PORT, SITE_HOST);
+}
+
+/**
+ * The fake vendors: `GET /analytics.js` (Acme Analytics' tag), `POST /collect`
+ * (its beacon endpoint, answers 204) and `GET /embed` (Acme Video's player page).
+ */
+export async function startVendorServer(options: VendorServerOptions = {}): Promise<VendorServer> {
+  const root = resolve(options.root ?? DEFAULT_VENDOR_ROOT);
+  const hits: string[] = [];
+  const server = createServer((request: IncomingMessage, response: ServerResponse) => {
+    const { pathname } = new URL(request.url ?? '/', 'http://vendor.invalid');
+    hits.push(`${request.method ?? 'GET'} ${pathname}`);
+    const cors = { 'Access-Control-Allow-Origin': '*' };
+    if (pathname === '/collect') {
+      request.resume();
+      response.writeHead(204, cors);
+      response.end();
+      return;
+    }
+    const file = resolveFile(root, pathname === '/embed' ? '/embed.html' : pathname);
+    if (file) sendFile(response, file, cors);
+    else notFound(response, cors);
+  });
+  const running = await listen(server, options.port ?? DEFAULT_VENDOR_PORT, VENDOR_HOST);
+  return { ...running, hits };
+}

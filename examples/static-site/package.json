@@ -1,0 +1,19 @@
+{
+  "name": "@consent-kit/example-static-site",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#consent/*": "./src/consent.gen/*"
+  },
+  "scripts": {
+    "build": "node --experimental-strip-types --disable-warning=ExperimentalWarning src/build.ts",
+    "generate": "node --experimental-strip-types --disable-warning=ExperimentalWarning src/build.ts --gen-only",
+    "start": "node --experimental-strip-types --disable-warning=ExperimentalWarning src/start.ts"
+  },
+  "dependencies": {
+    "consent-kit": "workspace:*",
+    "@consent-kit/storage": "workspace:*",
+    "vanilla-cookieconsent": "^3.3.0"
+  }
+}

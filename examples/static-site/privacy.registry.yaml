@@ -1,0 +1,96 @@
+# The example's privacy registry: the only hand-written privacy file in this site.
+#
+# Acme Video is declared by hand; Acme Analytics comes from a preset (see the
+# `presets` list at the end of the file).
+#
+# The two fake vendors are served by a second local server (see src/server.ts).
+# The site runs on http://localhost:4173 and the vendors on http://127.0.0.1:4174:
+# a different host, so the browser treats them as a real third party.
+# `src/build.ts` can rewrite the vendor origin (option `vendorOrigin`) for test
+# runs on dynamic ports; the file as committed is valid on its own.
+version: 1
+
+controller:
+  name: Static Site Example
+  contact: privacy@static-site.example
+
+locales: [en]
+defaultLocale: en
+
+purposes:
+  - id: essential
+    version: 1
+    basis: legitimate_interest
+    title:
+      en: Essential
+    description:
+      en: Remembers your privacy choices and your colour theme so the site works as you left it.
+    dataCategories: [consent_choices, display_preferences]
+    retention: 182d
+
+  - id: analytics
+    version: 1
+    basis: consent
+    default: denied
+    title:
+      en: Visitor statistics
+    description:
+      en: Counts page views with a visitor id cookie to see which pages are read.
+    dataCategories: [usage_events, visitor_id]
+    retention: 90d
+
+  - id: media
+    version: 1
+    basis: consent
+    default: denied
+    title:
+      en: Embedded video
+    description:
+      en: Loads the video player from Acme Video, which then receives your IP address.
+    dataCategories: [ip_address]
+    retention: session
+
+processors:
+  - id: acme-video
+    name: Acme Video
+    legalEntity: Acme Video GmbH
+    country: DE
+
+artefacts:
+  - id: cc_cookie
+    kind: cookie
+    name: cc_cookie
+    duration: 182d
+    sameSite: Lax
+    purposes: [essential]
+    description:
+      en: Stores your privacy choices.
+
+  - id: theme
+    kind: storage
+    area: local
+    key: theme
+    purposes: [essential]
+    description:
+      en: Remembers whether you chose the light or the dark theme.
+
+  # The site's own scripts (CookieConsent and the bundled site.js) are not
+  # declared: the guard allows same-origin scripts and the CSP allows 'self'.
+  - id: acme_video_embed
+    kind: iframe
+    src: http://127.0.0.1:4174/embed
+    processor: acme-video
+    purposes: [media]
+
+collectionPoints: []
+
+# Acme Analytics is adopted as a preset instead of being declared by hand: the
+# preset writes the processor "acme-analytics" and the artefacts acme_script,
+# acme_id, acme_last_page and acme_collect (see packages/presets). This site
+# only chooses the purpose and says where the fake vendor runs.
+presets:
+  - use: acme-analytics
+    version: 1
+    purpose: analytics
+    with:
+      origin: http://127.0.0.1:4174

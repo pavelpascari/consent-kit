@@ -1,4 +1,4 @@
-import type { Artefact, LocalizedText, Registry } from '@consent-kit/schema';
+import { locateUrl, type Artefact, type LocalizedText, type Registry } from '@consent-kit/schema';
 
 /** Locale-independent string ordering (UTF-16 code units), so output never depends on the build machine's ICU. */
 export function compareStrings(a: string, b: string): number {
@@ -39,27 +39,22 @@ export function consentServiceOf(artefact: Artefact, categories: readonly string
   return categories.length > 0 ? artefact.processor : undefined;
 }
 
-const ABSOLUTE_URL = /^[a-z][a-z0-9+.-]*:/i;
-
 /**
  * The origin of an absolute or protocol-relative URL, or `null` for a site-relative
- * path (which is same-origin). Throws on URLs without a usable network origin
- * (`data:`, `javascript:`, malformed), since those must never reach a CSP or the guard.
+ * path (which is same-origin). Decided by parsing (`locateUrl`), never by the first
+ * characters. Throws on URLs without a usable network origin (`data:`, `javascript:`,
+ * malformed) and on URLs a browser reads differently from how they are written
+ * (a backslash, whitespace, a control character), since those must never reach a CSP
+ * or the guard. The validator rejects all of them before the compiler sees them.
  */
 export function originOf(url: string): string | null {
-  const trimmed = url.trim();
-  const absolute = trimmed.startsWith('//') ? `https:${trimmed}` : trimmed;
-  if (!ABSOLUTE_URL.test(absolute)) return null;
-  let origin: string;
-  try {
-    origin = new URL(absolute).origin;
-  } catch {
-    throw new Error(`consent-kit: "${url}" is not a valid URL`);
-  }
-  if (origin === 'null') {
+  const location = locateUrl(url);
+  if (location.where === 'invalid') throw new Error(`consent-kit: "${url}" is not a valid URL: ${location.problem}`);
+  if (location.where === 'site') return null;
+  if (location.url.origin === 'null') {
     throw new Error(`consent-kit: "${url}" has no network origin; only http(s) and ws(s) URLs can be declared`);
   }
-  return origin;
+  return location.url.origin;
 }
 
 /**
@@ -69,10 +64,10 @@ export function originOf(url: string): string | null {
  * like `originOf` on URLs without a usable network origin.
  */
 export function urlPrefixOf(url: string): string {
-  const trimmed = url.trim();
-  const origin = originOf(trimmed);
-  if (origin === null) return trimmed.replace(/[?#].*$/s, '');
-  const { pathname } = new URL(trimmed.startsWith('//') ? `https:${trimmed}` : trimmed);
+  const origin = originOf(url);
+  if (origin === null) return url.replace(/[?#].*$/s, '');
+  const location = locateUrl(url);
+  const pathname = location.where === 'remote' ? location.url.pathname : '/';
   return pathname === '/' ? origin : origin + pathname;
 }
 

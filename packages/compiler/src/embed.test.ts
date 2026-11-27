@@ -36,6 +36,13 @@ describe('consentEmbed', () => {
     expect(() => consentEmbed(registry, 'map-embed', { src: 'https://maps.example.org/other' })).toThrow(/is not under the declared src/);
     expect(() => consentEmbed(registry, 'map-embed', { src: 'https://maps.example.org.evil.test/embed/v1/x' })).toThrow(/is not under the declared src/);
     expect(() => consentEmbed(registry, 'map-embed', { src: 'javascript:alert(1)' })).toThrow(/is not under the declared src/);
+    // Whole path segments: the declared src is https://maps.example.org/embed/v1.
+    expect(() => consentEmbed(registry, 'map-embed', { src: 'https://maps.example.org/embed/v10/x' })).toThrow(/is not under the declared src/);
+    expect(() => consentEmbed(registry, 'map-embed', { src: 'https://maps.example.org/embed/v1-evil' })).toThrow(/is not under the declared src/);
+    expect(() => consentEmbed(registry, 'map-embed', { src: '/\\maps.example.org/embed/v1/x' })).toThrow(/is not under the declared src/);
+    expect(consentEmbed(registry, 'map-embed', { src: 'https://maps.example.org/embed/v1' })).toContain('data-src="https://maps.example.org/embed/v1"');
+    expect(consentEmbed(registry, 'map-embed', { src: 'https://maps.example.org/embed/v1/place' })).toContain('/embed/v1/place');
+    expect(consentEmbed(registry, 'map-embed', { src: 'https://maps.example.org/embed/v1?q=berlin' })).toContain('?q=berlin');
   });
 
   it('escapes attribute values', () => {

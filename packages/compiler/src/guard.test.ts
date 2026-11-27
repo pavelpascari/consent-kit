@@ -135,4 +135,17 @@ describe('guardManifest', () => {
     registry.artefacts.reverse();
     expect(guardManifest(registry)).toEqual(manifest);
   });
+
+  it('locates declared URLs by parsing: a protocol-relative URL is third-party, a disguised one is refused', () => {
+    const scripts = (src: string) => {
+      const registry = fixtureRegistry();
+      registry.artefacts = [{ id: 'x', kind: 'script', src, purposes: ['essential'] }];
+      return guardManifest(registry).scripts.map((entry) => entry.name);
+    };
+    expect(scripts('//cdn.example/app.js')).toEqual(['https://cdn.example/app.js']);
+    expect(scripts('/js/app.js?v=2')).toEqual(['/js/app.js']);
+    for (const src of ['/\\evil.example/x.js', '\\/evil.example/x.js', '/\t/evil.example/x.js', ' https://evil.example/x.js']) {
+      expect(() => scripts(src), JSON.stringify(src)).toThrow(/is not a valid URL/);
+    }
+  });
 });

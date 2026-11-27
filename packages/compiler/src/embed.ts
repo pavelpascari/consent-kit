@@ -1,4 +1,4 @@
-import type { Registry } from '@consent-kit/schema';
+import { locateUrl, pathCovers, type Registry } from '@consent-kit/schema';
 import { consentCategoriesOf, consentPurposeIds, consentServiceOf, escapeHtml } from './internal.ts';
 
 export interface ConsentEmbedOptions {
@@ -64,14 +64,15 @@ export function consentEmbed(registry: Registry, artefactId: string, options: Co
   return `<div ${attributes.join(' ')}>${options.placeholder ?? ''}</div>`;
 }
 
-/** Same origin (or both site-relative) and a pathname that starts with the declared one. */
+/**
+ * Same origin (or both site-relative) and a pathname under the declared one by whole
+ * path segments (`pathCovers`). Both URLs are located by parsing, so a value that a
+ * browser would read as another origin ("//host", "/\\host") is never "site-relative".
+ */
 function isUnder(url: string, declared: string): boolean {
-  const base = 'http://site-relative.invalid';
-  try {
-    const a = new URL(url, base);
-    const b = new URL(declared, base);
-    return a.origin !== 'null' && a.origin === b.origin && a.pathname.startsWith(b.pathname);
-  } catch {
-    return false;
-  }
+  const a = locateUrl(url);
+  const b = locateUrl(declared);
+  if (a.where === 'site' && b.where === 'site') return pathCovers(b.pathname, a.pathname);
+  if (a.where !== 'remote' || b.where !== 'remote') return false;
+  return a.url.origin !== 'null' && a.url.origin === b.url.origin && pathCovers(b.url.pathname, a.url.pathname);
 }

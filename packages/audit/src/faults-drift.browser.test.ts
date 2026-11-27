@@ -5,7 +5,7 @@
  */
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { addScript, edit, editPages } from './testing/example-site.ts';
+import { addScript, addStylesheet, edit, editPages } from './testing/example-site.ts';
 import { audit, errors, failed, TIMEOUT, useBrowser } from './testing/harness.ts';
 
 useBrowser();
@@ -44,7 +44,7 @@ describe('drift and banner faults fail exactly the check that owns the fault', (
 
   it('7. banner UX: the Reject button is hidden on the first layer', async () => {
     const report = await audit({
-      breakSite: (dir) => editPages(dir, (html) => html.replace('</head>', '  <style>#cc-main .cm [data-role="necessary"] { display: none; }</style>\n  </head>')),
+      breakSite: (dir) => addStylesheet(dir, '#cc-main .cm [data-role="necessary"] { display: none; }\n'),
     });
     expect(failed(report)).toEqual(['banner-ux']);
     expect(errors(report, 'banner-ux')).toHaveLength(1);
@@ -55,9 +55,7 @@ describe('drift and banner faults fail exactly the check that owns the fault', (
   it('7. banner UX: a de-emphasised Reject button and a page without the footer link', async () => {
     const report = await audit({
       breakSite: (dir) => {
-        editPages(dir, (html) =>
-          html.replace('</head>', '  <style>#cc-main .cm [data-role="necessary"] { background: transparent; border-color: transparent; color: #9aa0a6; font-size: 9px; }</style>\n  </head>'),
-        );
+        addStylesheet(dir, '#cc-main .cm [data-role="necessary"] { background: transparent; border-color: transparent; color: #9aa0a6; font-size: 9px; }\n');
         edit(join(dir, 'about.html'), (html) => html.replace(' data-cc="show-preferencesModal"', ''));
       },
     });

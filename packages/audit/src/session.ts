@@ -17,7 +17,7 @@
  *    refused an inline script because of the Content-Security-Policy.
  */
 import type { Browser, BrowserContext, Page, Request } from 'playwright';
-import type { ExerciseContext, GuardStatus, Observation, ObservedCookie, ObservedKind } from './types.ts';
+import type { ExerciseContext, GuardStatus, Observation, ObservedCookie, ObservedKind, PolicyViolation } from './types.ts';
 
 export interface SessionConfig {
   siteUrl: string;
@@ -159,6 +159,8 @@ export class Session {
   readonly guardBlocked: GuardBlocked[] = [];
   /** One entry per snapshot: was the page's guard running? */
   readonly guardStatus: GuardStatus[] = [];
+  /** What the page's Content-Security-Policy refused that is not a request: inline styles and scripts, eval, data: and blob:. */
+  readonly policyViolations: PolicyViolation[] = [];
   /** Pathnames of pages on which the CSP refused an inline script. */
   private readonly inlineBlocked = new Set<string>();
   /** The most recent snapshot. */
@@ -228,9 +230,13 @@ export class Session {
       this.push({ kind: entry.kind, key: entry.key, source: 'write' });
       return;
     }
-    if (entry.t === 'csp' && entry.url === 'inline') {
-      // Not a request: an inline <script> the policy refused, e.g. a guard whose text no longer matches its hash.
-      if ((entry.directive ?? '').startsWith('script-src')) this.inlineBlocked.add(this.path);
+    if (entry.t === 'csp' && !/^https?:\/\//i.test(entry.url ?? '')) {
+      // Not a request: something in the page itself that the policy refused. An inline <script>
+      // may be a guard whose text no longer matches its hash, which the guard check explains.
+      const directive = entry.directive ?? '';
+      const blocked = entry.url || 'inline';
+      if (blocked === 'inline' && directive.startsWith('script-src')) this.inlineBlocked.add(this.path);
+      this.policyViolations.push({ page: this.path, phase: this.phase, directive, blocked });
       return;
     }
     if (entry.t === 'csp' && entry.url) {
@@ -241,7 +247,9 @@ export class Session {
       if (known) return;
       const directive = entry.directive ?? '';
       const kind: ObservedKind = directive.startsWith('script-src') ? 'script' : /^(frame|child)-src/.test(directive) ? 'iframe' : 'request';
-      this.push({ kind, key, source: 'request', blockedBy: 'csp' });
+      // No request exists to ask for its resource type; the directive that refused it says what it was.
+      const resourceType = /^style-src/.test(directive) ? 'stylesheet' : /^font-src/.test(directive) ? 'font' : /^media-src/.test(directive) ? 'media' : /^img-src/.test(directive) ? 'image' : undefined;
+      this.push({ kind, key, source: 'request', blockedBy: 'csp', ...(resourceType === undefined ? {} : { resourceType }) });
     }
   }
 

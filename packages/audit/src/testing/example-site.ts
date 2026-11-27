@@ -21,6 +21,8 @@ export interface ExampleOptions {
   /** Edit the fake vendors' files before they are served. */
   breakVendor?: (vendorDir: string) => void;
   guardMode?: 'throw' | 'record' | 'report' | 'enforce';
+  /** Edit the registry (YAML text, written with the default vendor origin) before the site is built from it. */
+  editRegistry?: (yaml: string) => string;
 }
 
 export interface RunningExample {
@@ -54,6 +56,12 @@ export function addScript(siteDir: string, source: string): void {
   editPages(siteDir, (html) => html.replace('</head>', '  <script src="/assets/fault.js" defer></script>\n  </head>'));
 }
 
+/** Adds a first-party stylesheet to every page. (An inline <style> would be refused by the site's strict Content-Security-Policy.) */
+export function addStylesheet(siteDir: string, css: string): void {
+  writeFileSync(join(siteDir, 'assets/fault.css'), css);
+  editPages(siteDir, (html) => html.replace('</head>', '  <link rel="stylesheet" href="/assets/fault.css" />\n  </head>'));
+}
+
 export async function startExample(options: ExampleOptions = {}): Promise<RunningExample> {
   const work = mkdtempSync(join(tmpdir(), 'consent-kit-audit-'));
   const vendorDir = join(work, 'vendor');
@@ -64,6 +72,12 @@ export async function startExample(options: ExampleOptions = {}): Promise<Runnin
 
   const vendor = await startVendorServer({ root: vendorDir, port: 0 });
   try {
+    let registryArgs: string[] = [];
+    if (options.editRegistry) {
+      const edited = join(work, 'privacy.registry.yaml');
+      writeFileSync(edited, options.editRegistry(readFileSync(join(exampleDir, 'privacy.registry.yaml'), 'utf8')));
+      registryArgs = ['--registry', edited];
+    }
     // The example's real build script, exactly as `pnpm build` runs it.
     execFileSync(
       process.execPath,
@@ -75,6 +89,7 @@ export async function startExample(options: ExampleOptions = {}): Promise<Runnin
         '--gen', genDir,
         '--vendor-origin', vendor.origin,
         '--guard-mode', options.guardMode ?? 'record',
+        ...registryArgs,
       ],
       { cwd: exampleDir, stdio: 'pipe' },
     );

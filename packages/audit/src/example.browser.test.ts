@@ -19,6 +19,11 @@ describe('the example site', () => {
       ['attribute-drift', 'pass'],
       ['unexercised', 'pass'],
       ['guard-installed', 'pass'],
+      ['csp-violations', 'pass'],
+    ]);
+    // The policy the site runs under is the strict default; the one deviation is automatic.
+    expect(report.csp.deviations.map((deviation) => [deviation.directive, deviation.kind, deviation.origin])).toEqual([
+      ['upgrade-insecure-requests', 'directive-omitted', 'automatic'],
     ]);
     expect(report.ok).toBe(true);
     expect(report.coverage.exercised).toEqual(

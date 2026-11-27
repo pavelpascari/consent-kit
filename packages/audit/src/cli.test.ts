@@ -21,6 +21,7 @@ function fakeReport(ok: boolean): AuditReport {
     checks: CHECK_IDS.map((id) => ({ id, title: CHECK_TITLES[id], status: ok ? 'pass' : 'fail', findings: [], durationMs: 1 })),
     coverage: { exercised: [], unexercised: [], undeclared: [], wrongPurpose: [], attributeDrift: [] },
     summary: { passed: ok ? 9 : 0, warned: 0, failed: ok ? 0 : 9, skipped: 0 },
+    csp: { level: 'strict', deviations: [] },
   };
 }
 

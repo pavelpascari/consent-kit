@@ -1,7 +1,7 @@
 /** Pure logic: observations in, findings out. Nothing here touches a browser. */
 import type { CookieArtefact, Registry } from '@consent-kit/schema';
 import { classify, declaredArtefacts, isUrlKind, type Declared } from './matching.ts';
-import type { Coverage, Finding, GuardStatus, Observation, ObservedKind, Tolerances } from './types.ts';
+import type { Coverage, Finding, GuardStatus, Observation, ObservedKind, PolicyViolation, Tolerances } from './types.ts';
 
 export const DEFAULT_TOLERANCES: Tolerances = { size: 0.25, contrast: 0.25, expiry: 0.01 };
 
@@ -157,9 +157,9 @@ export function suggestEntry(observation: Observation, siteOrigin: string): stri
     const url = new URL(key);
     const sameOrigin = url.origin === siteOrigin;
     const location = sameOrigin ? url.pathname : kind === 'iframe' ? url.origin : url.origin + url.pathname;
-    const registryKind = kind === 'request' ? (observation.resourceType === 'image' ? 'pixel' : 'endpoint') : kind;
+    const registryKind = kind === 'request' ? (REGISTRY_KIND_OF_RESOURCE[observation.resourceType ?? ''] ?? 'endpoint') : kind;
     lines.push(`- id: ${slug(url.host + url.pathname, registryKind)}`, `  kind: ${registryKind}`);
-    lines.push(`  ${kind === 'request' ? 'url' : 'src'}: ${q(location)}`);
+    lines.push(`  ${registryKind === 'pixel' || registryKind === 'endpoint' ? 'url' : 'src'}: ${q(location)}`);
     if (!sameOrigin) lines.push('  processor: TODO');
     lines.push('  purposes: [TODO]');
   } else {
@@ -167,6 +167,63 @@ export function suggestEntry(observation: Observation, siteOrigin: string): stri
     lines.push(`- id: ${slug(key, 'storage')}`, '  kind: storage', `  area: ${area}`, `  key: ${q(key)}`, '  purposes: [TODO]');
   }
   return lines.join('\n');
+}
+
+/** Playwright's resource type of a request to the artefact kind that declares it. Anything else is an endpoint. */
+const REGISTRY_KIND_OF_RESOURCE: Record<string, 'pixel' | 'stylesheet' | 'font' | 'media'> = {
+  image: 'pixel',
+  stylesheet: 'stylesheet',
+  font: 'font',
+  media: 'media',
+};
+
+const VIOLATION_WHAT: Record<string, string> = {
+  'style-src-attr': 'a style="…" attribute',
+  'style-src-elem': 'an inline <style> element',
+  'script-src-attr': 'an inline event handler (onclick="…" and the like)',
+  'script-src-elem': 'an inline <script> element',
+};
+
+/**
+ * What the page's own markup and code did that its Content-Security-Policy refused, other
+ * than requests (those are observations, and undeclared ones are check 6's). One finding
+ * per page, directive and blocked thing.
+ *
+ * An inline script refused on a page whose guard is in the HTML but did not install is the
+ * guard itself; "runtime guard installed" owns and explains that, so it is not repeated here.
+ */
+export function policyViolationFindings(violations: readonly PolicyViolation[], guard: readonly GuardStatus[]): Finding[] {
+  const guardRefused = new Set(guard.filter((status) => status.present && !status.installed).map((status) => status.page));
+  const findings: Finding[] = [];
+  for (const violation of violations) {
+    if (violation.blocked === 'inline' && violation.directive.startsWith('script-src') && guardRefused.has(violation.page)) continue;
+    const what =
+      violation.blocked === 'inline'
+        ? (VIOLATION_WHAT[violation.directive] ?? 'inline code')
+        : violation.blocked === 'eval' || violation.blocked === 'wasm-eval'
+          ? 'eval() or code built from a string'
+          : `a ${violation.blocked}: resource`;
+    findings.push({
+      severity: 'error',
+      code: 'csp-violation',
+      message:
+        `the Content-Security-Policy of ${violation.page} refused ${what} (${violation.directive}), ${violation.phase}. ` +
+        `Something on the page does not work as built. Move it into a file served by the site, allow an inline <script> or <style> by its hash, ` +
+        `or, if a third-party widget cannot be changed, loosen that one directive under "csp.allow" in privacy.registry.yaml with the reason.`,
+      key: `${violation.directive} ${violation.blocked}`,
+      page: violation.page,
+      phase: violation.phase,
+    });
+  }
+  return dedupeBy(findings, (finding) => `${finding.page}|${finding.key}`).sort((a, b) => {
+    const order = (x: string, y: string) => (x < y ? -1 : x > y ? 1 : 0);
+    return order(a.page ?? '', b.page ?? '') || order(a.key ?? '', b.key ?? '');
+  });
+}
+
+function dedupeBy<T>(items: readonly T[], key: (item: T) => string): T[] {
+  const seen = new Set<string>();
+  return items.filter((item) => !seen.has(key(item)) && seen.add(key(item)));
 }
 
 function days(ms: number): string {

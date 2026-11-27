@@ -1,10 +1,12 @@
+import type { CspDeviation } from '@consent-kit/compiler';
 import type { AppliedPreset, OverrideRecord, Registry } from '@consent-kit/schema';
 import type { Browser, Page } from 'playwright';
 
 /**
  * The seven checks of spec section 9, the two coverage classes of 6b that no
- * numbered check owns, and one setup check: that a guard shipped in the page
- * actually runs. The last three are derived from what the browser checks' sessions saw.
+ * numbered check owns, and two setup checks: that a guard shipped in the page
+ * actually runs, and that the site's own markup and code do not violate its
+ * Content-Security-Policy. The last four are derived from what the browser checks' sessions saw.
  */
 export const CHECK_IDS = [
   'pre-consent-silence',
@@ -17,6 +19,7 @@ export const CHECK_IDS = [
   'attribute-drift',
   'unexercised',
   'guard-installed',
+  'csp-violations',
 ] as const;
 
 export type CheckId = (typeof CHECK_IDS)[number];
@@ -32,6 +35,7 @@ export const CHECK_TITLES: Record<CheckId, string> = {
   'attribute-drift': 'Coverage: attribute drift',
   unexercised: 'Coverage: unexercised declarations',
   'guard-installed': 'Setup: runtime guard installed',
+  'csp-violations': 'Setup: no Content-Security-Policy violations in the page itself',
 };
 
 /**
@@ -86,6 +90,22 @@ export interface GuardStatus {
   inlineScriptBlocked: boolean;
 }
 
+/**
+ * Something in the page itself that its Content-Security-Policy refused and that is not a
+ * request to a URL: an inline `<style>` or `style` attribute, an inline script or event
+ * handler, `eval`, a `data:` or `blob:` resource. (A refused request is an `Observation`
+ * with `blockedBy: 'csp'`.)
+ */
+export interface PolicyViolation {
+  /** Pathname of the audited page. */
+  page: string;
+  phase: string;
+  /** The directive that refused it, e.g. "style-src-attr". */
+  directive: string;
+  /** What was refused, as the browser names it: "inline", "eval", "data", "blob", … */
+  blocked: string;
+}
+
 export type FindingCode =
   /** A declared, consent-bound artefact was used while its category was not granted. */
   | 'wrong-purpose'
@@ -109,6 +129,8 @@ export type FindingCode =
   | 'unexercised'
   /** The page ships the inline guard, but it did not install (typically: its text no longer matches the CSP hash). */
   | 'guard-not-installed'
+  /** The page's own markup or code was refused by its Content-Security-Policy (inline style or script, eval, data: or blob:). */
+  | 'csp-violation'
   /** The runtime guard (record mode) blocked an attempt. Informational. */
   | 'guard-blocked'
   /** The check itself crashed. */
@@ -167,6 +189,12 @@ export interface AuditReport {
    * Informational; it does not affect `ok`.
    */
   presets?: { applied: AppliedPreset[]; overrides: OverrideRecord[] };
+  /**
+   * How the Content-Security-Policy generated from the registry compares with the strict
+   * default: every deviation, with its reason. Informational; it does not affect `ok`.
+   * (It describes the generated policy, not the header the audited server actually sent.)
+   */
+  csp: { level: 'strict' | 'loosened'; deviations: CspDeviation[] };
 }
 
 /** CSS selectors for the banner. The defaults are CookieConsent v3's own markup. */

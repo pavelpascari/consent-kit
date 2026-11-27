@@ -45,6 +45,7 @@ function report(options: AuditOptions): AuditReport {
     checks: [],
     coverage: { exercised: [], unexercised: [], undeclared: [], wrongPurpose: [], attributeDrift: [] },
     summary: { passed: 0, warned: 0, failed: 0, skipped: 0 },
+    csp: { level: 'strict', deviations: [] },
     ...(options.presets ? { presets: { applied: options.presets.applied, overrides: options.presets.overrides } } : {}),
   };
 }

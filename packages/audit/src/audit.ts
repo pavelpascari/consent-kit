@@ -1,9 +1,10 @@
+import { contentSecurityPolicy } from '@consent-kit/compiler';
 import { chromium, type Browser } from 'playwright';
-import { attributeDrift, coverageOf, DEFAULT_TOLERANCES, exercisedIds, guardNotInstalled, undeclared, unexercised } from './analysis.ts';
+import { attributeDrift, coverageOf, DEFAULT_TOLERANCES, exercisedIds, guardNotInstalled, policyViolationFindings, undeclared, unexercised } from './analysis.ts';
 import { DEFAULT_SELECTORS } from './banner.ts';
 import { BROWSER_CHECKS, type BrowserCheckId, type CheckEnvironment, type CheckOutcome } from './checks.ts';
 import { declare } from './matching.ts';
-import { CHECK_IDS, CHECK_TITLES, type AuditOptions, type AuditReport, type CheckId, type CheckResult, type Finding, type GuardStatus, type Observation } from './types.ts';
+import { CHECK_IDS, CHECK_TITLES, type AuditOptions, type AuditReport, type CheckId, type CheckResult, type Finding, type GuardStatus, type Observation, type PolicyViolation } from './types.ts';
 
 const DEFAULTS = { concurrency: 6, settleMs: 300, timeoutMs: 8000, consentCookieName: 'cc_cookie' };
 
@@ -73,6 +74,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditReport> {
   const results = new Map<CheckId, CheckResult>();
   const observations: Observation[] = [];
   const guardStatuses: GuardStatus[] = [];
+  const violations: PolicyViolation[] = [];
   /** Observations of every check except check 6, whose own findings already cover its session. */
   const elsewhere: Observation[] = [];
   try {
@@ -85,7 +87,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditReport> {
           outcome = await BROWSER_CHECKS[id](env);
         } catch (error) {
           const message = error instanceof Error ? error.message.split('\n')[0] : String(error);
-          outcome = { findings: [{ severity: 'error', code: 'check-error', message: `the check could not complete: ${message}` }], observations: [], guard: [] };
+          outcome = { findings: [{ severity: 'error', code: 'check-error', message: `the check could not complete: ${message}` }], observations: [], guard: [], violations: [] };
         }
         return { id, outcome, durationMs: Date.now() - checkStarted };
       }),
@@ -93,6 +95,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditReport> {
     for (const { id, outcome, durationMs } of outcomes) {
       observations.push(...outcome.observations);
       guardStatuses.push(...outcome.guard);
+      violations.push(...outcome.violations);
       if (id !== 'undeclared-drift') elsewhere.push(...outcome.observations);
       results.set(id, { id, title: CHECK_TITLES[id], status: statusOf(outcome.findings), findings: outcome.findings, durationMs });
     }
@@ -122,6 +125,12 @@ export async function runAudit(options: AuditOptions): Promise<AuditReport> {
     results.set('guard-installed', { id: 'guard-installed', title: CHECK_TITLES['guard-installed'], status: statusOf(findings), findings, durationMs: 0 });
   }
 
+  if (selected.has('csp-violations')) {
+    const findings = policyViolationFindings(violations, guardStatuses);
+    results.set('csp-violations', { id: 'csp-violations', title: CHECK_TITLES['csp-violations'], status: statusOf(findings), findings, durationMs: 0 });
+  }
+
+  const { level, deviations } = contentSecurityPolicy(options.registry);
   const checks = CHECK_IDS.map(
     (id): CheckResult => results.get(id) ?? { id, title: CHECK_TITLES[id], status: 'skipped', findings: [], durationMs: 0 },
   );
@@ -136,6 +145,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditReport> {
     checks,
     coverage: coverageOf(options.registry, declared, observations, { strict, tolerances }),
     summary: { passed: count('pass'), warned: count('warn'), failed: count('fail'), skipped: count('skipped') },
+    csp: { level, deviations },
     ...(options.presets && options.presets.applied.length > 0
       ? { presets: { applied: options.presets.applied, overrides: options.presets.overrides } }
       : {}),

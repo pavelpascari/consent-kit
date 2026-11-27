@@ -1,3 +1,4 @@
+import { describeCspDeviations } from '@consent-kit/compiler';
 import { describePresets } from '@consent-kit/presets';
 import type { AuditReport, CheckResult } from './types.ts';
 
@@ -30,6 +31,16 @@ export function renderReport(report: AuditReport): string[] {
       `; ${coverage.attributeDrift.length} with attribute drift.`,
   );
   if (coverage.unexercised.length > 0) lines.push(`Unexercised: ${coverage.unexercised.join(', ')}`);
+
+  // Where the Content-Security-Policy generated from the registry is weaker than the strict default.
+  const deviations = describeCspDeviations(report.csp?.deviations ?? []);
+  lines.push(
+    '',
+    deviations.length === 0
+      ? 'Content-Security-Policy (as generated from the registry): strict.'
+      : `Content-Security-Policy (as generated from the registry): ${plural(deviations.length, 'deviation')} from strict`,
+    ...deviations.map((line) => `  ${line}`),
+  );
 
   // Local drift from the documented defaults of the presets the registry adopts.
   if (report.presets) {

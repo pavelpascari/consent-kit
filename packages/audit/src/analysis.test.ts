@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { attributeDrift, coverageOf, DEFAULT_TOLERANCES, exercisedIds, guardNotInstalled, suggestEntry, undeclared, unexercised, wrongPurpose } from './analysis.ts';
+import { attributeDrift, coverageOf, DEFAULT_TOLERANCES, exercisedIds, guardNotInstalled, policyViolationFindings, suggestEntry, undeclared, unexercised, wrongPurpose } from './analysis.ts';
 import { declare } from './matching.ts';
 import { SITE, testRegistry } from './testing/registry.ts';
 import type { Observation, ObservedCookie } from './types.ts';
@@ -101,6 +101,11 @@ describe('suggestEntry', () => {
     expect(suggestEntry(seen({ kind: 'iframe', key: 'https://player.example/embed/42' }), SITE)).toContain('  kind: iframe\n  src: "https://player.example"');
     expect(suggestEntry(seen({ kind: 'request', key: 'https://px.example/p.gif', resourceType: 'image' }), SITE)).toContain('  kind: pixel\n  url: "https://px.example/p.gif"');
     expect(suggestEntry(seen({ kind: 'request', key: 'https://api.example/v1', resourceType: 'fetch' }), SITE)).toContain('  kind: endpoint\n  url: "https://api.example/v1"');
+    expect(suggestEntry(seen({ kind: 'request', key: 'https://fonts.example/css/brand.css', resourceType: 'stylesheet' }), SITE)).toBe(
+      ['- id: fonts-example-css-brand-css', '  kind: stylesheet', '  src: "https://fonts.example/css/brand.css"', '  processor: TODO', '  purposes: [TODO]'].join('\n'),
+    );
+    expect(suggestEntry(seen({ kind: 'request', key: 'https://fonts.example/brand.woff2', resourceType: 'font' }), SITE)).toContain('  kind: font\n  src: "https://fonts.example/brand.woff2"');
+    expect(suggestEntry(seen({ kind: 'request', key: 'https://media.example/intro.mp4', resourceType: 'media' }), SITE)).toContain('  kind: media\n  src: "https://media.example/intro.mp4"');
   });
 
   it('writes a storage entry with a valid id even for an awkward key', () => {
@@ -252,5 +257,32 @@ describe('guardNotInstalled', () => {
     expect(finding).toMatchObject({ severity: 'error', code: 'guard-not-installed', page: '/' });
     expect(finding?.message).toContain('window.__ck_guard is not set');
     expect(finding?.message).toContain('byte-for-byte');
+  });
+});
+
+describe('policyViolationFindings', () => {
+  const violation = (directive: string, blocked = 'inline', page = '/') => ({ page, phase: 'before any decision', directive, blocked });
+
+  it('reports what the page itself did that its policy refused, once per page and kind', () => {
+    const findings = policyViolationFindings(
+      [violation('style-src-attr'), violation('style-src-attr'), violation('style-src-elem', 'inline', '/about'), violation('script-src', 'eval'), violation('img-src', 'data')],
+      [],
+    );
+    expect(findings.map((finding) => [finding.code, finding.page, finding.key])).toEqual([
+      ['csp-violation', '/', 'img-src data'],
+      ['csp-violation', '/', 'script-src eval'],
+      ['csp-violation', '/', 'style-src-attr inline'],
+      ['csp-violation', '/about', 'style-src-elem inline'],
+    ]);
+    expect(findings[2]?.message).toContain('refused a style="…" attribute (style-src-attr)');
+    expect(findings[2]?.message).toContain('csp.allow');
+    expect(findings[1]?.message).toContain('eval()');
+  });
+
+  it('leaves a refused inline guard to the guard check', () => {
+    const guard = [{ page: '/', phase: 'before any decision', present: true, installed: false, inlineScriptBlocked: true }];
+    expect(policyViolationFindings([violation('script-src-elem')], guard)).toEqual([]);
+    expect(policyViolationFindings([violation('script-src-elem'), violation('style-src-elem')], guard).map((finding) => finding.key)).toEqual(['style-src-elem inline']);
+    expect(policyViolationFindings([violation('script-src-elem')], [{ ...guard[0]!, installed: true }])).toHaveLength(1);
   });
 });

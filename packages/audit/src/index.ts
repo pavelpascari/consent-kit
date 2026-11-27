@@ -16,6 +16,7 @@ export type {
   FindingCode,
   GuardStatus,
   Observation,
+  PolicyViolation,
   ObservedCookie,
   ObservedKind,
   Selectors,

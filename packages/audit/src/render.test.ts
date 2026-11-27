@@ -15,6 +15,7 @@ function report(overrides: Partial<Record<(typeof CHECK_IDS)[number], Partial<Ch
     checks,
     coverage: { exercised: ['a', 'b'], unexercised: [], undeclared: [], wrongPurpose: [], attributeDrift: [] },
     summary: { passed: count('pass'), warned: count('warn'), failed: count('fail'), skipped: count('skipped') },
+    csp: { level: 'strict', deviations: [] },
     ...extra,
   };
 }
@@ -35,10 +36,33 @@ describe('renderReport', () => {
       'PASS  Coverage: attribute drift',
       'PASS  Coverage: unexercised declarations',
       'PASS  Setup: runtime guard installed',
+      'PASS  Setup: no Content-Security-Policy violations in the page itself',
       '',
       'Coverage: 2 of 2 declared artefacts observed; 0 undeclared; 0 used without consent; 0 with attribute drift.',
       '',
-      'Audit passed: 10 checks passed (5.2s).',
+      'Content-Security-Policy (as generated from the registry): strict.',
+      '',
+      'Audit passed: 11 checks passed (5.2s).',
+    ]);
+  });
+
+  it('lists every deviation of the generated Content-Security-Policy from strict, with its reason', () => {
+    const lines = renderReport(
+      report({}, {
+        csp: {
+          level: 'loosened',
+          deviations: [
+            { directive: 'style-src', kind: 'sources-added', sources: ["'unsafe-inline'"], reason: 'Legacy chat widget.', origin: 'registry' },
+            { directive: 'upgrade-insecure-requests', kind: 'directive-omitted', reason: 'The registry declares http: URLs.', origin: 'automatic' },
+          ],
+        },
+      }),
+    );
+    const at = lines.indexOf('Content-Security-Policy (as generated from the registry): 2 deviations from strict');
+    expect(lines.slice(at, at + 3)).toEqual([
+      'Content-Security-Policy (as generated from the registry): 2 deviations from strict',
+      "  style-src also allows 'unsafe-inline': Legacy chat widget.",
+      '  upgrade-insecure-requests is left out (automatic): The registry declares http: URLs.',
     ]);
   });
 
@@ -68,6 +92,6 @@ describe('renderReport', () => {
     expect(lines).toContain('      warning  cookie "x" (artefact "x") is declared but was never observed.');
     expect(lines).toContain('Coverage: 1 of 2 declared artefacts observed; 1 undeclared; 0 used without consent; 0 with attribute drift.');
     expect(lines).toContain('Unexercised: x');
-    expect(lines[lines.length - 1]).toBe('Audit FAILED: 7 checks passed, 1 with warnings, 1 failed, 1 skipped (5.2s).');
+    expect(lines[lines.length - 1]).toBe('Audit FAILED: 8 checks passed, 1 with warnings, 1 failed, 1 skipped (5.2s).');
   });
 });

@@ -14,7 +14,7 @@ import { describe, exercisedIds, undeclared, wrongPurpose } from './analysis.ts'
 import { acceptAll, ConsentNotRecordedError, DriveError, isVisible, rejectAll, saveCategories, type Banner } from './banner.ts';
 import { boundTo, classify, expectedFor, type Declared } from './matching.ts';
 import { Session, type SessionConfig, type SessionOptions, type Snapshot } from './session.ts';
-import type { CheckId, Finding, GuardStatus, Observation, Tolerances } from './types.ts';
+import type { CheckId, Finding, GuardStatus, Observation, Tolerances, PolicyViolation } from './types.ts';
 import { compareWeight, type ButtonMeasure } from './ux.ts';
 
 export interface CheckEnvironment {
@@ -36,9 +36,11 @@ export interface CheckOutcome {
   observations: Observation[];
   /** Whether the page's guard was running, per snapshot of the check's sessions. */
   guard: GuardStatus[];
+  /** What the page's Content-Security-Policy refused in the page itself (not requests). */
+  violations: PolicyViolation[];
 }
 
-export type BrowserCheckId = Exclude<CheckId, 'attribute-drift' | 'unexercised' | 'guard-installed'>;
+export type BrowserCheckId = Exclude<CheckId, 'attribute-drift' | 'unexercised' | 'guard-installed' | 'csp-violations'>;
 
 const BEFORE = 'before any decision';
 
@@ -73,6 +75,7 @@ function guardWarnings(session: Session): Finding[] {
 interface Seen {
   observations: Observation[];
   guard: GuardStatus[];
+  violations: PolicyViolation[];
 }
 
 /** Runs `run` in a fresh context (within `env.limit`) and keeps what it observed. */
@@ -84,6 +87,7 @@ function withSession(env: CheckEnvironment, seen: Seen, options: SessionOptions,
     } finally {
       seen.observations.push(...session.observations);
       seen.guard.push(...session.guardStatus);
+      seen.violations.push(...session.policyViolations);
       await session.close();
     }
   });
@@ -91,13 +95,13 @@ function withSession(env: CheckEnvironment, seen: Seen, options: SessionOptions,
 
 /** One fresh session per item, in parallel; findings keep the order of `items`. */
 async function perSession<T>(env: CheckEnvironment, items: readonly T[], run: (item: T, session: Session) => Promise<Finding[]>): Promise<CheckOutcome> {
-  const seen: Seen = { observations: [], guard: [] };
+  const seen: Seen = { observations: [], guard: [], violations: [] };
   const findings = await Promise.all(items.map((item) => withSession(env, seen, {}, (session) => run(item, session))));
   return { findings: findings.flat(), ...seen };
 }
 
 async function oneSession(env: CheckEnvironment, options: SessionOptions, run: (session: Session) => Promise<Finding[]>): Promise<CheckOutcome> {
-  const seen: Seen = { observations: [], guard: [] };
+  const seen: Seen = { observations: [], guard: [], violations: [] };
   const findings = await withSession(env, seen, options, run);
   return { findings, ...seen };
 }

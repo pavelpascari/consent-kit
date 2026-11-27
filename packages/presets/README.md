@@ -141,7 +141,7 @@ See `src/catalogue/acme-analytics.ts` for a complete one. In short (`PresetDefin
 - `id`, `version` (semver), `status` (`draft` or `verified`), `docs`;
 - `parameters`: values the project supplies, typed (`origin`, `host`, `string` with a pattern), used as `${name}` placeholders;
 - `purposes`: named slots the project binds to its own purposes, each optionally with an `expectedBasis` and the reason for it;
-- `processor`: the processor entry, with one sourced fact per field;
+- `processor`: the processor entry, with one sourced fact per field. It may carry `role` (`processor`, `independent_controller`, `joint_controller`) when the vendor's own documents state it; the Plausible preset leaves it out because the cited pages were not read for it, so the registry default (`processor`) applies and a project that knows better overrides it;
 - `artefacts`: each artefact with `source`, `verified`, `checkedOn` and a `note`;
 - `statements`: sourced claims that are not artefacts ("sets no cookies");
 - `fixture`: how to load the tool on an empty page and which artefacts a page view must produce.

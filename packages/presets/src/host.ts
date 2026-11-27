@@ -21,7 +21,7 @@ export function adoptPreset(preset: PresetDefinition, options: AdoptOptions = {}
   const text = (value: string) => Object.fromEntries(locales.map((locale) => [locale, value]));
   const source: RegistrySource = {
     version: 1,
-    controller: { name: 'Preset host', contact: 'privacy@host.example' },
+    controller: { name: 'Preset host', contact: 'privacy@host.example', dpo: false, supervisoryAuthority: { name: 'Example Data Protection Authority' } },
     locales,
     defaultLocale: locales[0] as string,
     purposes: Object.entries(preset.purposes).map(([slot, spec]) => ({
@@ -32,6 +32,9 @@ export function adoptPreset(preset: PresetDefinition, options: AdoptOptions = {}
       description: text(`Purpose slot ${slot} of a preset.`),
       dataCategories: [],
       retention: 'session',
+      ...(spec.expectedBasis === 'legitimate_interest' ? { legitimateInterest: text(`Interest pursued with purpose slot ${slot}.`) } : {}),
+      automatedDecisionMaking: false as const,
+      dataSubjects: ['visitors'],
     })),
     processors: [],
     artefacts: [],

@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { resolvePresets, validateRegistry as validateSchemaOnly, type PresetDefinition, type PresetUse, type Registry, type RegistrySource, type ValidationResult } from '@consent-kit/schema';
+import { withRequiredStatements } from '../../schema/src/testing/complete.ts';
 import { catalogue, parseRegistry, presetOrigin, validateRegistry } from './index.ts';
 
 const text = (en: string) => ({ en });
 
 function source(presets: PresetUse[], extra: Partial<Registry> = {}): RegistrySource {
-  return {
+  return withRequiredStatements<RegistrySource>({
     version: 1,
     controller: { name: 'Example', contact: 'privacy@example.org' },
     locales: ['en'],
@@ -19,7 +20,7 @@ function source(presets: PresetUse[], extra: Partial<Registry> = {}): RegistrySo
     collectionPoints: [],
     ...extra,
     presets,
-  };
+  });
 }
 
 const errorsOf = (result: ValidationResult) => (result.ok ? [] : result.errors);
@@ -87,7 +88,7 @@ describe('adopting a preset', () => {
 
   it('reads the same from YAML, with source positions on errors', () => {
     const yaml = `version: 1
-controller: { name: Example, contact: privacy@example.org }
+controller: { name: Example, contact: privacy@example.org, dpo: false, supervisoryAuthority: { name: Example Data Protection Authority } }
 locales: [en]
 defaultLocale: en
 purposes:
@@ -98,6 +99,8 @@ purposes:
     description: { en: Counts page views to see which pages are read. }
     dataCategories: [usage_events]
     retention: 90d
+    automatedDecisionMaking: false
+    dataSubjects: [visitors]
 processors: []
 artefacts: []
 collectionPoints: []
@@ -112,7 +115,7 @@ presets:
 
     const broken = parseRegistry(yaml.replace('use: plausible', 'use: plausibel'));
     expect(errorsOf(broken)).toHaveLength(1);
-    expect(errorsOf(broken)[0]).toMatchObject({ rule: 'preset/unknown', path: '/presets/0/use', line: 17 });
+    expect(errorsOf(broken)[0]).toMatchObject({ rule: 'preset/unknown', path: '/presets/0/use', line: 19 });
     expect(errorsOf(broken)[0]?.message).toContain('Known presets: "acme-analytics", "plausible"');
   });
 

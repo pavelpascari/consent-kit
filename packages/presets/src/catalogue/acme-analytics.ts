@@ -34,8 +34,9 @@ export const acmeAnalytics: PresetDefinition = {
     },
   },
   processor: {
-    declares: { id: 'acme-analytics', name: 'Acme Analytics', legalEntity: 'Acme Analytics GmbH', country: 'DE' },
+    declares: { id: 'acme-analytics', name: 'Acme Analytics', role: 'processor', legalEntity: 'Acme Analytics GmbH', country: 'DE' },
     facts: {
+      role: { source: SERVER, verified: true, checkedOn: CHECKED, note: 'Invented: the vendor is fictional.' },
       legalEntity: { source: SERVER, verified: true, checkedOn: CHECKED, note: 'Invented: the vendor is fictional.' },
       country: { source: SERVER, verified: true, checkedOn: CHECKED, note: 'Invented: the vendor is fictional.' },
     },

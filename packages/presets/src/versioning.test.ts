@@ -133,10 +133,10 @@ describe('upgrading a preset in a project', () => {
     });
     const project = (version: number): RegistrySource => ({
       version: 1,
-      controller: { name: 'Example', contact: 'privacy@example.org' },
+      controller: { name: 'Example', contact: 'privacy@example.org', dpo: false, supervisoryAuthority: { name: 'Example Data Protection Authority' } },
       locales: ['en'],
       defaultLocale: 'en',
-      purposes: [{ id: 'stats', version: 1, basis: 'consent', title: { en: 'Statistics' }, description: { en: 'Counts page views to see which pages are read.' }, dataCategories: [], retention: '90d' }],
+      purposes: [{ id: 'stats', version: 1, basis: 'consent', title: { en: 'Statistics' }, description: { en: 'Counts page views to see which pages are read.' }, dataCategories: [], retention: '90d', automatedDecisionMaking: false, dataSubjects: ['visitors'] }],
       processors: [],
       artefacts: [],
       collectionPoints: [],

@@ -6,5 +6,8 @@ export default defineConfig({
     // Browser suites build the example site and start servers in beforeAll;
     // the 10 s default is too tight when the machine is busy.
     hookTimeout: 120_000,
+    // Property tests and the TypeScript-API tests run in well under a second
+    // each, but exceeded the 5 s default when the whole suite ran under load.
+    testTimeout: 30_000,
   },
 });

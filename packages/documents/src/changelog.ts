@@ -54,6 +54,7 @@ type Topic =
   | 'collection_removed'
   | 'collection_changed'
   | 'locales_changed'
+  | 'security_policy_changed'
   | 'contacts_changed'
   | 'glossary_changed'
   | 'special_category_changed'
@@ -71,6 +72,10 @@ export const CHANGE_TOPICS: Readonly<Record<ChangeKind, Topic>> = {
   'registry.default_locale_changed': 'locales_changed',
   'registry.unclassified_changed': 'other',
   'controller.changed': 'controller_changed',
+  'csp.loosened': 'security_policy_changed',
+  'csp.tightened': 'security_policy_changed',
+  'csp.reporting_changed': 'security_policy_changed',
+  'csp.reason_changed': 'editorial',
   'controller.dpo_changed': 'contacts_changed',
   'controller.supervisory_authority_changed': 'contacts_changed',
   'controller.eu_representative_changed': 'contacts_changed',
@@ -227,6 +232,7 @@ const NO_SUFFIX: ReadonlySet<Topic> = new Set<Topic>([
   'default_changed',
   'controller_changed',
   'locales_changed',
+  'security_policy_changed',
   'contacts_changed',
   'glossary_changed',
   'special_category_changed',

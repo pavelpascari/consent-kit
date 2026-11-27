@@ -451,8 +451,8 @@ export const PHRASES = {
     note: 'Document title; also the link text in the privacy policy.',
   },
   'cookies.intro': {
-    en: 'This overview lists every cookie, storage entry, script, embedded content, pixel and endpoint that this website uses.',
-    de: 'Diese Übersicht führt alle Cookies, Speichereinträge, Skripte, eingebetteten Inhalte, Zählpixel und Endpunkte auf, die diese Website verwendet.',
+    en: 'This overview lists every cookie, storage entry, script, embedded content, pixel and endpoint that this website uses, and every stylesheet, font and media file it loads from another provider.',
+    de: 'Diese Übersicht führt alle Cookies, Speichereinträge, Skripte, eingebetteten Inhalte, Zählpixel und Endpunkte auf, die diese Website verwendet, sowie alle Stylesheets, Schriftarten und Mediendateien, die sie von einem anderen Anbieter lädt.',
     note: 'First paragraph of the cookie table.',
   },
   'cookies.empty': {
@@ -473,6 +473,9 @@ export const PHRASES = {
   'kind.iframe': { en: 'Embedded content (iframe)', de: 'Eingebetteter Inhalt (iframe)', note: 'Artefact kind.' },
   'kind.pixel': { en: 'Tracking pixel', de: 'Zählpixel', note: 'Artefact kind.' },
   'kind.endpoint': { en: 'Network endpoint', de: 'Netzwerk-Endpunkt', note: 'Artefact kind.' },
+  'kind.stylesheet': { en: 'Stylesheet', de: 'Stylesheet', note: 'Artefact kind: a CSS file loaded from another provider.' },
+  'kind.font': { en: 'Font', de: 'Schriftart', note: 'Artefact kind: a font file loaded from another provider.' },
+  'kind.media': { en: 'Audio or video file', de: 'Audio- oder Videodatei', note: 'Artefact kind: a media file loaded from another provider.' },
   'duration.session': {
     en: 'Session (until the browser is closed)',
     de: 'Sitzung (bis zum Schließen des Browsers)',
@@ -633,6 +636,11 @@ export const PHRASES = {
     en: 'The details of the controller changed.',
     de: 'Die Angaben zum Verantwortlichen wurden geändert.',
     note: 'Changelog item.',
+  },
+  'change.security_policy_changed': {
+    en: 'We changed a technical security setting of this website (its Content Security Policy).',
+    de: 'Wir haben eine technische Sicherheitseinstellung dieser Website (ihre Content Security Policy) geändert.',
+    note: 'Changelog item for a change to the registry\'s `csp` section. It concerns no purpose.',
   },
   'change.contacts_changed': {
     en: 'The details of the data protection officer, the supervisory authority or our representative in the European Union changed.',

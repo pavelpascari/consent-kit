@@ -542,6 +542,9 @@ describe('cookie and storage table', () => {
       { id: 'ga', kind: 'cookie', purposes: ['analytics'], pattern: '^_ga_', duration: 'session' },
       { id: 'tab_state', kind: 'storage', area: 'session', purposes: ['contact'], pattern: '^tab|x' },
       { id: 'one_day', kind: 'cookie', purposes: ['analytics'], name: 'd1', duration: '1d' },
+      { id: 'brand_css', kind: 'stylesheet', purposes: ['contact'], processor: 'mailer', src: 'https://fonts.example/css/brand.css' },
+      { id: 'brand_font', kind: 'font', purposes: ['contact'], processor: 'mailer', src: 'https://fonts.example/brand.woff2' },
+      { id: 'intro_film', kind: 'media', purposes: ['contact'], processor: 'mailer', src: 'https://media.example/intro.mp4' },
     );
     const { files } = generate(registry);
     const md = files['cookies.en.md'] as string;
@@ -552,6 +555,11 @@ describe('cookie and storage table', () => {
     expect(md).toContain('| Tracking pixel | `https://plausible.io/px.gif` |');
     expect(md).toContain('| Embedded content (iframe) | `https://maps.example.org` |');
     expect(md).toContain('| Network endpoint | `https://api.mailer.example` | — | Contact requests | Mailer Inc | No |');
+    expect(md).toContain('| Stylesheet | `https://fonts.example/css/brand.css` | — | Contact requests | Mailer Inc | No |');
+    expect(md).toContain('| Font | `https://fonts.example/brand.woff2` | — | Contact requests | Mailer Inc | No |');
+    expect(md).toContain('| Audio or video file | `https://media.example/intro.mp4` | — | Contact requests | Mailer Inc | No |');
+    expect(md.indexOf('| Network endpoint |')).toBeLessThan(md.indexOf('| Stylesheet |'));
+    expect(files['cookies.de.md']).toContain('| Schriftart | `https://fonts.example/brand.woff2` |');
     expect(md.indexOf('| Cookie |')).toBeLessThan(md.indexOf('| Local storage |'));
     expect(md.indexOf('| Session storage |')).toBeLessThan(md.indexOf('| Script |'));
   });

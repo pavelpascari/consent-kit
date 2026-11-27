@@ -3,7 +3,7 @@ import type { Artefact, ArtefactKind } from '@consent-kit/schema';
 import type { Doc } from './context.ts';
 import { compareStrings, jsonFile, mdCode, mdTable, sortedUnique } from './internal.ts';
 
-const KIND_ORDER: readonly ArtefactKind[] = ['cookie', 'storage', 'script', 'iframe', 'pixel', 'endpoint'];
+const KIND_ORDER: readonly ArtefactKind[] = ['cookie', 'storage', 'script', 'iframe', 'pixel', 'endpoint', 'stylesheet', 'font', 'media'];
 
 interface CookieTableEntry {
   id: string;
@@ -38,6 +38,9 @@ function matcher(artefact: Artefact): { name: string | null; pattern: string | n
       return { name: artefact.key ?? null, pattern: artefact.pattern ?? null };
     case 'script':
     case 'iframe':
+    case 'stylesheet':
+    case 'font':
+    case 'media':
       return { name: artefact.src, pattern: null };
     case 'pixel':
     case 'endpoint':

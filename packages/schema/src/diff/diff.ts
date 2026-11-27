@@ -7,7 +7,7 @@ import type {
   Purpose,
   Registry,
 } from '../types.ts';
-import { compareDurations } from './duration.ts';
+import { compareDurations, parseDuration } from './duration.ts';
 import {
   CHANGE_KINDS,
   isClassification,
@@ -41,8 +41,10 @@ export function changeKey(kind: ChangeKind, path: string): string {
  *   is therefore a removal plus an addition, and the addition is material. There is no rename
  *   detection, on purpose: the compiler cannot prove two ids mean the same thing.
  * - **Attribution.** An artefact change affects the artefact's purposes. A processor change
- *   affects every purpose that has an artefact using that processor in `next`; a processor no
- *   artefact uses cannot be attributed and is charged to every purpose. Controller and other
+ *   affects every purpose that, in `next`, has an artefact using that processor or lists it under
+ *   `processors`; only a processor referenced nowhere (which the validator rejects) cannot be
+ *   attributed and is charged to every purpose. A glossary entry (data category, data subject
+ *   category, retention event) affects the purposes that use its id. Controller and other
  *   registry-wide changes affect every purpose. References to undeclared purposes are skipped:
  *   the validator rejects those registries.
  * - **Columns.** Each affected purpose is classified by the table column for its basis. A purpose
@@ -153,7 +155,17 @@ const REGISTRY_KEYS = new Set([
   'processors',
   'artefacts',
   'collectionPoints',
+  'dataCategories',
+  'dataSubjectCategories',
+  'retentionEvents',
+  'securityMeasures',
 ]);
+
+const CONTROLLER_KINDS: Readonly<Record<string, ChangeKind>> = {
+  dpo: 'controller.dpo_changed',
+  supervisoryAuthority: 'controller.supervisory_authority_changed',
+  euRepresentative: 'controller.eu_representative_changed',
+};
 
 function diffTopLevel(ctx: Context): void {
   const { previous, next, allPurposes, emit } = ctx;
@@ -165,7 +177,7 @@ function diffTopLevel(ctx: Context): void {
     const before = field(previous.controller, key);
     const after = field(next.controller, key);
     if (!deepEqual(before, after)) {
-      emit('controller.changed', `controller.${key}`, allPurposes, before, after);
+      emit(CONTROLLER_KINDS[key] ?? 'controller.changed', `controller.${key}`, allPurposes, before, after);
     }
   }
 
@@ -186,7 +198,62 @@ function diffTopLevel(ctx: Context): void {
     );
   }
 
+  if (!deepEqual(previous.securityMeasures, next.securityMeasures)) {
+    emit('registry.security_measures_changed', 'securityMeasures', allPurposes, previous.securityMeasures, next.securityMeasures);
+  }
+  diffGlossaries(ctx);
+
   diffUnknownKeys(ctx, 'registry.unclassified_changed', '', allPurposes, previous, next, REGISTRY_KEYS);
+}
+
+/**
+ * The id-to-name maps. An entry is attributed to the purposes that use its id in `next`; an
+ * entry nothing uses affects no purpose.
+ */
+function diffGlossaries(ctx: Context): void {
+  const { previous, next, emit } = ctx;
+  const using = (uses: (purpose: Purpose) => boolean): string[] => next.purposes.filter(uses).map((purpose) => purpose.id);
+  const entries = <T>(map: Record<string, T> | undefined): [string, T][] => Object.entries(map ?? {});
+  const each = <T>(
+    before: Record<string, T> | undefined,
+    after: Record<string, T> | undefined,
+    visit: (id: string, was: T | undefined, is: T | undefined) => void,
+  ): void => {
+    const was = new Map(entries(before));
+    const is = new Map(entries(after));
+    for (const id of unique([...is.keys(), ...was.keys()])) visit(id, was.get(id), is.get(id));
+  };
+
+  each(previous.dataCategories, next.dataCategories, (id, was, is) => {
+    const path = `dataCategories.${id}`;
+    const purposes = using((purpose) => purpose.dataCategories.includes(id));
+    if (!was) emit('data_category.added', path, purposes, undefined, is);
+    if (!is) return emit('data_category.removed', path, purposes, was, undefined);
+    if (was) diffText(ctx, 'data_category.title', `${path}.title`, purposes, was.title, is.title);
+    // A category that arrives already flagged is as much a new statement as a flag that is switched on.
+    if (Boolean(was?.special) !== Boolean(is.special)) {
+      emit(is.special ? 'data_category.special_flagged' : 'data_category.special_unflagged', `${path}.special`, purposes, was?.special, is.special);
+    }
+  });
+
+  each(previous.dataSubjectCategories, next.dataSubjectCategories, (id, was, is) => {
+    const path = `dataSubjectCategories.${id}`;
+    const purposes = using((purpose) => (purpose.dataSubjects ?? []).includes(id));
+    if (!was) return emit('data_subject_category.added', path, purposes, undefined, is);
+    if (!is) return emit('data_subject_category.removed', path, purposes, was, undefined);
+    diffText(ctx, 'data_subject_category.title', `${path}.title`, purposes, was.title, is.title);
+  });
+
+  each(previous.retentionEvents, next.retentionEvents, (id, was, is) => {
+    const path = `retentionEvents.${id}`;
+    const purposes = using((purpose) => {
+      const parsed = parseDuration(purpose.retention);
+      return parsed?.form === 'after-event' && parsed.event === id;
+    });
+    if (!was) return emit('retention_event.added', path, purposes, undefined, is);
+    if (!is) return emit('retention_event.removed', path, purposes, was, undefined);
+    diffText(ctx, 'retention_event.description', path, purposes, was, is);
+  });
 }
 
 const PURPOSE_KEYS = new Set([
@@ -198,6 +265,10 @@ const PURPOSE_KEYS = new Set([
   'dataCategories',
   'retention',
   'default',
+  'legitimateInterest',
+  'automatedDecisionMaking',
+  'dataSubjects',
+  'processors',
 ]);
 
 function diffPurposes(ctx: Context): void {
@@ -237,6 +308,44 @@ function diffPurposes(ctx: Context): void {
       );
     }
 
+    if (before.legitimateInterest === undefined && after.legitimateInterest !== undefined) {
+      emit('purpose.legitimate_interest_added', `${path}.legitimateInterest`, self, undefined, after.legitimateInterest);
+    } else if (before.legitimateInterest !== undefined && after.legitimateInterest === undefined) {
+      emit('purpose.legitimate_interest_removed', `${path}.legitimateInterest`, self, before.legitimateInterest, undefined);
+    } else {
+      diffText(ctx, 'purpose.legitimate_interest', `${path}.legitimateInterest`, self, before.legitimateInterest, after.legitimateInterest);
+    }
+
+    const admBefore = before.automatedDecisionMaking;
+    const admAfter = after.automatedDecisionMaking;
+    if (!deepEqual(admBefore, admAfter)) {
+      const had = admBefore !== undefined && admBefore !== false;
+      const has = admAfter !== undefined && admAfter !== false;
+      // Withdrawing the statement altogether (a value becoming undefined) is not a kind of its
+      // own: the validator rejects that registry, and "removed"/"declared none" describe the effect.
+      const kind = has ? (had ? 'purpose.adm_changed' : 'purpose.adm_introduced') : had ? 'purpose.adm_removed' : 'purpose.adm_declared_none';
+      emit(kind, `${path}.automatedDecisionMaking`, self, admBefore, admAfter);
+    }
+
+    const subjects = setDiff(before.dataSubjects ?? [], after.dataSubjects ?? []);
+    for (const subject of subjects.added) {
+      emit('purpose.data_subject_added', `${path}.dataSubjects.${subject}`, self, undefined, subject);
+    }
+    for (const subject of subjects.removed) {
+      emit('purpose.data_subject_removed', `${path}.dataSubjects.${subject}`, self, subject, undefined);
+    }
+
+    const recipients = setDiff(before.processors ?? [], after.processors ?? []);
+    for (const processor of recipients.added) {
+      emit('purpose.processor_added', `${path}.processors.${processor}`, self, undefined, processor);
+    }
+    for (const processor of recipients.removed) {
+      emit('purpose.processor_removed', `${path}.processors.${processor}`, self, processor, undefined);
+    }
+    if ((before.processors === undefined) !== (after.processors === undefined) && recipients.added.length + recipients.removed.length === 0) {
+      emit('purpose.processors_stated', `${path}.processors`, self, before.processors, after.processors);
+    }
+
     diffUnknownKeys(ctx, 'purpose.unclassified_changed', path, self, before, after, PURPOSE_KEYS);
   });
 }
@@ -244,6 +353,7 @@ function diffPurposes(ctx: Context): void {
 const PROCESSOR_KEYS = new Set([
   'id',
   'name',
+  'role',
   'legalEntity',
   'country',
   'firstParty',
@@ -254,16 +364,19 @@ const PROCESSOR_KEYS = new Set([
 ]);
 
 const UNATTRIBUTED_PROCESSOR =
-  'No artefact uses this processor, so the change cannot be attributed and is charged to every purpose.';
+  'No artefact uses this processor and no purpose lists it, so the change cannot be attributed and is charged to every purpose.';
 
 function diffProcessors(ctx: Context): void {
   const { emit } = ctx;
   const usedBy = (registry: Registry, processorId: string): string[] =>
-    unique(
-      registry.artefacts
+    unique([
+      ...registry.artefacts
         .filter((artefact) => artefact.processor === processorId)
         .flatMap((artefact) => artefact.purposes),
-    );
+      ...registry.purposes
+        .filter((purpose) => (purpose.processors ?? []).includes(processorId))
+        .map((purpose) => purpose.id),
+    ]);
 
   pair(ctx.previous.processors, ctx.next.processors, (before, after, id) => {
     const path = `processors.${id}`;
@@ -305,6 +418,8 @@ function diffProcessors(ctx: Context): void {
     if (Boolean(before.firstParty) !== Boolean(after.firstParty)) {
       changed('processor.first_party_changed', 'firstParty');
     }
+    // An omitted role means "processor".
+    if ((before.role ?? 'processor') !== (after.role ?? 'processor')) changed('processor.role_changed', 'role');
     for (const key of ['dpaUrl', 'privacyUrl', 'subjectRequestProcess'] as const) {
       if (before[key] !== after[key]) changed('processor.metadata_changed', key);
     }
@@ -326,7 +441,7 @@ const ARTEFACT_KEYS: Record<Artefact['kind'], ReadonlySet<string>> = {
     'secure',
     'httpOnly',
   ]),
-  storage: new Set([...ARTEFACT_BASE_KEYS, 'area', 'key', 'pattern']),
+  storage: new Set([...ARTEFACT_BASE_KEYS, 'area', 'key', 'pattern', 'duration']),
   iframe: new Set([...ARTEFACT_BASE_KEYS, 'src']),
   pixel: new Set([...ARTEFACT_BASE_KEYS, 'url']),
   endpoint: new Set([...ARTEFACT_BASE_KEYS, 'url']),
@@ -398,6 +513,13 @@ function diffArtefactDetails(
       emit('storage.area_changed', `${path}.area`, purposes, before.area, after.area);
     }
     diffMatcher(ctx, 'storage', 'key', path, purposes, before.key, before.pattern, after.key, after.pattern);
+    if (before.duration === undefined && after.duration !== undefined) {
+      emit('storage.duration_declared', `${path}.duration`, purposes, undefined, after.duration);
+    } else if (before.duration !== undefined && after.duration === undefined) {
+      emit('storage.duration_removed', `${path}.duration`, purposes, before.duration, undefined);
+    } else if (before.duration !== undefined && after.duration !== undefined) {
+      diffDuration(ctx, 'storage.duration', `${path}.duration`, purposes, before.duration, after.duration);
+    }
   } else if (before.kind === 'cookie' && after.kind === 'cookie') {
     diffMatcher(ctx, 'cookie', 'name', path, purposes, before.name, before.pattern, after.name, after.pattern);
     diffDuration(ctx, 'cookie.duration', `${path}.duration`, purposes, before.duration, after.duration);
@@ -478,8 +600,8 @@ function patternMatches(pattern: string, value: string): boolean {
   }
 }
 
-const COLLECTION_POINT_KEYS = new Set(['id', 'description', 'fields']);
-const COLLECTION_FIELD_KEYS = new Set(['name', 'purpose', 'required', 'notice']);
+const COLLECTION_POINT_KEYS = new Set(['id', 'title', 'description', 'fields']);
+const COLLECTION_FIELD_KEYS = new Set(['name', 'purpose', 'required', 'notice', 'provision', 'consequence']);
 
 function diffCollectionPoints(ctx: Context): void {
   const { emit } = ctx;
@@ -501,6 +623,7 @@ function diffCollectionPoints(ctx: Context): void {
         after.description,
       );
     }
+    diffText(ctx, 'collection_point.title', `${path}.title`, pointPurposes, before.title, after.title);
 
     pair(
       before.fields.map(keyedByName),
@@ -529,6 +652,16 @@ function diffCollectionPoints(ctx: Context): void {
           );
         }
         diffText(ctx, 'collection_field.notice', `${fieldPath}.notice`, purposes, fieldBefore.notice, fieldAfter.notice);
+        if (fieldBefore.provision !== fieldAfter.provision) {
+          emit(
+            fieldBefore.provision === undefined ? 'collection_field.provision_stated' : 'collection_field.provision_changed',
+            `${fieldPath}.provision`,
+            purposes,
+            fieldBefore.provision,
+            fieldAfter.provision,
+          );
+        }
+        diffText(ctx, 'collection_field.consequence', `${fieldPath}.consequence`, purposes, fieldBefore.consequence, fieldAfter.consequence);
         diffUnknownKeys(
           ctx,
           'collection_field.unclassified_changed',
@@ -557,11 +690,22 @@ function keyedByName(entry: CollectionField): CollectionField & { id: string } {
   return { ...entry, id: entry.name };
 }
 
-type TextField =
-  | 'purpose.title'
-  | 'purpose.description'
-  | 'artefact.description'
-  | 'collection_field.notice';
+/** Every prefix that has the four `localizedText` kinds. */
+type TextField = {
+  [Kind in ChangeKind]: Kind extends `${infer Field}_formatting_changed` ? Field : never;
+}[ChangeKind] &
+  (
+    | 'purpose.title'
+    | 'purpose.description'
+    | 'purpose.legitimate_interest'
+    | 'artefact.description'
+    | 'collection_point.title'
+    | 'collection_field.notice'
+    | 'collection_field.consequence'
+    | 'data_category.title'
+    | 'data_subject_category.title'
+    | 'retention_event.description'
+  );
 
 /**
  * Per locale: a new locale is a translation nobody can verify mechanically (confirmation), a
@@ -594,7 +738,7 @@ function diffText(
 
 function diffDuration(
   ctx: Context,
-  durationField: 'purpose.retention' | 'cookie.duration',
+  durationField: 'purpose.retention' | 'cookie.duration' | 'storage.duration',
   path: string,
   purposes: readonly string[],
   before: string,

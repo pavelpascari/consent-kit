@@ -1,10 +1,17 @@
 # Example registry: the vacation planner, consent-kit's first consumer.
 # Shared test fixture. Must always validate cleanly.
+# The controller is fictional: every name, address and authority below is an example value.
 version: 1
 
 controller:
   name: Vacation Planner
   contact: privacy@vacation-planner.example
+  address: Beispielweg 12, 10115 Berlin, Germany
+  # No data protection officer is designated. Silence is not accepted: say so.
+  dpo: false
+  supervisoryAuthority:
+    name: Example Data Protection Authority
+    url: https://dpa.example/complaints
 
 locales: [en, de]
 defaultLocale: en
@@ -21,6 +28,12 @@ purposes:
       de: Speichert Ihre Cookie-Auswahl, damit wir nicht auf jeder Seite erneut fragen.
     dataCategories: [consent_choices]
     retention: 182d
+    legitimateInterest:
+      en: Keeping a record of your privacy choices so that we can honour them.
+      de: Ihre Datenschutz-Auswahl festzuhalten, damit wir sie beachten können.
+    automatedDecisionMaking: false
+    dataSubjects: [visitors]
+    processors: []
 
   - id: security
     version: 1
@@ -33,6 +46,11 @@ purposes:
       de: Prüft, ob Formulare von einem Menschen und nicht von einem Skript abgeschickt werden.
     dataCategories: [ip_address, browser_signals]
     retention: session
+    legitimateInterest:
+      en: Protecting our forms from automated abuse.
+      de: Unsere Formulare vor automatisiertem Missbrauch zu schützen.
+    automatedDecisionMaking: false
+    dataSubjects: [visitors]
 
   - id: analytics
     version: 1
@@ -46,6 +64,8 @@ purposes:
       de: Zählt Seitenaufrufe und verweisende Websites, ohne Cookies, um zu sehen, welche Reiseführer gelesen werden.
     dataCategories: [usage_events, ip_address]
     retention: 365d
+    automatedDecisionMaking: false
+    dataSubjects: [visitors]
 
   - id: correction_reply
     version: 1
@@ -58,6 +78,10 @@ purposes:
       de: Wir verwenden Ihre E-Mail-Adresse nur, um auf die gemeldete Korrektur zu antworten.
     dataCategories: [email]
     retention: 30d-after-closed
+    automatedDecisionMaking: false
+    dataSubjects: [contributors]
+    # Recipients no artefact shows: the provider that delivers our reply.
+    processors: [example_mail]
 
   - id: contributor_credit
     version: 1
@@ -70,6 +94,9 @@ purposes:
       de: Zeigt Ihren Anzeigenamen neben der von Ihnen beigetragenen Korrektur.
     dataCategories: [display_name]
     retention: until-withdrawn
+    automatedDecisionMaking: false
+    dataSubjects: [contributors]
+    processors: []
 
 processors:
   - id: plausible
@@ -86,6 +113,15 @@ processors:
     transferMechanism: dpf
     dpaUrl: https://www.cloudflare.com/cloudflare-customer-dpa/
     privacyUrl: https://www.cloudflare.com/privacypolicy/
+
+  # Fictional: stands for whichever provider sends the site's email.
+  - id: example_mail
+    name: Example Mail
+    legalEntity: Example Mail GmbH
+    role: processor
+    country: DE
+    dpaUrl: https://mail.example/dpa
+    privacyUrl: https://mail.example/privacy
 
 artefacts:
   - id: cc_cookie
@@ -124,13 +160,50 @@ artefacts:
 
 collectionPoints:
   - id: correction_form
+    title:
+      en: Report a mistake
+      de: Fehler melden
     description: Report a mistake in a trip guide.
     fields:
       - name: email
         purpose: correction_reply
         required: true
+        provision: contractual
+        consequence:
+          en: Without an email address we cannot reply to your report.
+          de: Ohne E-Mail-Adresse können wir auf Ihre Meldung nicht antworten.
         notice:
           en: We use this only to reply about this report; deleted 30 days after it is closed.
           de: Wir verwenden dies nur für die Antwort auf diese Meldung; Löschung 30 Tage nach Abschluss.
       - name: display_name
         purpose: contributor_credit
+        provision: voluntary
+
+dataCategories:
+  consent_choices:
+    title: { en: Your privacy choices, de: Ihre Datenschutz-Auswahl }
+  ip_address:
+    title: { en: IP address, de: IP-Adresse }
+  browser_signals:
+    title: { en: Browser characteristics, de: Browser-Merkmale }
+  usage_events:
+    title: { en: Pages viewed and referring sites, de: Aufgerufene Seiten und verweisende Websites }
+  email:
+    title: { en: Email address, de: E-Mail-Adresse }
+  display_name:
+    title: { en: Display name, de: Anzeigename }
+
+dataSubjectCategories:
+  visitors:
+    title: { en: Visitors of the website, de: Besucherinnen und Besucher der Website }
+  contributors:
+    title: { en: People who report a correction, de: "Personen, die eine Korrektur melden" }
+
+retentionEvents:
+  closed:
+    en: the report is closed
+    de: Abschluss der Meldung
+
+securityMeasures:
+  en: Example text. Transport encryption (TLS) for all connections, access to the correction inbox limited to two named editors, and deletion routines that run daily.
+  de: Beispieltext. Transportverschlüsselung (TLS) für alle Verbindungen, Zugriff auf das Korrektur-Postfach nur für zwei namentlich benannte Redakteure sowie täglich laufende Löschroutinen.

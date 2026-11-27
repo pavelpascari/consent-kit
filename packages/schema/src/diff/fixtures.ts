@@ -1,8 +1,9 @@
+import { withRequiredStatements } from '../testing/complete.ts';
 import type { Registry } from '../types.ts';
 
 /** A small valid registry: one consent purpose, one contract purpose, one of each artefact kind. */
 export function baseRegistry(): Registry {
-  return {
+  return withRequiredStatements({
     version: 1,
     controller: { name: 'Example GmbH', contact: 'privacy@example.com', address: 'Hauptstr. 1, Berlin' },
     locales: ['en', 'de'],
@@ -56,7 +57,7 @@ export function baseRegistry(): Registry {
         ],
       },
     ],
-  };
+  });
 }
 
 /** `baseRegistry()` after `edit` has changed it in place. */

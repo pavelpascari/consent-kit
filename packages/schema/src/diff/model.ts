@@ -51,6 +51,13 @@ const NEUTRAL = { consent: 'needs_confirmation', nonConsent: 'not_material' } as
 /** Presumed non-material but not provable (new translation, internal metadata). */
 const CONFIRM = { consent: 'needs_confirmation', nonConsent: 'needs_confirmation' } as const;
 
+/**
+ * Information the notice owes that consent does not rest on (who the data protection officer
+ * is, which authority takes complaints): the notice of every purpose is updated, but nobody is
+ * asked again, because nothing a visitor agreed to has changed. A person confirms that reading.
+ */
+const NOTICE = { consent: 'needs_confirmation', nonConsent: 'material' } as const;
+
 const localizedText = {
   changed: MATERIAL,
   formatting_changed: NEUTRAL,
@@ -69,7 +76,37 @@ export const CHANGE_KINDS = {
   'registry.locale_removed': NOT_MATERIAL,
   'registry.default_locale_changed': NOT_MATERIAL,
   'registry.unclassified_changed': MATERIAL,
+  /** Name, contact, address. */
   'controller.changed': MATERIAL,
+  'controller.dpo_changed': NOTICE,
+  'controller.supervisory_authority_changed': NOTICE,
+  'controller.eu_representative_changed': NOTICE,
+  /** Internal (Art. 30 record only), but a weaker measure is not provably harmless. */
+  'registry.security_measures_changed': CONFIRM,
+
+  /** Glossary entries name ids; using an id is a `purpose.*` change of its own. */
+  'data_category.added': NOT_MATERIAL,
+  'data_category.removed': NOT_MATERIAL,
+  'data_category.title_changed': localizedText.changed,
+  'data_category.title_formatting_changed': localizedText.formatting_changed,
+  'data_category.title_locale_added': localizedText.locale_added,
+  'data_category.title_locale_removed': localizedText.locale_removed,
+  /** The data is now declared an Art. 9 special category: the lawful basis has to be re-examined. */
+  'data_category.special_flagged': REVIEW,
+  /** No longer declared special: nothing proves the data itself changed. */
+  'data_category.special_unflagged': REVIEW,
+  'data_subject_category.added': NOT_MATERIAL,
+  'data_subject_category.removed': NOT_MATERIAL,
+  'data_subject_category.title_changed': localizedText.changed,
+  'data_subject_category.title_formatting_changed': localizedText.formatting_changed,
+  'data_subject_category.title_locale_added': localizedText.locale_added,
+  'data_subject_category.title_locale_removed': localizedText.locale_removed,
+  'retention_event.added': NOT_MATERIAL,
+  'retention_event.removed': NOT_MATERIAL,
+  'retention_event.description_changed': localizedText.changed,
+  'retention_event.description_formatting_changed': localizedText.formatting_changed,
+  'retention_event.description_locale_added': localizedText.locale_added,
+  'retention_event.description_locale_removed': localizedText.locale_removed,
 
   'purpose.added': MATERIAL,
   'purpose.removed': NOT_MATERIAL,
@@ -92,6 +129,27 @@ export const CHANGE_KINDS = {
   'purpose.retention_reformatted': NOT_MATERIAL,
   'purpose.default_granted': MATERIAL,
   'purpose.default_denied': NOT_MATERIAL,
+  /** The interest is stated where none was (only possible against a registry from before the field). */
+  'purpose.legitimate_interest_added': MATERIAL,
+  'purpose.legitimate_interest_removed': NOT_MATERIAL,
+  'purpose.legitimate_interest_changed': localizedText.changed,
+  'purpose.legitimate_interest_formatting_changed': localizedText.formatting_changed,
+  'purpose.legitimate_interest_locale_added': localizedText.locale_added,
+  'purpose.legitimate_interest_locale_removed': localizedText.locale_removed,
+  /** `false` where nothing was stated: the notice gains a sentence, the processing is the same. */
+  'purpose.adm_declared_none': CONFIRM,
+  /** Automated decision-making where there was none (or none stated). */
+  'purpose.adm_introduced': REVIEW,
+  /** Its logic or consequences are described differently. */
+  'purpose.adm_changed': MATERIAL,
+  'purpose.adm_removed': NOT_MATERIAL,
+  'purpose.data_subject_added': MATERIAL,
+  'purpose.data_subject_removed': NOT_MATERIAL,
+  /** A recipient listed under the purpose's `processors`. */
+  'purpose.processor_added': MATERIAL,
+  'purpose.processor_removed': NOT_MATERIAL,
+  /** `processors` appears or disappears as an empty list: a statement, not a recipient. */
+  'purpose.processors_stated': NOT_MATERIAL,
   'purpose.unclassified_changed': MATERIAL,
 
   'processor.added': MATERIAL,
@@ -103,6 +161,8 @@ export const CHANGE_KINDS = {
   'processor.country_changed': MATERIAL,
   'processor.transfer_changed': MATERIAL,
   'processor.first_party_changed': MATERIAL,
+  /** Processor, independent controller or joint controller: who decides what happens to the data. */
+  'processor.role_changed': MATERIAL,
   /** dpaUrl, privacyUrl, subjectRequestProcess. */
   'processor.metadata_changed': CONFIRM,
   'processor.unclassified_changed': MATERIAL,
@@ -142,10 +202,22 @@ export const CHANGE_KINDS = {
   'storage.matcher_broadened': MATERIAL,
   'storage.matcher_narrowed': NOT_MATERIAL,
   'storage.area_changed': MATERIAL,
+  'storage.duration_longer': MATERIAL,
+  'storage.duration_shorter': NOT_MATERIAL,
+  'storage.duration_changed': MATERIAL,
+  'storage.duration_reformatted': NOT_MATERIAL,
+  /** A lifetime where the browser default applied before: a bound, never an extension. */
+  'storage.duration_declared': NOT_MATERIAL,
+  /** Back to the browser default, which for local storage and IndexedDB is "never expires". */
+  'storage.duration_removed': MATERIAL,
 
   'collection_point.added': MATERIAL,
   'collection_point.removed': NOT_MATERIAL,
   'collection_point.description_changed': CONFIRM,
+  'collection_point.title_changed': localizedText.changed,
+  'collection_point.title_formatting_changed': localizedText.formatting_changed,
+  'collection_point.title_locale_added': localizedText.locale_added,
+  'collection_point.title_locale_removed': localizedText.locale_removed,
   'collection_point.unclassified_changed': MATERIAL,
   'collection_field.added': MATERIAL,
   'collection_field.removed': NOT_MATERIAL,
@@ -159,6 +231,14 @@ export const CHANGE_KINDS = {
   'collection_field.notice_formatting_changed': localizedText.formatting_changed,
   'collection_field.notice_locale_added': localizedText.locale_added,
   'collection_field.notice_locale_removed': localizedText.locale_removed,
+  /** Stated where nothing was (a registry from before the field). */
+  'collection_field.provision_stated': CONFIRM,
+  /** statutory, contractual or voluntary changed: the visitor was told something else. */
+  'collection_field.provision_changed': MATERIAL,
+  'collection_field.consequence_changed': localizedText.changed,
+  'collection_field.consequence_formatting_changed': localizedText.formatting_changed,
+  'collection_field.consequence_locale_added': localizedText.locale_added,
+  'collection_field.consequence_locale_removed': localizedText.locale_removed,
   'collection_field.unclassified_changed': MATERIAL,
 } as const satisfies Record<string, ClassificationRule>;
 

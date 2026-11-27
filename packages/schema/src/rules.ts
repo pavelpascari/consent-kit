@@ -1,6 +1,7 @@
 import type { ValidationError } from './errors.ts';
 import { EEA_COUNTRIES, isAbsoluteUrl } from './formats.ts';
 import type { Artefact, LocalizedText, Registry } from './types.ts';
+import { parseDuration } from './diff/duration.ts';
 import { matchVaguePhrase } from './vague.ts';
 
 /** CookieConsent's read-only category, which the compiler generates itself. */
@@ -65,6 +66,35 @@ export function checkSemanticRules(registry: Registry): ValidationError[] {
     }
   };
 
+  // --- controller ----------------------------------------------------------
+  const { controller } = registry;
+  if (controller.dpo === undefined) {
+    report(
+      'controller/dpo-not-stated',
+      '/controller',
+      'The controller does not say whether a data protection officer is designated. Add "dpo: { contact: <email or address> }" (name optional) under controller, or "dpo: false" if none is designated.',
+    );
+  }
+  if (controller.supervisoryAuthority === undefined) {
+    report(
+      'controller/missing-supervisory-authority',
+      '/controller',
+      'The controller names no supervisory authority, which the privacy policy needs for the right to lodge a complaint. Add "supervisoryAuthority: { name: <authority>, url: <its website> }" under controller.',
+    );
+  }
+
+  // --- glossaries ----------------------------------------------------------
+  checkText(registry.securityMeasures, '/securityMeasures');
+  for (const [id, category] of Object.entries(registry.dataCategories ?? {})) checkText(category.title, `/dataCategories/${id}/title`);
+  for (const [id, category] of Object.entries(registry.dataSubjectCategories ?? {})) checkText(category.title, `/dataSubjectCategories/${id}/title`);
+  for (const [id, text] of Object.entries(registry.retentionEvents ?? {})) checkText(text, `/retentionEvents/${id}`);
+  const glossary = (map: object | undefined) => (map === undefined ? undefined : new Set(Object.keys(map)));
+  const dataCategoryIds = glossary(registry.dataCategories);
+  const dataSubjectIds = glossary(registry.dataSubjectCategories);
+  const retentionEventIds = glossary(registry.retentionEvents);
+  const processorIds = new Set(registry.processors.map((processor) => processor.id));
+  const referencedProcessors = new Set<string>();
+
   // --- purposes ------------------------------------------------------------
   const purposeIds = new Set(registry.purposes.map((purpose) => purpose.id));
   const consentPurposeIds = new Set(
@@ -108,10 +138,80 @@ export function checkSemanticRules(registry: Registry): ValidationError[] {
         `Purpose "${purpose.id}" has basis "${purpose.basis}", which has no toggle, so default is meaningless. Remove default, or change the basis to "consent".`,
       );
     }
+
+    checkText(purpose.legitimateInterest, `${path}/legitimateInterest`);
+    if (purpose.basis === 'legitimate_interest' && purpose.legitimateInterest === undefined) {
+      report(
+        'purpose/missing-legitimate-interest',
+        path,
+        `Purpose "${purpose.id}" is based on legitimate interests but does not state the interest pursued (Art. 13(1)(d) GDPR). Add "legitimateInterest" with one text per locale [${registry.locales.join(', ')}], e.g. "en: Keeping the form free of automated abuse."`,
+      );
+    }
+    if (purpose.basis !== 'legitimate_interest' && purpose.legitimateInterest !== undefined) {
+      report(
+        'purpose/legitimate-interest-on-other-basis',
+        `${path}/legitimateInterest`,
+        `Purpose "${purpose.id}" has basis "${purpose.basis}" but states a legitimate interest, which no document would print. Remove legitimateInterest, or change the basis to "legitimate_interest".`,
+      );
+    }
+
+    if (purpose.automatedDecisionMaking === undefined) {
+      report(
+        'purpose/adm-not-stated',
+        path,
+        `Purpose "${purpose.id}" does not say whether automated decision-making, including profiling, takes place (Art. 13(2)(f) GDPR). Add "automatedDecisionMaking: false", or "automatedDecisionMaking: { logic: {…}, consequences: {…} }" with one text per locale.`,
+      );
+    } else if (purpose.automatedDecisionMaking !== false) {
+      checkText(purpose.automatedDecisionMaking.logic, `${path}/automatedDecisionMaking/logic`);
+      checkText(purpose.automatedDecisionMaking.consequences, `${path}/automatedDecisionMaking/consequences`);
+    }
+
+    if (purpose.dataSubjects === undefined) {
+      report(
+        'purpose/missing-data-subjects',
+        path,
+        `Purpose "${purpose.id}" names no category of data subjects (Art. 30(1)(c) GDPR). Add "dataSubjects" with at least one id, e.g. "dataSubjects: [visitors]".`,
+      );
+    }
+    (purpose.dataSubjects ?? []).forEach((subject, subjectIndex) => {
+      if (dataSubjectIds !== undefined && !dataSubjectIds.has(subject)) {
+        report(
+          'purpose/unknown-data-subject',
+          `${path}/dataSubjects/${subjectIndex}`,
+          `Purpose "${purpose.id}" uses the data subject category "${subject}", which dataSubjectCategories does not declare. ${declared('dataSubjectCategories', dataSubjectIds)}`,
+        );
+      }
+    });
+    purpose.dataCategories.forEach((category, categoryIndex) => {
+      if (dataCategoryIds !== undefined && !dataCategoryIds.has(category)) {
+        report(
+          'purpose/unknown-data-category',
+          `${path}/dataCategories/${categoryIndex}`,
+          `Purpose "${purpose.id}" uses the data category "${category}", which the top-level dataCategories map does not declare. ${declared('dataCategories', dataCategoryIds)}`,
+        );
+      }
+    });
+    const retention = parseDuration(purpose.retention);
+    if (retention?.form === 'after-event' && retentionEventIds !== undefined && !retentionEventIds.has(retention.event)) {
+      report(
+        'purpose/unknown-retention-event',
+        `${path}/retention`,
+        `The retention of purpose "${purpose.id}" refers to the event "${retention.event}", which retentionEvents does not declare. ${declared('retentionEvents', retentionEventIds)}`,
+      );
+    }
+    (purpose.processors ?? []).forEach((processorId, processorIndex) => {
+      referencedProcessors.add(processorId);
+      if (!processorIds.has(processorId)) {
+        report(
+          'purpose/unknown-processor',
+          `${path}/processors/${processorIndex}`,
+          `Purpose "${purpose.id}" lists processor "${processorId}", which is not declared. ${declared('processors', processorIds)}`,
+        );
+      }
+    });
   });
 
   // --- processors ----------------------------------------------------------
-  const processorIds = new Set(registry.processors.map((processor) => processor.id));
   registry.processors.forEach((processor, index) => {
     if (!EEA_COUNTRIES.has(processor.country) && processor.transferMechanism === undefined) {
       report(
@@ -189,9 +289,24 @@ export function checkSemanticRules(registry: Registry): ValidationError[] {
   // --- collection points ---------------------------------------------------
   registry.collectionPoints.forEach((point, pointIndex) => {
     const seen = new Set<string>();
+    checkText(point.title, `/collectionPoints/${pointIndex}/title`);
     point.fields.forEach((field, fieldIndex) => {
       const path = `/collectionPoints/${pointIndex}/fields/${fieldIndex}`;
       checkText(field.notice, `${path}/notice`);
+      checkText(field.consequence, `${path}/consequence`);
+      if (field.provision === undefined) {
+        report(
+          'collection-field/missing-provision',
+          path,
+          `Field "${field.name}" of collection point "${point.id}" does not say whether providing it is required (Art. 13(2)(e) GDPR). Add "provision: statutory" (the law requires it), "provision: contractual" (a contract requires it, or it is needed to enter into one) or "provision: voluntary".`,
+        );
+      } else if (field.provision !== 'voluntary' && field.consequence === undefined) {
+        report(
+          'collection-field/missing-consequence',
+          path,
+          `Field "${field.name}" of collection point "${point.id}" is ${field.provision} but does not say what happens when it is not provided (Art. 13(2)(e) GDPR). Add "consequence" with one text per locale [${registry.locales.join(', ')}], e.g. "en: Without it we cannot reply."`,
+        );
+      }
       if (seen.has(field.name)) {
         report(
           'collection-point/duplicate-field',
@@ -210,12 +325,27 @@ export function checkSemanticRules(registry: Registry): ValidationError[] {
     });
   });
 
+  // --- unreferenced processors ----------------------------------------------
+  // Not reported next to a reference to an undeclared processor: that is most likely this
+  // processor's id misspelt, and one error per mistake is enough.
+  for (const artefact of registry.artefacts) if (artefact.processor !== undefined) referencedProcessors.add(artefact.processor);
+  if ([...referencedProcessors].every((id) => processorIds.has(id))) {
+    registry.processors.forEach((processor, index) => {
+      if (referencedProcessors.has(processor.id)) return;
+      report(
+        'processor/unreferenced',
+        `/processors/${index}`,
+        `Processor "${processor.id}" is used by no artefact and listed by no purpose, so no document can say what it receives data for. Set "processor: ${processor.id}" on its artefacts, add it to "processors" of the purposes whose data it receives, or remove it.`,
+      );
+    });
+  }
+
   return errors;
 }
 
 function declared(section: string, ids: ReadonlySet<string>): string {
   return ids.size === 0
-    ? `No ${section} are declared yet; add it under ${section}.`
+    ? `Nothing is declared under ${section} yet; add it there.`
     : `Add it under ${section}, or use one of: ${[...ids].join(', ')}.`;
 }
 

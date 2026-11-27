@@ -4,6 +4,7 @@ import {
   ID_PATTERN,
   LOCALE_PATTERN,
   RETENTION_PATTERN,
+  STORAGE_DURATION_PATTERN,
 } from './formats.ts';
 
 /**
@@ -76,6 +77,28 @@ export const registrySchema = {
     processors: { type: 'array', items: ref('processor') },
     artefacts: { type: 'array', items: ref('artefact') },
     collectionPoints: { type: 'array', items: ref('collectionPoint') },
+    dataCategories: {
+      description: 'Data category id to its name. Once present, purposes may only use ids declared here.',
+      type: 'object',
+      propertyNames: { pattern: ID_PATTERN.source },
+      additionalProperties: ref('dataCategory'),
+    },
+    dataSubjectCategories: {
+      description: 'Data subject category id to its name. Once present, purposes may only use ids declared here.',
+      type: 'object',
+      propertyNames: { pattern: ID_PATTERN.source },
+      additionalProperties: ref('dataSubjectCategory'),
+    },
+    retentionEvents: {
+      description: 'Retention event id to what happens, worded to follow "after". Once present, retentions may only use events declared here.',
+      type: 'object',
+      propertyNames: { pattern: ID_PATTERN.source },
+      additionalProperties: ref('localizedText'),
+    },
+    securityMeasures: {
+      ...ref('localizedText'),
+      description: 'General description of the technical and organisational security measures (Art. 30(1)(g) GDPR).',
+    },
     presets: {
       description: 'Adopted provider presets. Each expands into a processor and its artefacts.',
       type: 'array',
@@ -94,7 +117,52 @@ export const registrySchema = {
       type: 'object',
       additionalProperties: false,
       required: ['name', 'contact'],
-      properties: { name: nonEmptyString, contact: nonEmptyString, address: nonEmptyString },
+      properties: {
+        name: nonEmptyString,
+        contact: nonEmptyString,
+        address: nonEmptyString,
+        dpo: {
+          description: 'The data protection officer, or false: none is designated. One of the two is required.',
+          oneOf: [
+            { const: false },
+            {
+              type: 'object',
+              additionalProperties: false,
+              required: ['contact'],
+              properties: { name: nonEmptyString, contact: nonEmptyString },
+            },
+          ],
+        },
+        supervisoryAuthority: {
+          description: 'The supervisory authority complaints go to. Required.',
+          type: 'object',
+          additionalProperties: false,
+          required: ['name'],
+          properties: { name: nonEmptyString, url: nonEmptyString, address: nonEmptyString },
+        },
+        euRepresentative: {
+          description: 'Representative in the Union (Art. 27 GDPR), for controllers not established there.',
+          type: 'object',
+          additionalProperties: false,
+          required: ['name', 'contact'],
+          properties: { name: nonEmptyString, contact: nonEmptyString, address: nonEmptyString },
+        },
+      },
+    },
+    dataCategory: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['title'],
+      properties: {
+        title: ref('localizedText'),
+        special: { description: 'True for a special category of personal data (Art. 9 GDPR).', type: 'boolean' },
+      },
+    },
+    dataSubjectCategory: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['title'],
+      properties: { title: ref('localizedText') },
     },
     purpose: {
       type: 'object',
@@ -129,6 +197,35 @@ export const registrySchema = {
           description: 'Only for basis "consent", where it must be "denied" (or omitted).',
           enum: ['denied', 'granted'],
         },
+        legitimateInterest: {
+          ...ref('localizedText'),
+          description: 'The interest pursued. Required when basis is "legitimate_interest", and only allowed there.',
+        },
+        automatedDecisionMaking: {
+          description: 'Required: false (no automated decision-making or profiling, Art. 22 GDPR), or its logic and consequences.',
+          oneOf: [
+            { const: false },
+            {
+              type: 'object',
+              additionalProperties: false,
+              required: ['logic', 'consequences'],
+              properties: { logic: ref('localizedText'), consequences: ref('localizedText') },
+            },
+          ],
+        },
+        dataSubjects: {
+          description: 'Required: ids of the categories of data subjects, e.g. "visitors". At least one.',
+          type: 'array',
+          minItems: 1,
+          uniqueItems: true,
+          items: id,
+        },
+        processors: {
+          description: 'Processor ids that receive this purpose\'s data without an artefact. [] states that there are none.',
+          type: 'array',
+          uniqueItems: true,
+          items: id,
+        },
       },
     },
     processor: {
@@ -138,6 +235,10 @@ export const registrySchema = {
       properties: {
         id,
         name: nonEmptyString,
+        role: {
+          description: 'Default: "processor".',
+          enum: ['processor', 'independent_controller', 'joint_controller'],
+        },
         legalEntity: nonEmptyString,
         country: {
           description: 'ISO 3166-1 alpha-2 country code.',
@@ -191,6 +292,11 @@ export const registrySchema = {
         area: { enum: ['local', 'session', 'indexeddb'] },
         key: { ...nonEmptyString, description: 'For indexeddb: the database name.' },
         pattern: { ...nonEmptyString, description: 'RegExp source.' },
+        duration: {
+          description: '"persistent" or a duration such as "30d".',
+          type: 'string',
+          pattern: STORAGE_DURATION_PATTERN.source,
+        },
       },
       exactlyOneOf('key', 'pattern'),
     ),
@@ -207,7 +313,8 @@ export const registrySchema = {
       required: ['id', 'fields'],
       properties: {
         id,
-        description: nonEmptyString,
+        title: ref('localizedText'),
+        description: { ...nonEmptyString, description: 'Internal note; never printed in a document.' },
         fields: { type: 'array', items: ref('collectionField') },
       },
     },
@@ -263,6 +370,14 @@ export const registrySchema = {
         purpose: { ...id, description: 'Purpose id this field is collected for.' },
         required: { type: 'boolean' },
         notice: ref('localizedText'),
+        provision: {
+          description: 'Required: whether the data must be provided (Art. 13(2)(e) GDPR).',
+          enum: ['statutory', 'contractual', 'voluntary'],
+        },
+        consequence: {
+          ...ref('localizedText'),
+          description: 'What happens if the data is not provided. Required unless provision is "voluntary".',
+        },
       },
     },
   },

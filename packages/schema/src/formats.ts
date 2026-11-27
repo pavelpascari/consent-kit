@@ -17,6 +17,9 @@ export const RETENTION_PATTERN = /^(session|until-withdrawn|[1-9][0-9]*d(-after-
 /** "session" or "<n>d". */
 export const COOKIE_DURATION_PATTERN = /^(session|[1-9][0-9]*d)$/;
 
+/** "persistent" or "<n>d". */
+export const STORAGE_DURATION_PATTERN = /^(persistent|[1-9][0-9]*d)$/;
+
 /**
  * EU-27 plus the EEA states Iceland, Liechtenstein and Norway.
  * A processor in any other country needs a `transferMechanism`.

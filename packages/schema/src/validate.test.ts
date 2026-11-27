@@ -12,13 +12,14 @@ import {
   type RuleCode,
   type ValidationResult,
 } from './index.ts';
+import { withRequiredStatements } from './testing/complete.ts';
 
 const read = (relative: string) => readFileSync(fileURLToPath(new URL(relative, import.meta.url)), 'utf8');
 const fixtureYaml = read('../fixtures/vacation-planner.registry.yaml');
 
 /** A small valid registry. Each test mutates a fresh copy. */
 function valid(): Registry {
-  return {
+  return withRequiredStatements({
     version: 1,
     controller: { name: 'Example', contact: 'privacy@example.org' },
     locales: ['en', 'de'],
@@ -32,6 +33,7 @@ function valid(): Registry {
         description: { en: 'Remembers your cookie choices.', de: 'Speichert Ihre Cookie-Auswahl.' },
         dataCategories: ['consent_choices'],
         retention: '182d',
+        processors: ['cloudflare'],
       },
       {
         id: 'analytics',
@@ -65,7 +67,7 @@ function valid(): Registry {
     collectionPoints: [
       { id: 'contact_form', fields: [{ name: 'email', purpose: 'essential', required: true }] },
     ],
-  };
+  });
 }
 
 /** A valid registry with `mutate` applied. Typed loosely so tests can break the shape. */
@@ -368,23 +370,23 @@ describe('semantic rules', () => {
   describe('processor/missing-transfer-mechanism', () => {
     it.each(['US', 'GB', 'CH', 'IN'])('rejects a processor in %s without a transfer mechanism', (country) => {
       expectRule(
-        mutated((r) => r.processors.push({ id: 'vendor', name: 'Vendor', country })),
+        mutated((r) => r.processors.push({ id: 'vendor', name: 'Vendor', country }) && r.purposes[0].processors.push('vendor')),
         'processor/missing-transfer-mechanism',
         '/processors/2',
       );
     });
     it('applies to first-party processors too', () => {
       expectRule(
-        mutated((r) => r.processors.push({ id: 'self', name: 'Us', country: 'US', firstParty: true })),
+        mutated((r) => r.processors.push({ id: 'self', name: 'Us', country: 'US', firstParty: true }) && r.purposes[0].processors.push('self')),
         'processor/missing-transfer-mechanism',
         '/processors/2',
       );
     });
     it.each(['DE', 'EE', 'IS', 'LI', 'NO'])('accepts a processor in %s without one', (country) => {
-      expectValid(mutated((r) => r.processors.push({ id: 'vendor', name: 'Vendor', country })));
+      expectValid(mutated((r) => r.processors.push({ id: 'vendor', name: 'Vendor', country }) && r.purposes[0].processors.push('vendor')));
     });
     it('accepts a processor outside the EEA with one', () => {
-      expectValid(mutated((r) => r.processors.push({ id: 'vendor', name: 'Vendor', country: 'GB', transferMechanism: 'adequacy' })));
+      expectValid(mutated((r) => r.processors.push({ id: 'vendor', name: 'Vendor', country: 'GB', transferMechanism: 'adequacy' }) && r.purposes[0].processors.push('vendor')));
     });
   });
 
@@ -492,6 +494,111 @@ describe('semantic rules', () => {
     it('names the offending stock phrase', () => {
       const errors = errorsOf(validateRegistry(describeAnalytics('en', 'For marketing purposes.')));
       expect(errors[0]?.message).toContain('"marketing purposes"');
+    });
+  });
+
+  describe('controller statements', () => {
+    it('requires a statement about the data protection officer, and says what to write', () => {
+      const errors = errorsOf(validateRegistry(mutated((r) => delete r.controller.dpo)));
+      expect(errors).toHaveLength(1);
+      expect(errors[0]).toMatchObject({ rule: 'controller/dpo-not-stated', path: '/controller' });
+      expect(errors[0]?.message).toContain('dpo: false');
+    });
+    it('accepts a named officer, and rejects "true" or an officer without contact', () => {
+      expectValid(mutated((r) => (r.controller.dpo = { name: 'D. Officer', contact: 'dpo@example.org' })));
+      expectRule(mutated((r) => (r.controller.dpo = true)), 'schema/format', '/controller/dpo');
+      expectRule(mutated((r) => (r.controller.dpo = { name: 'D. Officer' })), 'schema/format', '/controller/dpo');
+    });
+    it('requires a supervisory authority', () => {
+      const errors = errorsOf(validateRegistry(mutated((r) => delete r.controller.supervisoryAuthority)));
+      expect(errors.map((error) => error.rule)).toEqual(['controller/missing-supervisory-authority']);
+      expect(errors[0]?.message).toContain('supervisoryAuthority: { name:');
+    });
+    it('accepts a registry with or without an EU representative', () => {
+      expectValid(mutated((r) => (r.controller.euRepresentative = { name: 'Rep BV', contact: 'rep@example.org', address: 'Amsterdam' })));
+      expectRule(mutated((r) => (r.controller.euRepresentative = { name: 'Rep BV' })), 'schema/required', '/controller/euRepresentative/contact');
+    });
+  });
+
+  describe('purpose statements', () => {
+    it('requires the legitimate interest of a purpose based on it, and only there', () => {
+      const errors = errorsOf(validateRegistry(mutated((r) => delete r.purposes[0].legitimateInterest)));
+      expect(errors.map((error) => [error.rule, error.path])).toEqual([['purpose/missing-legitimate-interest', '/purposes/0']]);
+      expect(errors[0]?.message).toContain('"legitimateInterest" with one text per locale [en, de]');
+      expectRule(mutated((r) => (r.purposes[1].legitimateInterest = { en: 'x', de: 'y' })), 'purpose/legitimate-interest-on-other-basis', '/purposes/1/legitimateInterest');
+      expectRule(mutated((r) => delete r.purposes[0].legitimateInterest.de), 'locale/missing-text', '/purposes/0/legitimateInterest');
+    });
+    it('requires a deliberate statement on automated decision-making', () => {
+      expectRule(mutated((r) => delete r.purposes[1].automatedDecisionMaking), 'purpose/adm-not-stated', '/purposes/1');
+      expectRule(mutated((r) => (r.purposes[1].automatedDecisionMaking = true)), 'schema/format', '/purposes/1/automatedDecisionMaking');
+      const adm = { logic: { en: 'A score.', de: 'Ein Score.' }, consequences: { en: 'Refusal.', de: 'Ablehnung.' } };
+      expectValid(mutated((r) => (r.purposes[1].automatedDecisionMaking = adm)));
+      expectRule(mutated((r) => (r.purposes[1].automatedDecisionMaking = { ...adm, logic: { en: 'A score.' } })), 'locale/missing-text', '/purposes/1/automatedDecisionMaking/logic');
+    });
+    it('requires at least one category of data subjects', () => {
+      expectRule(mutated((r) => delete r.purposes[1].dataSubjects), 'purpose/missing-data-subjects', '/purposes/1');
+      expectRule(mutated((r) => (r.purposes[1].dataSubjects = [])), 'schema/format', '/purposes/1/dataSubjects');
+    });
+    it('resolves the processors a purpose lists', () => {
+      expectRule(mutated((r) => r.purposes[1].processors = ['nobody']), 'purpose/unknown-processor', '/purposes/1/processors/0');
+      expectValid(mutated((r) => (r.purposes[1].processors = [])));
+    });
+  });
+
+  describe('glossaries', () => {
+    const categories = { consent_choices: { title: { en: 'Choices', de: 'Auswahl' } }, usage_events: { title: { en: 'Usage', de: 'Nutzung' }, special: false } };
+    it('resolves data categories against the map once it exists', () => {
+      expectValid(mutated((r) => (r.dataCategories = categories)));
+      const errors = errorsOf(validateRegistry(mutated((r) => (r.dataCategories = { consent_choices: categories.consent_choices }))));
+      expect(errors.map((error) => [error.rule, error.path])).toEqual([['purpose/unknown-data-category', '/purposes/1/dataCategories/0']]);
+      expect(errors[0]?.message).toContain('use one of: consent_choices');
+    });
+    it('resolves data subject categories and retention events the same way', () => {
+      expectValid(mutated((r) => (r.dataSubjectCategories = { visitors: { title: { en: 'Visitors', de: 'Besucher' } } })));
+      expectRule(mutated((r) => (r.dataSubjectCategories = {})), 'purpose/unknown-data-subject', '/purposes/0/dataSubjects/0');
+      expectRule(mutated((r) => { r.purposes[0].retention = '30d-after-closed'; r.retentionEvents = { opened: { en: 'x', de: 'y' } }; }), 'purpose/unknown-retention-event', '/purposes/0/retention');
+      expectValid(mutated((r) => { r.purposes[0].retention = '30d-after-closed'; r.retentionEvents = { closed: { en: 'x', de: 'y' } }; }));
+      expectValid(mutated((r) => (r.purposes[0].retention = '30d-after-closed')));
+    });
+    it('checks the locales of glossary texts and of the security measures', () => {
+      expectRule(mutated((r) => (r.dataCategories = { ...categories, usage_events: { title: { en: 'Usage' } } })), 'locale/missing-text', '/dataCategories/usage_events/title');
+      expectRule(mutated((r) => (r.retentionEvents = { closed: { en: 'x' } })), 'locale/missing-text', '/retentionEvents/closed');
+      expectRule(mutated((r) => (r.securityMeasures = { en: 'TLS.' })), 'locale/missing-text', '/securityMeasures');
+      expectRule(mutated((r) => (r.dataCategories = { 'Bad Id': categories.usage_events })), 'schema/id-format', '/dataCategories/Bad Id');
+    });
+  });
+
+  describe('processors', () => {
+    it('accepts a role and rejects an unknown one', () => {
+      expectValid(mutated((r) => (r.processors[0].role = 'joint_controller')));
+      expectRule(mutated((r) => (r.processors[0].role = 'vendor')), 'schema/enum', '/processors/0/role');
+    });
+    it('rejects a processor that nothing refers to', () => {
+      const errors = errorsOf(validateRegistry(mutated((r) => (r.purposes[0].processors = []))));
+      expect(errors.map((error) => [error.rule, error.path])).toEqual([['processor/unreferenced', '/processors/1']]);
+      expect(errors[0]?.message).toContain('add it to "processors" of the purposes');
+    });
+  });
+
+  describe('storage duration', () => {
+    it.each(['persistent', '30d'])('accepts %j', (duration) => expectValid(mutated((r) => (r.artefacts[2].duration = duration))));
+    it.each(['session', 'forever', '0d'])('rejects %j', (duration) => expectRule(mutated((r) => (r.artefacts[2].duration = duration)), 'storage/invalid-duration', '/artefacts/2/duration'));
+  });
+
+  describe('collection points', () => {
+    it('requires every field to say whether it must be provided', () => {
+      const errors = errorsOf(validateRegistry(mutated((r) => delete r.collectionPoints[0].fields[0].provision)));
+      expect(errors.map((error) => [error.rule, error.path])).toEqual([['collection-field/missing-provision', '/collectionPoints/0/fields/0']]);
+      expect(errors[0]?.message).toContain('provision: voluntary');
+    });
+    it('requires the consequence of not providing a statutory or contractual field', () => {
+      expectRule(mutated((r) => (r.collectionPoints[0].fields[0].provision = 'contractual')), 'collection-field/missing-consequence', '/collectionPoints/0/fields/0');
+      expectValid(mutated((r) => Object.assign(r.collectionPoints[0].fields[0], { provision: 'statutory', consequence: { en: 'No invoice.', de: 'Keine Rechnung.' } })));
+      expectRule(mutated((r) => (r.collectionPoints[0].fields[0].provision = 'optional')), 'schema/enum', '/collectionPoints/0/fields/0/provision');
+    });
+    it('checks the locales of the title', () => {
+      expectValid(mutated((r) => (r.collectionPoints[0].title = { en: 'Contact', de: 'Kontakt' })));
+      expectRule(mutated((r) => (r.collectionPoints[0].title = { en: 'Contact' })), 'locale/missing-text', '/collectionPoints/0/title');
     });
   });
 

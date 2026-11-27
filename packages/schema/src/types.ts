@@ -23,11 +23,56 @@ export type LocalizedText = Record<Locale, string>;
  */
 export type Retention = string;
 
-export interface Controller {
+/** The data protection officer (Art. 37 GDPR), as printed in the privacy policy (Art. 13(1)(b)). */
+export interface DataProtectionOfficer {
+  name?: string;
+  /** Email address, URL or postal address the officer can be reached at. */
+  contact: string;
+}
+
+/** The supervisory authority complaints go to (Art. 13(2)(d), Art. 77 GDPR). */
+export interface SupervisoryAuthority {
+  name: string;
+  url?: string;
+  address?: string;
+}
+
+/** The representative in the Union of a controller that is not established there (Art. 27 GDPR). */
+export interface EuRepresentative {
   name: string;
   contact: string;
   address?: string;
 }
+
+export interface Controller {
+  name: string;
+  contact: string;
+  address?: string;
+  /**
+   * The designated data protection officer, or `false`: none is designated.
+   * The validator requires one of the two; silence is not a statement.
+   * (Optional in this type only because a registry released before the field
+   * existed is still read from the lock file.)
+   */
+  dpo?: DataProtectionOfficer | false;
+  /** Required by the validator. */
+  supervisoryAuthority?: SupervisoryAuthority;
+  /** Only for controllers not established in the Union. Absent means: not needed. */
+  euRepresentative?: EuRepresentative;
+}
+
+/**
+ * Automated decision-making, including profiling, within the meaning of Art. 22 GDPR:
+ * `false` states that none takes place; otherwise the information Art. 13(2)(f) asks for.
+ */
+export type AutomatedDecisionMaking =
+  | false
+  | {
+      /** Meaningful information about the logic involved. */
+      logic: LocalizedText;
+      /** The significance and the envisaged consequences for the data subject. */
+      consequences: LocalizedText;
+    };
 
 export interface Purpose {
   id: string;
@@ -41,13 +86,36 @@ export interface Purpose {
   retention: Retention;
   /** Only meaningful for `basis: consent`, where it must be "denied" (or omitted). */
   default?: 'denied' | 'granted';
+  /** The interest pursued (Art. 13(1)(d)). Required when `basis` is `legitimate_interest`, and only allowed there. */
+  legitimateInterest?: LocalizedText;
+  /** Required by the validator on every purpose: `false`, or what the automated decision does. */
+  automatedDecisionMaking?: AutomatedDecisionMaking;
+  /**
+   * Categories of data subjects (Art. 30(1)(c)), as ids, e.g. "visitors". At least one;
+   * required by the validator. Named in `Registry.dataSubjectCategories`.
+   */
+  dataSubjects?: string[];
+  /**
+   * Processor ids: recipients of this purpose's data that no artefact shows, e.g. the
+   * email provider behind a form. `[]` states that there are none besides the
+   * processors of the purpose's artefacts. Absent means: not stated.
+   */
+  processors?: string[];
 }
 
 export type TransferMechanism = 'adequacy' | 'scc' | 'dpf' | 'bcr';
 
+/**
+ * How a recipient relates to the controller: a processor acting on instructions
+ * (Art. 28), a controller in its own right, or a joint controller (Art. 26).
+ */
+export type ProcessorRole = 'processor' | 'independent_controller' | 'joint_controller';
+
 export interface Processor {
   id: string;
   name: string;
+  /** Default: "processor". */
+  role?: ProcessorRole;
   legalEntity?: string;
   /** ISO 3166-1 alpha-2 country code. */
   country: string;
@@ -95,6 +163,12 @@ export interface StorageArtefact extends ArtefactBase {
   /** Exactly one of `key` or `pattern` (a RegExp source). For indexeddb: the database name. */
   key?: string;
   pattern?: string;
+  /**
+   * How long the entry is kept: "<n>d", or "persistent" (until deleted). A declaration for
+   * the documents; the project's own code has to honour it. Absent: the browser's default
+   * for the area (session storage ends with the tab, the others never expire).
+   */
+  duration?: string;
 }
 
 export interface IframeArtefact extends ArtefactBase {
@@ -124,6 +198,9 @@ export type Artefact =
 
 export type ArtefactKind = Artefact['kind'];
 
+/** Whether the data subject has to provide the data (Art. 13(2)(e) GDPR). */
+export type Provision = 'statutory' | 'contractual' | 'voluntary';
+
 export interface CollectionField {
   name: string;
   /** Purpose id this field is collected for. */
@@ -131,12 +208,34 @@ export interface CollectionField {
   required?: boolean;
   /** Shown at the field. Generated from the purpose when omitted. */
   notice?: LocalizedText;
+  /**
+   * Required by the validator. `statutory`: the law requires the data. `contractual`: a
+   * contract requires it, or it is needed to enter into one. `voluntary`: neither.
+   */
+  provision?: Provision;
+  /** What happens if the data is not provided. Required unless `provision` is `voluntary`. */
+  consequence?: LocalizedText;
 }
 
 export interface CollectionPoint {
   id: string;
+  /** The form's name in the documents. */
+  title?: LocalizedText;
+  /** Internal note; never printed in a document. */
   description?: string;
   fields: CollectionField[];
+}
+
+/** One kind of personal data, as named in the documents. */
+export interface DataCategory {
+  title: LocalizedText;
+  /** True for a special category of personal data (Art. 9 GDPR). */
+  special?: boolean;
+}
+
+/** One category of data subjects, as named in the record of processing activities. */
+export interface DataSubjectCategory {
+  title: LocalizedText;
 }
 
 export interface Registry {
@@ -149,6 +248,20 @@ export interface Registry {
   processors: Processor[];
   artefacts: Artefact[];
   collectionPoints: CollectionPoint[];
+  /**
+   * Data category id to its name. Optional; once present, every id in a purpose's
+   * `dataCategories` must be declared here.
+   */
+  dataCategories?: Record<string, DataCategory>;
+  /** Data subject category id to its name. Same rule as `dataCategories`, for `purposes[].dataSubjects`. */
+  dataSubjectCategories?: Record<string, DataSubjectCategory>;
+  /**
+   * Retention event id (the `<event>` of "30d-after-<event>") to what happens, worded to
+   * follow "after": `closed: { en: "the report is closed" }`. Same rule as `dataCategories`.
+   */
+  retentionEvents?: Record<string, LocalizedText>;
+  /** General description of the technical and organisational security measures (Art. 30(1)(g)). */
+  securityMeasures?: LocalizedText;
 }
 
 /**

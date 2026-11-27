@@ -58,6 +58,40 @@
         "$ref": "#/definitions/collectionPoint"
       }
     },
+    "dataCategories": {
+      "description": "Data category id to its name. Once present, purposes may only use ids declared here.",
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_-]*$"
+      },
+      "additionalProperties": {
+        "$ref": "#/definitions/dataCategory"
+      }
+    },
+    "dataSubjectCategories": {
+      "description": "Data subject category id to its name. Once present, purposes may only use ids declared here.",
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_-]*$"
+      },
+      "additionalProperties": {
+        "$ref": "#/definitions/dataSubjectCategory"
+      }
+    },
+    "retentionEvents": {
+      "description": "Retention event id to what happens, worded to follow \"after\". Once present, retentions may only use events declared here.",
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_-]*$"
+      },
+      "additionalProperties": {
+        "$ref": "#/definitions/localizedText"
+      }
+    },
+    "securityMeasures": {
+      "$ref": "#/definitions/localizedText",
+      "description": "General description of the technical and organisational security measures (Art. 30(1)(g) GDPR)."
+    },
     "presets": {
       "description": "Adopted provider presets. Each expands into a processor and its artefacts.",
       "type": "array",
@@ -98,6 +132,104 @@
         "address": {
           "type": "string",
           "minLength": 1
+        },
+        "dpo": {
+          "description": "The data protection officer, or false: none is designated. One of the two is required.",
+          "oneOf": [
+            {
+              "const": false
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "contact"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "contact": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          ]
+        },
+        "supervisoryAuthority": {
+          "description": "The supervisory authority complaints go to. Required.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "url": {
+              "type": "string",
+              "minLength": 1
+            },
+            "address": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "euRepresentative": {
+          "description": "Representative in the Union (Art. 27 GDPR), for controllers not established there.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "contact"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "contact": {
+              "type": "string",
+              "minLength": 1
+            },
+            "address": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "dataCategory": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title"
+      ],
+      "properties": {
+        "title": {
+          "$ref": "#/definitions/localizedText"
+        },
+        "special": {
+          "description": "True for a special category of personal data (Art. 9 GDPR).",
+          "type": "boolean"
+        }
+      }
+    },
+    "dataSubjectCategory": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title"
+      ],
+      "properties": {
+        "title": {
+          "$ref": "#/definitions/localizedText"
         }
       }
     },
@@ -158,6 +290,53 @@
             "denied",
             "granted"
           ]
+        },
+        "legitimateInterest": {
+          "$ref": "#/definitions/localizedText",
+          "description": "The interest pursued. Required when basis is \"legitimate_interest\", and only allowed there."
+        },
+        "automatedDecisionMaking": {
+          "description": "Required: false (no automated decision-making or profiling, Art. 22 GDPR), or its logic and consequences.",
+          "oneOf": [
+            {
+              "const": false
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "logic",
+                "consequences"
+              ],
+              "properties": {
+                "logic": {
+                  "$ref": "#/definitions/localizedText"
+                },
+                "consequences": {
+                  "$ref": "#/definitions/localizedText"
+                }
+              }
+            }
+          ]
+        },
+        "dataSubjects": {
+          "description": "Required: ids of the categories of data subjects, e.g. \"visitors\". At least one.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          }
+        },
+        "processors": {
+          "description": "Processor ids that receive this purpose's data without an artefact. [] states that there are none.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          }
         }
       }
     },
@@ -177,6 +356,14 @@
         "name": {
           "type": "string",
           "minLength": 1
+        },
+        "role": {
+          "description": "Default: \"processor\".",
+          "enum": [
+            "processor",
+            "independent_controller",
+            "joint_controller"
+          ]
         },
         "legalEntity": {
           "type": "string",
@@ -496,6 +683,11 @@
           "type": "string",
           "minLength": 1,
           "description": "RegExp source."
+        },
+        "duration": {
+          "description": "\"persistent\" or a duration such as \"30d\".",
+          "type": "string",
+          "pattern": "^(persistent|[1-9][0-9]*d)$"
         }
       },
       "oneOf": [
@@ -648,9 +840,13 @@
           "type": "string",
           "pattern": "^[a-z][a-z0-9_-]*$"
         },
+        "title": {
+          "$ref": "#/definitions/localizedText"
+        },
         "description": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "description": "Internal note; never printed in a document."
         },
         "fields": {
           "type": "array",
@@ -761,6 +957,18 @@
         },
         "notice": {
           "$ref": "#/definitions/localizedText"
+        },
+        "provision": {
+          "description": "Required: whether the data must be provided (Art. 13(2)(e) GDPR).",
+          "enum": [
+            "statutory",
+            "contractual",
+            "voluntary"
+          ]
+        },
+        "consequence": {
+          "$ref": "#/definitions/localizedText",
+          "description": "What happens if the data is not provided. Required unless provision is \"voluntary\"."
         }
       }
     }

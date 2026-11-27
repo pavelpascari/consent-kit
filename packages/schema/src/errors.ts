@@ -27,17 +27,32 @@ export const RULES = {
   'artefact/unsupported-url': 'An artefact URL uses a scheme other than http(s).',
   'script/multiple-consent-purposes': 'A script is bound to more than one consent purpose.',
   'cookie/invalid-duration': 'A cookie duration is not "session" or "<n>d".',
+  'storage/invalid-duration': 'A storage duration is not "persistent" or "<n>d".',
+
+  'controller/dpo-not-stated': 'The controller neither names a data protection officer nor states that there is none.',
+  'controller/missing-supervisory-authority': 'The controller names no supervisory authority.',
 
   'collection-field/no-purpose': 'A collection-point field has no purpose.',
   'collection-field/unknown-purpose': 'A collection-point field references a purpose that is not declared.',
+  'collection-field/missing-provision': 'A collection-point field does not say whether providing it is statutory, contractual or voluntary.',
+  'collection-field/missing-consequence': 'A statutory or contractual field does not say what happens when it is not provided.',
 
   'purpose/consent-default-not-denied': 'A consent purpose defaults to anything other than "denied".',
   'purpose/default-on-non-consent': '`default` is set on a purpose whose basis is not consent.',
   'purpose/invalid-retention': 'A retention value is not one of the supported forms.',
   'purpose/reserved-id': 'A purpose uses an id the banner reserves for itself.',
   'purpose/vague-text': 'A consent purpose is described only by a stock vague phrase.',
+  'purpose/missing-legitimate-interest': 'A purpose based on legitimate interests does not state the interest.',
+  'purpose/legitimate-interest-on-other-basis': '`legitimateInterest` is set on a purpose whose basis is not legitimate_interest.',
+  'purpose/adm-not-stated': 'A purpose does not state whether automated decision-making takes place.',
+  'purpose/missing-data-subjects': 'A purpose names no category of data subjects.',
+  'purpose/unknown-processor': 'A purpose references a processor that is not declared.',
+  'purpose/unknown-data-category': 'A purpose uses a data category that the `dataCategories` map does not declare.',
+  'purpose/unknown-data-subject': 'A purpose uses a data subject category that the `dataSubjectCategories` map does not declare.',
+  'purpose/unknown-retention-event': 'A retention refers to an event that the `retentionEvents` map does not declare.',
 
   'processor/missing-transfer-mechanism': 'A processor outside the EU/EEA has no transfer mechanism.',
+  'processor/unreferenced': 'A processor is used by no artefact and listed by no purpose.',
 
   'locale/default-not-declared': '`defaultLocale` is not listed in `locales`.',
   'locale/missing-text': 'A localized text lacks a declared locale.',

@@ -200,6 +200,9 @@ function translate(error: ErrorObject, input: unknown): ValidationError | undefi
       );
     }
     case 'propertyNames':
+      if (/^\/(dataCategories|dataSubjectCategories|retentionEvents)$/.test(path)) {
+        return patternError(`${path}/${escapePointer(String(error.params.propertyName))}`, '', `The key "${error.params.propertyName}" of ${path}`);
+      }
       return make(
         'schema/format',
         `${path}/${escapePointer(String(error.params.propertyName))}`,
@@ -216,6 +219,16 @@ function translate(error: ErrorObject, input: unknown): ValidationError | undefi
     case 'const':
       return make('schema/enum', path, `${where} must be ${JSON.stringify(error.params.allowedValue)}; no other value is supported.`);
     case 'oneOf': {
+      if (field === 'dpo') {
+        return make('schema/format', path, `${where} must be false (no data protection officer is designated) or an object with "contact" and, optionally, "name".`);
+      }
+      if (field === 'automatedDecisionMaking') {
+        return make(
+          'schema/format',
+          path,
+          `${where} must be false (no automated decision-making or profiling) or an object with "logic" and "consequences", each a text per locale. "true" alone is not enough: Art. 13(2)(f) GDPR asks for both.`,
+        );
+      }
       const [a, b] = /^\/artefacts\/\d+$/.test(path) && kindAt(input, path) === 'storage'
         ? ['key', 'pattern']
         : ['name', 'pattern'];
@@ -238,18 +251,25 @@ function translate(error: ErrorObject, input: unknown): ValidationError | undefi
     case 'minimum':
       return make('schema/format', path, `${where} must be at least ${error.params.limit}.`);
     case 'pattern':
-      return patternError(path, field, where);
+      return patternError(path, field, where, input);
     default:
       return make('schema/format', path, `${where} ${error.message ?? 'is invalid'}.`);
   }
 }
 
-function patternError(path: string, field: string, where: string): ValidationError {
+function patternError(path: string, field: string, where: string, input?: unknown): ValidationError {
   if (field === 'retention') {
     return make(
       'purpose/invalid-retention',
       path,
       `${where} is not a valid retention. Use "session", "until-withdrawn", a number of days such as "30d", or days after a project event such as "30d-after-closed".`,
+    );
+  }
+  if (field === 'duration' && kindAt(input, parentPath(path)) === 'storage') {
+    return make(
+      'storage/invalid-duration',
+      path,
+      `${where} is not a valid storage duration. Use "persistent" (kept until deleted) or a number of days such as "30d".`,
     );
   }
   if (field === 'duration') {

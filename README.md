@@ -6,6 +6,29 @@ The generated files are then enforced in three places. An ESLint rule keeps appl
 
 consent-kit is tooling, not legal advice. It does not make a site compliant with GDPR, the ePrivacy Directive or any other law, and it cannot tell you whether your registry is complete or your purposes are lawful. Have your setup reviewed by someone qualified to do that.
 
+## What the registry states
+
+Besides purposes, processors, artefacts and collection points, the registry holds every statement the generated privacy documents need, so `consent-kit docs` writes them without hand-written inserts. A complete example is `packages/schema/fixtures/vacation-planner.registry.yaml`.
+
+| Field | Required | What it is for |
+| --- | --- | --- |
+| `controller.dpo` | yes: `{ name?, contact }` or `false` | The data protection officer (Art. 13(1)(b) GDPR). `false` states that none is designated; leaving the field out is an error, because silence cannot be told from an oversight. |
+| `controller.supervisoryAuthority` | yes: `{ name, url?, address? }` | Where complaints go (Art. 13(2)(d)). |
+| `controller.euRepresentative` | no | The Art. 27 representative of a controller outside the Union. Absent means not needed; the registry does not record where the controller is established, so it cannot demand a statement. |
+| `controller.address` | no (advisory gap in the documents) | Printed with the controller's name and contact. |
+| `purposes[].legitimateInterest` | yes when `basis: legitimate_interest`, an error on any other basis | The interest pursued (Art. 13(1)(d)). |
+| `purposes[].automatedDecisionMaking` | yes: `false` or `{ logic, consequences }` | Art. 13(2)(f). `true` alone is rejected: the article asks for the logic and the consequences. |
+| `purposes[].dataSubjects` | yes, at least one id | Categories of data subjects (Art. 30(1)(c)). |
+| `purposes[].processors` | no | Recipients no artefact shows, such as the email provider behind a form. `[]` states that there are none; without it the documents say "none declared" and report an advisory gap. |
+| `processors[].role` | no, default `processor` | `processor`, `independent_controller` or `joint_controller`. |
+| `collectionPoints[].title` | no | The form's name in the documents. |
+| `collectionPoints[].fields[].provision` | yes: `statutory`, `contractual` or `voluntary` | Art. 13(2)(e). `consequence` (what happens without the data) is required unless the field is voluntary. |
+| `artefacts[].duration` on `kind: storage` | no | `persistent` or `<n>d`. A declaration for the cookie tables; your own code has to honour it. |
+| `dataCategories`, `dataSubjectCategories`, `retentionEvents` | no | Names for the ids used by purposes. Once a map exists, every id used must be declared in it. `dataCategories.<id>.special: true` marks an Art. 9 category. |
+| `securityMeasures` | no (advisory gap) | General description of the security measures, for the Art. 30 record. |
+
+A processor that no artefact uses and no purpose lists is a validation error (`processor/unreferenced`). Every one of these fields has change kinds of its own in `consent-kit diff`; none is reported as an unclassified change. `privacy.documents.json` still carries the free-form `intro` and `outro` of the privacy policy, phrase overrides and the cookie-table links, and nothing else.
+
 ## Packages
 
 | Package | Directory | What it provides |

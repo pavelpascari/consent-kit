@@ -1,0 +1,637 @@
+/**
+ * consent-kit's phrase library: every sentence the document generator can write.
+ *
+ * NOT LEGAL ADVICE. Every phrase here was drafted by a non-lawyer and is a `draft` until a
+ * review is recorded in `reviews.ts` (see `recordReview`). Editing a text changes its content
+ * hash and so invalidates its review automatically.
+ *
+ * Rules for editing:
+ *  - The id is stable. Never reuse an id for a different meaning; add a new one.
+ *  - `{name}` is a placeholder. EN and DE must use exactly the same placeholders
+ *    (the EN text defines the typed parameters of the phrase).
+ *  - `note` tells the reviewer where the phrase appears. It is never printed in a document.
+ *  - State nothing the registry does not declare. Where a document needs a fact the registry
+ *    does not hold, add a slot (see `slots.ts`) instead of a sentence.
+ */
+export interface PhraseDefinition {
+  en: string;
+  de: string;
+  note: string;
+}
+
+export const PHRASES = {
+  // --- Shared ---------------------------------------------------------------------------------
+  'common.unreviewed_stamp': {
+    en: 'Unreviewed draft: this document contains {count} generated text passage(s) that have not been legally reviewed. Do not publish it without review.',
+    de: 'Ungeprüfter Entwurf: Dieses Dokument enthält {count} generierte Textbaustein(e), die noch nicht rechtlich geprüft wurden. Bitte nicht ohne Prüfung veröffentlichen.',
+    note: 'Banner at the top of every document that uses at least one unreviewed phrase. Addressed to the site operator.',
+  },
+  'common.required_slot': {
+    en: 'TODO (required information missing): {what}',
+    de: 'TODO (erforderliche Angabe fehlt): {what}',
+    note: 'Marker printed where the operator has to supply a hand-written text. Addressed to the site operator.',
+  },
+  'common.version_footer': {
+    en: 'Version of this document (policy hash): {hash}',
+    de: 'Version dieses Dokuments (Policy-Hash): {hash}',
+    note: 'Footer of every Markdown document.',
+  },
+  'common.revision': {
+    en: 'Revision: {revision}',
+    de: 'Revision: {revision}',
+    note: 'Footer, when a revision number is known.',
+  },
+  'common.generated_at': {
+    en: 'As of: {date}',
+    de: 'Stand: {date}',
+    note: 'Footer, when a date is passed in.',
+  },
+  'common.not_declared': {
+    en: 'not declared',
+    de: 'nicht angegeben',
+    note: 'Table cell for information the registry does not hold.',
+  },
+  'common.none': { en: 'none', de: 'keine', note: 'Table cell: an empty list.' },
+  'common.yes': { en: 'Yes', de: 'Ja', note: 'Table cell.' },
+  'common.no': { en: 'No', de: 'Nein', note: 'Table cell.' },
+  'common.contact': { en: 'Contact: {contact}', de: 'Kontakt: {contact}', note: 'Controller block.' },
+
+  // --- Lawful bases (Art. 6(1) GDPR) ------------------------------------------------------------
+  'basis.consent': {
+    en: 'Consent (Art. 6(1)(a) GDPR)',
+    de: 'Einwilligung (Art. 6 Abs. 1 lit. a DSGVO)',
+    note: 'Name of the lawful basis; heading in the privacy policy, cell in tables.',
+  },
+  'basis.contract': {
+    en: 'Performance of a contract or steps prior to entering into a contract (Art. 6(1)(b) GDPR)',
+    de: 'Erfüllung eines Vertrags oder Durchführung vorvertraglicher Maßnahmen (Art. 6 Abs. 1 lit. b DSGVO)',
+    note: 'Name of the lawful basis.',
+  },
+  'basis.legal_obligation': {
+    en: 'Compliance with a legal obligation (Art. 6(1)(c) GDPR)',
+    de: 'Erfüllung einer rechtlichen Verpflichtung (Art. 6 Abs. 1 lit. c DSGVO)',
+    note: 'Name of the lawful basis.',
+  },
+  'basis.vital_interests': {
+    en: 'Protection of vital interests (Art. 6(1)(d) GDPR)',
+    de: 'Schutz lebenswichtiger Interessen (Art. 6 Abs. 1 lit. d DSGVO)',
+    note: 'Name of the lawful basis.',
+  },
+  'basis.public_task': {
+    en: 'Performance of a task carried out in the public interest or in the exercise of official authority (Art. 6(1)(e) GDPR)',
+    de: 'Wahrnehmung einer Aufgabe, die im öffentlichen Interesse liegt oder in Ausübung öffentlicher Gewalt erfolgt (Art. 6 Abs. 1 lit. e DSGVO)',
+    note: 'Name of the lawful basis.',
+  },
+  'basis.legitimate_interest': {
+    en: 'Legitimate interests (Art. 6(1)(f) GDPR)',
+    de: 'Berechtigtes Interesse (Art. 6 Abs. 1 lit. f DSGVO)',
+    note: 'Name of the lawful basis.',
+  },
+  'basis.consent.explanation': {
+    en: 'We process the following data only if you have given your consent. You can withdraw your consent at any time; see the section on withdrawing your consent.',
+    de: 'Die folgenden Daten verarbeiten wir nur, wenn Sie eingewilligt haben. Sie können Ihre Einwilligung jederzeit widerrufen; siehe den Abschnitt zum Widerruf Ihrer Einwilligung.',
+    note: 'Privacy policy, first paragraph under the heading for purposes based on consent.',
+  },
+  'basis.contract.explanation': {
+    en: 'We process the following data because it is necessary to perform a contract with you or to take steps at your request before entering into a contract.',
+    de: 'Die folgenden Daten verarbeiten wir, weil dies für die Erfüllung eines Vertrags mit Ihnen oder zur Durchführung vorvertraglicher Maßnahmen auf Ihre Anfrage erforderlich ist.',
+    note: 'Privacy policy, first paragraph under the heading for purposes based on contract.',
+  },
+  'basis.legal_obligation.explanation': {
+    en: 'We process the following data because it is necessary to comply with a legal obligation to which we are subject.',
+    de: 'Die folgenden Daten verarbeiten wir, weil dies zur Erfüllung einer rechtlichen Verpflichtung erforderlich ist, der wir unterliegen.',
+    note: 'Privacy policy, first paragraph under the heading for purposes based on a legal obligation.',
+  },
+  'basis.vital_interests.explanation': {
+    en: 'We process the following data because it is necessary to protect the vital interests of a person.',
+    de: 'Die folgenden Daten verarbeiten wir, weil dies erforderlich ist, um lebenswichtige Interessen einer Person zu schützen.',
+    note: 'Privacy policy, first paragraph under the heading for purposes based on vital interests.',
+  },
+  'basis.public_task.explanation': {
+    en: 'We process the following data because it is necessary for the performance of a task carried out in the public interest or in the exercise of official authority vested in us.',
+    de: 'Die folgenden Daten verarbeiten wir, weil dies für die Wahrnehmung einer Aufgabe erforderlich ist, die im öffentlichen Interesse liegt oder in Ausübung öffentlicher Gewalt erfolgt, die uns übertragen wurde.',
+    note: 'Privacy policy, first paragraph under the heading for purposes based on a public task.',
+  },
+  'basis.legitimate_interest.explanation': {
+    en: 'We process the following data on the basis of our legitimate interests. The interest we pursue is stated for each purpose. You have the right to object to this processing; see the section on your rights.',
+    de: 'Die folgenden Daten verarbeiten wir auf Grundlage unseres berechtigten Interesses. Das jeweils verfolgte Interesse ist beim Zweck angegeben. Sie haben das Recht, dieser Verarbeitung zu widersprechen; siehe den Abschnitt zu Ihren Rechten.',
+    note: 'Privacy policy, first paragraph under the heading for purposes based on legitimate interests.',
+  },
+
+  // --- Privacy policy ---------------------------------------------------------------------------
+  'policy.title': { en: 'Privacy policy', de: 'Datenschutzerklärung', note: 'Document title.' },
+  'policy.controller.heading': { en: 'Controller', de: 'Verantwortlicher', note: 'Section heading (Art. 13(1)(a) GDPR). Also used in the record of processing activities.' },
+  'policy.controller.body': {
+    en: 'The controller responsible for processing your personal data within the meaning of the General Data Protection Regulation (GDPR) is:',
+    de: 'Verantwortlicher für die Verarbeitung Ihrer personenbezogenen Daten im Sinne der Datenschutz-Grundverordnung (DSGVO) ist:',
+    note: 'Privacy policy, followed by the controller name, address and contact from the registry.',
+  },
+  'policy.representative.heading': {
+    en: 'Representative in the European Union (Art. 27 GDPR)',
+    de: 'Vertreter in der Europäischen Union (Art. 27 DSGVO)',
+    note: 'Section heading; printed only when the operator supplies the `representative` slot.',
+  },
+  'policy.dpo.heading': { en: 'Data protection officer', de: 'Datenschutzbeauftragter', note: 'Section heading (Art. 13(1)(b) GDPR). Body is a hand-written slot.' },
+  'policy.purposes.heading': {
+    en: 'Purposes and legal bases of processing',
+    de: 'Zwecke und Rechtsgrundlagen der Verarbeitung',
+    note: 'Section heading (Art. 13(1)(c) GDPR).',
+  },
+  'policy.purposes.intro': {
+    en: 'We process personal data for the purposes listed below. They are grouped by legal basis.',
+    de: 'Wir verarbeiten personenbezogene Daten zu den nachfolgend aufgeführten Zwecken. Sie sind nach Rechtsgrundlage gegliedert.',
+    note: 'Privacy policy, first paragraph of the purposes section.',
+  },
+  'policy.purpose.data_categories': { en: 'Categories of data', de: 'Datenkategorien', note: 'Label of a list item under each purpose; also a table header.' },
+  'policy.purpose.retention': { en: 'Storage period', de: 'Speicherdauer', note: 'Label of a list item under each purpose (Art. 13(2)(a) GDPR).' },
+  'policy.purpose.recipients': { en: 'Recipients', de: 'Empfänger', note: 'Label of a list item under each purpose; also a table header.' },
+  'policy.purpose.legitimate_interest': {
+    en: 'Legitimate interest pursued',
+    de: 'Verfolgtes berechtigtes Interesse',
+    note: 'Label of a list item under each purpose based on legitimate interests (Art. 13(1)(d) GDPR). The value is a hand-written slot.',
+  },
+  'policy.recipients.heading': {
+    en: 'Recipients and processors',
+    de: 'Empfänger und Auftragsverarbeiter',
+    note: 'Section heading (Art. 13(1)(e) GDPR).',
+  },
+  'policy.recipients.intro': {
+    en: 'We use the following service providers, which receive personal data for the purposes stated.',
+    de: 'Wir setzen die folgenden Dienstleister ein, die personenbezogene Daten zu den genannten Zwecken erhalten.',
+    note: 'Privacy policy and processor list, before the table of processors. Deliberately does not say that every provider is a processor under Art. 28: the registry does not record the role.',
+  },
+  'policy.recipients.none': {
+    en: 'We currently do not pass personal data to any service provider.',
+    de: 'Derzeit geben wir keine personenbezogenen Daten an Dienstleister weiter.',
+    note: 'Printed when the registry declares no third-party processor.',
+  },
+  'policy.transfers.heading': {
+    en: 'Transfers to third countries',
+    de: 'Übermittlung in Drittländer',
+    note: 'Section heading (Art. 13(1)(f) GDPR).',
+  },
+  'policy.transfers.none': {
+    en: 'None of the service providers listed above is located outside the European Union (EU) or the European Economic Area (EEA).',
+    de: 'Keiner der oben genannten Dienstleister hat seinen Sitz außerhalb der Europäischen Union (EU) oder des Europäischen Wirtschaftsraums (EWR).',
+    note: 'Printed when every declared processor has an EU/EEA country code.',
+  },
+  'policy.transfers.intro': {
+    en: 'The following service providers are located in a country outside the European Union (EU) and the European Economic Area (EEA). The transfer is based on the safeguard stated for each of them.',
+    de: 'Die folgenden Dienstleister haben ihren Sitz in einem Land außerhalb der Europäischen Union (EU) und des Europäischen Wirtschaftsraums (EWR). Die Übermittlung stützt sich auf die jeweils angegebene Garantie.',
+    note: 'Printed before the list of processors outside the EU/EEA.',
+  },
+  'policy.transfers.item': {
+    en: '{processor}, {country}: {mechanism}',
+    de: '{processor}, {country}: {mechanism}',
+    note: 'One list item per processor outside the EU/EEA. {mechanism} is one of the transfer.* phrases.',
+  },
+  'policy.transfers.copy': {
+    en: 'You can obtain a copy of these safeguards by contacting us at {contact}.',
+    de: 'Eine Kopie dieser Garantien erhalten Sie auf Anfrage unter {contact}.',
+    note: 'After the list of third-country transfers (Art. 13(1)(f) GDPR).',
+  },
+  'policy.cookies.heading': {
+    en: 'Cookies and similar technologies',
+    de: 'Cookies und ähnliche Technologien',
+    note: 'Section heading.',
+  },
+  'policy.cookies.body': {
+    en: 'This website uses cookies and similar technologies, such as browser storage, scripts and embedded content. Technologies that serve a purpose based on consent are only used after you have agreed to that purpose.',
+    de: 'Diese Website verwendet Cookies und ähnliche Technologien, etwa den Speicher Ihres Browsers, Skripte und eingebettete Inhalte. Technologien, die einem Zweck dienen, der auf Ihrer Einwilligung beruht, werden erst eingesetzt, nachdem Sie diesem Zweck zugestimmt haben.',
+    note: 'Privacy policy, cookies section. Deliberately cites no national cookie law.',
+  },
+  'policy.cookies.link': {
+    en: 'They are listed with their purpose and duration here: {link}.',
+    de: 'Sie sind mit Zweck und Speicherdauer hier aufgeführt: {link}.',
+    note: 'Privacy policy; {link} is a Markdown link to the cookie and storage table.',
+  },
+  'policy.rights.heading': { en: 'Your rights', de: 'Ihre Rechte', note: 'Section heading (Art. 13(2)(b) GDPR).' },
+  'policy.rights.intro': {
+    en: 'Under the GDPR you have the following rights with regard to your personal data, subject to the conditions set out in the provisions cited:',
+    de: 'Nach der DSGVO stehen Ihnen in Bezug auf Ihre personenbezogenen Daten folgende Rechte zu, jeweils unter den in den genannten Vorschriften geregelten Voraussetzungen:',
+    note: 'Privacy policy, before the list of rights.',
+  },
+  'right.access': {
+    en: 'the right of access to your personal data (Art. 15 GDPR)',
+    de: 'das Recht auf Auskunft über Ihre personenbezogenen Daten (Art. 15 DSGVO)',
+    note: 'List item under "Your rights".',
+  },
+  'right.rectification': {
+    en: 'the right to rectification of inaccurate data (Art. 16 GDPR)',
+    de: 'das Recht auf Berichtigung unrichtiger Daten (Art. 16 DSGVO)',
+    note: 'List item under "Your rights".',
+  },
+  'right.erasure': {
+    en: 'the right to erasure (Art. 17 GDPR)',
+    de: 'das Recht auf Löschung (Art. 17 DSGVO)',
+    note: 'List item under "Your rights".',
+  },
+  'right.restriction': {
+    en: 'the right to restriction of processing (Art. 18 GDPR)',
+    de: 'das Recht auf Einschränkung der Verarbeitung (Art. 18 DSGVO)',
+    note: 'List item under "Your rights".',
+  },
+  'right.portability': {
+    en: 'the right to data portability (Art. 20 GDPR)',
+    de: 'das Recht auf Datenübertragbarkeit (Art. 20 DSGVO)',
+    note: 'List item under "Your rights".',
+  },
+  'right.objection': {
+    en: 'the right to object, on grounds relating to your particular situation, to processing based on Art. 6(1)(e) or (f) GDPR (Art. 21 GDPR)',
+    de: 'das Recht, aus Gründen, die sich aus Ihrer besonderen Situation ergeben, einer Verarbeitung zu widersprechen, die auf Art. 6 Abs. 1 lit. e oder f DSGVO beruht (Art. 21 DSGVO)',
+    note: 'List item under "Your rights".',
+  },
+  'right.withdraw': {
+    en: 'the right to withdraw a consent you have given at any time (Art. 7(3) GDPR)',
+    de: 'das Recht, eine erteilte Einwilligung jederzeit zu widerrufen (Art. 7 Abs. 3 DSGVO)',
+    note: 'List item under "Your rights".',
+  },
+  'right.complaint': {
+    en: 'the right to lodge a complaint with a supervisory authority (Art. 77 GDPR)',
+    de: 'das Recht auf Beschwerde bei einer Aufsichtsbehörde (Art. 77 DSGVO)',
+    note: 'List item under "Your rights".',
+  },
+  'policy.rights.exercise': {
+    en: 'To exercise your rights, contact us at {contact}.',
+    de: 'Zur Ausübung Ihrer Rechte wenden Sie sich an {contact}.',
+    note: 'After the list of rights. {contact} is the controller contact from the registry.',
+  },
+  'policy.withdraw.heading': {
+    en: 'Withdrawing your consent',
+    de: 'Widerruf Ihrer Einwilligung',
+    note: 'Section heading (Art. 13(2)(c) GDPR).',
+  },
+  'policy.withdraw.body': {
+    en: 'You can withdraw a consent you have given at any time with effect for the future. The withdrawal does not affect the lawfulness of processing carried out before it (Art. 7(3) GDPR). To withdraw, change your choice in the privacy settings of this website or contact us at {contact}.',
+    de: 'Sie können eine erteilte Einwilligung jederzeit mit Wirkung für die Zukunft widerrufen. Die Rechtmäßigkeit der bis zum Widerruf erfolgten Verarbeitung bleibt davon unberührt (Art. 7 Abs. 3 DSGVO). Zum Widerruf ändern Sie Ihre Auswahl in den Datenschutz-Einstellungen dieser Website oder wenden Sie sich an {contact}.',
+    note: 'Privacy policy, printed when at least one purpose is based on consent.',
+  },
+  'policy.withdraw.purposes': {
+    en: 'This applies to the following purposes:',
+    de: 'Dies betrifft folgende Zwecke:',
+    note: 'Before the list of consent-based purposes.',
+  },
+  'policy.withdraw.none': {
+    en: 'We currently do not process any data on the basis of consent.',
+    de: 'Derzeit verarbeiten wir keine Daten auf Grundlage einer Einwilligung.',
+    note: 'Printed when the registry has no consent-based purpose.',
+  },
+  'policy.complaint.heading': {
+    en: 'Right to lodge a complaint with a supervisory authority',
+    de: 'Beschwerderecht bei einer Aufsichtsbehörde',
+    note: 'Section heading (Art. 13(2)(d) GDPR).',
+  },
+  'policy.complaint.body': {
+    en: 'You have the right to lodge a complaint with a data protection supervisory authority, in particular in the Member State of your habitual residence, your place of work or the place of the alleged infringement (Art. 77 GDPR).',
+    de: 'Sie haben das Recht, sich bei einer Datenschutz-Aufsichtsbehörde zu beschweren, insbesondere in dem Mitgliedstaat Ihres gewöhnlichen Aufenthaltsorts, Ihres Arbeitsplatzes oder des Orts des mutmaßlichen Verstoßes (Art. 77 DSGVO).',
+    note: 'Privacy policy; followed by the hand-written `supervisory_authority` slot.',
+  },
+  'policy.adm.heading': {
+    en: 'Automated decision-making, including profiling (Art. 22 GDPR)',
+    de: 'Automatisierte Entscheidungsfindung einschließlich Profiling (Art. 22 DSGVO)',
+    note: 'Section heading (Art. 13(2)(f) GDPR). Body is a hand-written slot.',
+  },
+  'policy.provision.heading': {
+    en: 'Whether you are required to provide data',
+    de: 'Erforderlichkeit der Bereitstellung Ihrer Daten',
+    note: 'Section heading (Art. 13(2)(e) GDPR). Body is a hand-written slot. Printed when the registry has collection points.',
+  },
+
+  // --- Hand-written slots: what the operator is asked for ------------------------------------------
+  'slot.dpo': {
+    en: 'contact details of the data protection officer, where one has been designated (Art. 13(1)(b) GDPR)',
+    de: 'Kontaktdaten des Datenschutzbeauftragten, sofern einer benannt ist (Art. 13 Abs. 1 lit. b DSGVO)',
+    note: 'Inside the TODO marker for the `dpo` slot.',
+  },
+  'slot.supervisory_authority': {
+    en: 'name and contact details of the competent supervisory authority',
+    de: 'Name und Kontaktdaten der zuständigen Aufsichtsbehörde',
+    note: 'Inside the TODO marker for the `supervisory_authority` slot.',
+  },
+  'slot.automated_decision_making': {
+    en: 'whether automated decision-making, including profiling, takes place and, if so, meaningful information about the logic involved and the significance and envisaged consequences (Art. 13(2)(f) GDPR)',
+    de: 'ob eine automatisierte Entscheidungsfindung einschließlich Profiling stattfindet und, falls ja, aussagekräftige Informationen über die involvierte Logik sowie die Tragweite und die angestrebten Auswirkungen (Art. 13 Abs. 2 lit. f DSGVO)',
+    note: 'Inside the TODO marker for the `automated_decision_making` slot.',
+  },
+  'slot.provision_requirement': {
+    en: 'whether providing the data is a statutory or contractual requirement or necessary to enter into a contract, whether you are obliged to provide it, and the possible consequences of not providing it (Art. 13(2)(e) GDPR)',
+    de: 'ob die Bereitstellung der Daten gesetzlich oder vertraglich vorgeschrieben oder für einen Vertragsabschluss erforderlich ist, ob Sie zur Bereitstellung verpflichtet sind und welche möglichen Folgen die Nichtbereitstellung hätte (Art. 13 Abs. 2 lit. e DSGVO)',
+    note: 'Inside the TODO marker for the `provision_requirement` slot.',
+  },
+  'slot.legitimate_interest': {
+    en: 'the legitimate interest pursued with the purpose “{purpose}” (Art. 13(1)(d) GDPR)',
+    de: 'das mit dem Zweck „{purpose}“ verfolgte berechtigte Interesse (Art. 13 Abs. 1 lit. d DSGVO)',
+    note: 'Inside the TODO marker for a `legitimate_interest.<purpose id>` slot.',
+  },
+  'slot.data_subjects': {
+    en: 'categories of data subjects for the purpose “{purpose}” (Art. 30(1)(c) GDPR)',
+    de: 'Kategorien betroffener Personen für den Zweck „{purpose}“ (Art. 30 Abs. 1 lit. c DSGVO)',
+    note: 'Inside the TODO marker for a `data_subjects.<purpose id>` slot (record of processing activities).',
+  },
+  'slot.security_measures': {
+    en: 'general description of the technical and organisational security measures (Art. 30(1)(g) GDPR)',
+    de: 'allgemeine Beschreibung der technischen und organisatorischen Maßnahmen (Art. 30 Abs. 1 lit. g DSGVO)',
+    note: 'Inside the TODO marker for the `security_measures` slot (record of processing activities).',
+  },
+
+  // --- Transfers ----------------------------------------------------------------------------------
+  'transfer.adequacy': {
+    en: 'adequacy decision of the European Commission (Art. 45 GDPR)',
+    de: 'Angemessenheitsbeschluss der Europäischen Kommission (Art. 45 DSGVO)',
+    note: 'Transfer mechanism `adequacy`.',
+  },
+  'transfer.dpf': {
+    en: 'adequacy decision of the European Commission for the EU-U.S. Data Privacy Framework (Art. 45 GDPR)',
+    de: 'Angemessenheitsbeschluss der Europäischen Kommission zum EU-US-Datenschutzrahmen (EU-U.S. Data Privacy Framework, Art. 45 DSGVO)',
+    note: 'Transfer mechanism `dpf`.',
+  },
+  'transfer.scc': {
+    en: 'standard data protection clauses adopted by the European Commission (Art. 46(2)(c) GDPR)',
+    de: 'Standarddatenschutzklauseln der Europäischen Kommission (Art. 46 Abs. 2 lit. c DSGVO)',
+    note: 'Transfer mechanism `scc`.',
+  },
+  'transfer.bcr': {
+    en: 'binding corporate rules (Art. 46(2)(b) and Art. 47 GDPR)',
+    de: 'verbindliche interne Datenschutzvorschriften (Art. 46 Abs. 2 lit. b, Art. 47 DSGVO)',
+    note: 'Transfer mechanism `bcr`.',
+  },
+  'transfer.within_eea': {
+    en: 'not applicable (within the EU/EEA)',
+    de: 'entfällt (innerhalb der EU/des EWR)',
+    note: 'Table cell for a processor with an EU/EEA country code.',
+  },
+  'processor.first_party': {
+    en: 'operated by us',
+    de: 'von uns selbst betrieben',
+    note: 'Marks a registry processor with `firstParty: true`.',
+  },
+
+  // --- Tables ---------------------------------------------------------------------------------------
+  'table.processor': { en: 'Service provider', de: 'Dienstleister', note: 'Table header.' },
+  'table.legal_entity': { en: 'Company', de: 'Unternehmen', note: 'Table header.' },
+  'table.country': { en: 'Country', de: 'Land', note: 'Table header.' },
+  'table.transfer': { en: 'Safeguard for third-country transfer', de: 'Garantie für die Drittlandübermittlung', note: 'Table header.' },
+  'table.purposes': { en: 'Purposes', de: 'Zwecke', note: 'Table header.' },
+  'table.purpose': { en: 'Purpose', de: 'Zweck', note: 'Table header.' },
+  'table.dpa': { en: 'Data processing agreement', de: 'Auftragsverarbeitungsvertrag', note: 'Table header.' },
+  'table.privacy_info': { en: 'Privacy information', de: 'Datenschutzhinweise', note: 'Table header.' },
+  'table.subject_requests': { en: 'Data subject requests', de: 'Betroffenenanfragen', note: 'Table header in the processor list.' },
+  'table.kind': { en: 'Type', de: 'Art', note: 'Table header in the cookie table.' },
+  'table.name': { en: 'Name or pattern', de: 'Name oder Muster', note: 'Table header in the cookie table.' },
+  'table.duration': { en: 'Duration', de: 'Speicherdauer', note: 'Table header in the cookie table.' },
+  'table.consent_required': { en: 'Requires consent', de: 'Einwilligung erforderlich', note: 'Table header in the cookie table.' },
+  'table.legal_basis': { en: 'Legal basis', de: 'Rechtsgrundlage', note: 'Table header.' },
+  'table.data_subjects': { en: 'Categories of data subjects', de: 'Kategorien betroffener Personen', note: 'Table header (Art. 30(1)(c) GDPR).' },
+  'table.personal_data': { en: 'Categories of personal data', de: 'Kategorien personenbezogener Daten', note: 'Table header (Art. 30(1)(c) GDPR).' },
+  'table.recipients': { en: 'Categories of recipients', de: 'Kategorien von Empfängern', note: 'Table header (Art. 30(1)(d) GDPR).' },
+  'table.transfers': { en: 'Transfers to third countries and safeguards', de: 'Übermittlungen in Drittländer und Garantien', note: 'Table header (Art. 30(1)(e) GDPR).' },
+  'table.erasure': { en: 'Time limits for erasure', de: 'Löschfristen', note: 'Table header (Art. 30(1)(f) GDPR).' },
+  'table.description': { en: 'Description', de: 'Beschreibung', note: 'Table header.' },
+
+  // --- Cookie and storage table ---------------------------------------------------------------------
+  'cookies.title': {
+    en: 'Cookies and similar technologies: overview',
+    de: 'Cookies und ähnliche Technologien: Übersicht',
+    note: 'Document title; also the link text in the privacy policy.',
+  },
+  'cookies.intro': {
+    en: 'This overview lists every cookie, storage entry, script, embedded content, pixel and endpoint that this website uses.',
+    de: 'Diese Übersicht führt alle Cookies, Speichereinträge, Skripte, eingebetteten Inhalte, Zählpixel und Endpunkte auf, die diese Website verwendet.',
+    note: 'First paragraph of the cookie table.',
+  },
+  'cookies.empty': {
+    en: 'This website does not use any of these technologies.',
+    de: 'Diese Website verwendet keine dieser Technologien.',
+    note: 'Printed when the registry declares no artefacts.',
+  },
+  'cookies.pattern': {
+    en: 'names matching the pattern {pattern}',
+    de: 'Namen nach dem Muster {pattern}',
+    note: 'Name cell for an artefact declared by a pattern (a regular expression).',
+  },
+  'kind.cookie': { en: 'Cookie', de: 'Cookie', note: 'Artefact kind.' },
+  'kind.storage.local': { en: 'Local storage', de: 'Lokaler Speicher (Local Storage)', note: 'Artefact kind.' },
+  'kind.storage.session': { en: 'Session storage', de: 'Sitzungsspeicher (Session Storage)', note: 'Artefact kind.' },
+  'kind.storage.indexeddb': { en: 'IndexedDB database', de: 'IndexedDB-Datenbank', note: 'Artefact kind.' },
+  'kind.script': { en: 'Script', de: 'Skript', note: 'Artefact kind.' },
+  'kind.iframe': { en: 'Embedded content (iframe)', de: 'Eingebetteter Inhalt (iframe)', note: 'Artefact kind.' },
+  'kind.pixel': { en: 'Tracking pixel', de: 'Zählpixel', note: 'Artefact kind.' },
+  'kind.endpoint': { en: 'Network endpoint', de: 'Netzwerk-Endpunkt', note: 'Artefact kind.' },
+  'duration.session': {
+    en: 'Session (until the browser is closed)',
+    de: 'Sitzung (bis zum Schließen des Browsers)',
+    note: 'Cookie duration `session`.',
+  },
+  'duration.day_one': { en: '1 day', de: '1 Tag', note: 'A duration of one day.' },
+  'duration.days': { en: '{count} days', de: '{count} Tage', note: 'A duration of several days.' },
+  'duration.storage_persistent': {
+    en: 'Until deleted (no automatic expiry)',
+    de: 'Bis zur Löschung (kein automatischer Ablauf)',
+    note: 'Duration cell for local storage and IndexedDB entries, which browsers do not expire.',
+  },
+  'duration.storage_session': {
+    en: 'Until the browser tab is closed',
+    de: 'Bis zum Schließen des Browser-Tabs',
+    note: 'Duration cell for session storage entries.',
+  },
+
+  // --- Retention ------------------------------------------------------------------------------------
+  'retention.session': {
+    en: 'Only for the duration of the session',
+    de: 'Nur für die Dauer der Sitzung',
+    note: 'Retention `session`.',
+  },
+  'retention.until_withdrawn': {
+    en: 'Until consent is withdrawn',
+    de: 'Bis zum Widerruf der Einwilligung',
+    note: 'Retention `until-withdrawn`.',
+  },
+  'retention.after_event': {
+    en: '{duration} after {event}',
+    de: '{duration} nach {event}',
+    note: 'Retention `<n>d-after-<event>` when the operator supplied a label for the event, e.g. "the report is closed" / "Abschluss der Meldung".',
+  },
+  'retention.after_event_unlabelled': {
+    en: '{duration} after the event “{event}”',
+    de: '{duration} nach dem Ereignis „{event}“',
+    note: 'Retention `<n>d-after-<event>` when no label for the event was supplied; {event} is the registry identifier.',
+  },
+
+  // --- Record of processing activities ----------------------------------------------------------------
+  'ropa.title': {
+    en: 'Record of processing activities (Art. 30 GDPR)',
+    de: 'Verzeichnis von Verarbeitungstätigkeiten (Art. 30 DSGVO)',
+    note: 'Document title.',
+  },
+  'ropa.activities.heading': { en: 'Processing activities', de: 'Verarbeitungstätigkeiten', note: 'Section heading.' },
+  'ropa.security.heading': {
+    en: 'Technical and organisational security measures',
+    de: 'Technische und organisatorische Maßnahmen',
+    note: 'Section heading (Art. 30(1)(g) GDPR). Body is a hand-written slot.',
+  },
+  'ropa.recipients.none_declared': {
+    en: 'none declared',
+    de: 'keine angegeben',
+    note: 'Recipients cell when the registry binds no processor to the purpose.',
+  },
+
+  // --- Processor list ---------------------------------------------------------------------------------
+  'processors.title': {
+    en: 'Service providers and processors',
+    de: 'Dienstleister und Auftragsverarbeiter',
+    note: 'Document title.',
+  },
+
+  // --- Field notices ----------------------------------------------------------------------------------
+  'notice.default': {
+    en: 'We use this information for the following purpose: {title}. {description} Legal basis: {basis}. Storage period: {retention}.',
+    de: 'Wir verwenden diese Angabe für folgenden Zweck: {title}. {description} Rechtsgrundlage: {basis}. Speicherdauer: {retention}.',
+    note: 'Notice shown at a form field whose purpose is based on contract, legal obligation, vital interests or public task. {title} and {description} are the purpose texts from the registry.',
+  },
+  'notice.legitimate_interest': {
+    en: 'We use this information for the following purpose: {title}. {description} Legal basis: {basis}. Storage period: {retention}. You can object to this use (Art. 21 GDPR).',
+    de: 'Wir verwenden diese Angabe für folgenden Zweck: {title}. {description} Rechtsgrundlage: {basis}. Speicherdauer: {retention}. Sie können dieser Verwendung widersprechen (Art. 21 DSGVO).',
+    note: 'Notice shown at a form field whose purpose is based on legitimate interests.',
+  },
+  'notice.consent_label': {
+    en: 'I consent to this information being used for the following purpose: {title}. {description} Storage period: {retention}. I can withdraw my consent at any time with effect for the future (Art. 7(3) GDPR).',
+    de: 'Ich willige ein, dass diese Angabe für folgenden Zweck verwendet wird: {title}. {description} Speicherdauer: {retention}. Meine Einwilligung kann ich jederzeit mit Wirkung für die Zukunft widerrufen (Art. 7 Abs. 3 DSGVO).',
+    note: 'Label of the checkbox shown at a form field whose purpose is based on consent. The checkbox is never pre-ticked.',
+  },
+
+  // --- Changelog ("What changed") -----------------------------------------------------------------------
+  'changelog.title': {
+    en: 'What changed in our privacy information',
+    de: 'Änderungen unserer Datenschutzinformationen',
+    note: 'Title of a changelog entry.',
+  },
+  'changelog.reconsent': {
+    en: 'Because of these changes we will ask you for your consent again.',
+    de: 'Aufgrund dieser Änderungen bitten wir Sie erneut um Ihre Einwilligung.',
+    note: 'Changelog entry and re-ask prompt, when the diff requires re-consent.',
+  },
+  'changelog.no_reconsent': {
+    en: 'You will not be asked again; the choices you have made remain in effect.',
+    de: 'Sie werden nicht erneut gefragt; Ihre bisherige Auswahl gilt weiter.',
+    note: 'Changelog entry, when the diff does not require re-consent.',
+  },
+  'changelog.material.heading': {
+    en: 'Changes to what we told you',
+    de: 'Änderungen an dem, was wir Ihnen mitgeteilt haben',
+    note: 'Heading of the list of material changes.',
+  },
+  'changelog.other.heading': { en: 'Other changes', de: 'Sonstige Änderungen', note: 'Heading of the list of non-material changes.' },
+  'changelog.none': { en: 'There are no changes.', de: 'Es gibt keine Änderungen.', note: 'Printed for an empty diff.' },
+  'changelog.previous_version': {
+    en: 'Previous version (policy hash): {hash}',
+    de: 'Vorherige Version (Policy-Hash): {hash}',
+    note: 'Footer of a changelog entry.',
+  },
+  'change.affects': {
+    en: 'Purposes affected: {purposes}.',
+    de: 'Betroffene Zwecke: {purposes}.',
+    note: 'Appended to a changelog item that names no purpose itself.',
+  },
+  'change.purpose_added': { en: 'New purpose: {purpose}.', de: 'Neuer Zweck: {purpose}.', note: 'Changelog item.' },
+  'change.purpose_removed': {
+    en: 'We no longer process data for the purpose “{purpose}”.',
+    de: 'Für den Zweck „{purpose}“ verarbeiten wir keine Daten mehr.',
+    note: 'Changelog item.',
+  },
+  'change.basis_changed': {
+    en: 'The legal basis for the purpose “{purpose}” changed from “{before}” to “{after}”.',
+    de: 'Die Rechtsgrundlage für den Zweck „{purpose}“ wurde von „{before}“ auf „{after}“ geändert.',
+    note: 'Changelog item. {before} and {after} are basis.* phrases.',
+  },
+  'change.purpose_text_changed': {
+    en: 'We changed the description of the purpose “{purpose}”.',
+    de: 'Wir haben die Beschreibung des Zwecks „{purpose}“ geändert.',
+    note: 'Changelog item for a changed purpose title or description.',
+  },
+  'change.editorial': {
+    en: 'Editorial correction without a change in meaning.',
+    de: 'Redaktionelle Korrektur ohne inhaltliche Änderung.',
+    note: 'Changelog item for formatting-only edits, new or removed translations and respelled durations.',
+  },
+  'change.data_category_added': {
+    en: '“{purpose}”: we now also process the data category {category}.',
+    de: '„{purpose}“: Wir verarbeiten nun zusätzlich die Datenkategorie {category}.',
+    note: 'Changelog item.',
+  },
+  'change.data_category_removed': {
+    en: '“{purpose}”: we no longer process the data category {category}.',
+    de: '„{purpose}“: Die Datenkategorie {category} verarbeiten wir nicht mehr.',
+    note: 'Changelog item.',
+  },
+  'change.retention_changed': {
+    en: '“{purpose}”: the storage period changed from “{before}” to “{after}”.',
+    de: '„{purpose}“: Die Speicherdauer wurde von „{before}“ auf „{after}“ geändert.',
+    note: 'Changelog item for a longer, shorter or otherwise changed retention.',
+  },
+  'change.default_changed': {
+    en: '“{purpose}”: the default setting changed.',
+    de: '„{purpose}“: Die Voreinstellung wurde geändert.',
+    note: 'Changelog item.',
+  },
+  'change.controller_changed': {
+    en: 'The details of the controller changed.',
+    de: 'Die Angaben zum Verantwortlichen wurden geändert.',
+    note: 'Changelog item.',
+  },
+  'change.processor_added': { en: 'New service provider: {processor}.', de: 'Neuer Dienstleister: {processor}.', note: 'Changelog item.' },
+  'change.processor_removed': {
+    en: 'We no longer use the service provider {processor}.',
+    de: 'Den Dienstleister {processor} setzen wir nicht mehr ein.',
+    note: 'Changelog item.',
+  },
+  'change.processor_changed': {
+    en: 'The details of the service provider {processor} changed.',
+    de: 'Die Angaben zum Dienstleister {processor} wurden geändert.',
+    note: 'Changelog item for a changed name, company, links or first-party flag.',
+  },
+  'change.processor_transfer_changed': {
+    en: 'The country, or the safeguard for third-country transfer, of the service provider {processor} changed.',
+    de: 'Das Land oder die Garantie für die Drittlandübermittlung des Dienstleisters {processor} wurde geändert.',
+    note: 'Changelog item.',
+  },
+  'change.artefact_added': {
+    en: 'New cookie or similar technology: {artefact}.',
+    de: 'Neues Cookie oder neue ähnliche Technologie: {artefact}.',
+    note: 'Changelog item.',
+  },
+  'change.artefact_removed': {
+    en: 'We no longer use the cookie or similar technology {artefact}.',
+    de: 'Das Cookie bzw. die ähnliche Technologie {artefact} verwenden wir nicht mehr.',
+    note: 'Changelog item.',
+  },
+  'change.artefact_changed': {
+    en: 'The cookie or similar technology {artefact} changed.',
+    de: 'Das Cookie bzw. die ähnliche Technologie {artefact} wurde geändert.',
+    note: 'Changelog item for any other change to a declared artefact.',
+  },
+  'change.collection_added': {
+    en: 'We now collect additional information in a form.',
+    de: 'In einem Formular erheben wir nun zusätzliche Angaben.',
+    note: 'Changelog item for a new collection point or field.',
+  },
+  'change.collection_removed': {
+    en: 'We no longer collect certain information in a form.',
+    de: 'Bestimmte Angaben in einem Formular erheben wir nicht mehr.',
+    note: 'Changelog item for a removed collection point or field.',
+  },
+  'change.collection_changed': {
+    en: 'The way we collect or use information from a form changed.',
+    de: 'Die Erhebung oder Verwendung von Angaben aus einem Formular wurde geändert.',
+    note: 'Changelog item for any other change to a collection point or field.',
+  },
+  'change.locales_changed': {
+    en: 'The languages in which this information is available changed.',
+    de: 'Die Sprachen, in denen diese Informationen verfügbar sind, wurden geändert.',
+    note: 'Changelog item.',
+  },
+  'change.other': {
+    en: 'Another change to our privacy information.',
+    de: 'Eine weitere Änderung unserer Datenschutzinformationen.',
+    note: 'Changelog item for a change the generator has no specific sentence for.',
+  },
+} as const satisfies Record<string, PhraseDefinition>;

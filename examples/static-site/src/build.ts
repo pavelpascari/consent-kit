@@ -4,7 +4,7 @@
  * one browser bundle.
  *
  *   node --experimental-strip-types src/build.ts [--out <dir>] [--gen <dir>]
- *        [--vendor-origin <origin>] [--guard-mode <mode>] [--gen-only]
+ *        [--vendor-origin <origin>] [--guard-mode <mode>] [--registry <file>] [--gen-only]
  *
  * Steps:
  *  1. `consent-kit build` compiles privacy.registry.yaml into `src/consent.gen/`.
@@ -16,6 +16,13 @@
  *     from `consentEmbed`, and the footer link.
  *  4. The generated `_headers` (the Content-Security-Policy) is copied next to
  *     the pages; src/server.ts sends it as a real response header.
+ *
+ * The policy is the strict default: `default-src 'none'` and nothing inline. The
+ * site needs no loosening. CookieConsent's stylesheet is served from the site
+ * itself (`/assets/cookieconsent.css`), and CookieConsent adds neither `<style>`
+ * elements nor `style` attributes; the inline guard runs by its hash. The one
+ * deviation `consent-kit check` reports is automatic: `upgrade-insecure-requests`
+ * is left out because the fake vendors are declared with http: URLs.
  */
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -44,6 +51,8 @@ export interface BuildSiteOptions {
    * replaced, and that copy is compiled. This is how tests run on free ports.
    */
   vendorOrigin?: string;
+  /** Compile this registry file instead of privacy.registry.yaml. For tests that declare more. */
+  registry?: string;
   /** Inline guard mode. Default `record`, the mode the audit is meant to run against. */
   guardMode?: GuardMode;
   /** Stop after step 1: only the generated consent files, no site. */
@@ -117,9 +126,9 @@ export async function buildSite(options: BuildSiteOptions = {}): Promise<BuildSi
   const guardMode = options.guardMode ?? 'record';
 
   // 1. Compile the registry with the CLI.
-  let registryPath = join(projectDir, 'privacy.registry.yaml');
+  let registryPath = options.registry !== undefined ? resolve(options.registry) : join(projectDir, 'privacy.registry.yaml');
   mkdirSync(genDir, { recursive: true });
-  if (vendorOrigin !== DECLARED_VENDOR_ORIGIN) {
+  if (vendorOrigin !== DECLARED_VENDOR_ORIGIN || options.registry !== undefined) {
     const rewritten = readFileSync(registryPath, 'utf8').replaceAll(DECLARED_VENDOR_ORIGIN, vendorOrigin);
     registryPath = join(genDir, 'privacy.registry.yaml');
     writeFileSync(registryPath, rewritten);
@@ -191,6 +200,7 @@ if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(
       gen: { type: 'string' },
       'vendor-origin': { type: 'string' },
       'guard-mode': { type: 'string' },
+      registry: { type: 'string' },
       'gen-only': { type: 'boolean' },
     },
   });
@@ -199,6 +209,7 @@ if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(
     genDir: values.gen,
     vendorOrigin: values['vendor-origin'],
     guardMode: values['guard-mode'] as GuardMode | undefined,
+    registry: values.registry,
     genOnly: values['gen-only'],
   });
   if (values['gen-only']) process.stdout.write(`Generated the consent files in ${result.genDir}.\n`);

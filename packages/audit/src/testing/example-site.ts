@@ -1,0 +1,101 @@
+/**
+ * Test support: builds examples/static-site into a temp directory outside the
+ * repo, optionally breaks it, and serves it (site + fake vendors) on free ports.
+ */
+import { execFileSync } from 'node:child_process';
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseRegistry } from '@consent-kit/presets';
+import type { PresetReport, Registry } from '@consent-kit/schema';
+import { startSiteServer, startVendorServer } from '../../../../examples/static-site/src/server.ts';
+
+const exampleDir = fileURLToPath(new URL('../../../../examples/static-site/', import.meta.url));
+
+export const EXAMPLE_PAGES = ['/', '/video.html', '/about.html'];
+
+export interface ExampleOptions {
+  /** Edit the built site (`dist/`) before it is served. `vendorOrigin` is the fake vendors' origin. */
+  breakSite?: (siteDir: string, vendorOrigin: string) => void;
+  /** Edit the fake vendors' files before they are served. */
+  breakVendor?: (vendorDir: string) => void;
+  guardMode?: 'throw' | 'record' | 'report' | 'enforce';
+}
+
+export interface RunningExample {
+  url: string;
+  vendorOrigin: string;
+  /** The registry the site was built from (vendor origin already rewritten). */
+  registry: Registry;
+  /** Where the registry's preset-expanded entries came from. */
+  presets?: PresetReport;
+  /** Requests the fake vendors received. */
+  vendorHits: string[];
+  close(): Promise<void>;
+}
+
+/** Rewrites a file and fails loudly when the edit changed nothing (a stale test fault). */
+export function edit(file: string, change: (text: string) => string): void {
+  const before = readFileSync(file, 'utf8');
+  const after = change(before);
+  if (after === before) throw new Error(`edit of ${file} changed nothing`);
+  writeFileSync(file, after);
+}
+
+/** Applies `change` to every built page. */
+export function editPages(siteDir: string, change: (html: string) => string): void {
+  for (const name of readdirSync(siteDir)) if (name.endsWith('.html')) edit(join(siteDir, name), change);
+}
+
+/** Adds a first-party script (same-origin, so neither the guard nor the CSP objects to it) to every page. */
+export function addScript(siteDir: string, source: string): void {
+  writeFileSync(join(siteDir, 'assets/fault.js'), source);
+  editPages(siteDir, (html) => html.replace('</head>', '  <script src="/assets/fault.js" defer></script>\n  </head>'));
+}
+
+export async function startExample(options: ExampleOptions = {}): Promise<RunningExample> {
+  const work = mkdtempSync(join(tmpdir(), 'consent-kit-audit-'));
+  const vendorDir = join(work, 'vendor');
+  const siteDir = join(work, 'dist');
+  const genDir = join(work, 'gen');
+  cpSync(join(exampleDir, 'vendor'), vendorDir, { recursive: true });
+  options.breakVendor?.(vendorDir);
+
+  const vendor = await startVendorServer({ root: vendorDir, port: 0 });
+  try {
+    // The example's real build script, exactly as `pnpm build` runs it.
+    execFileSync(
+      process.execPath,
+      [
+        '--experimental-strip-types',
+        '--disable-warning=ExperimentalWarning',
+        join(exampleDir, 'src/build.ts'),
+        '--out', siteDir,
+        '--gen', genDir,
+        '--vendor-origin', vendor.origin,
+        '--guard-mode', options.guardMode ?? 'record',
+      ],
+      { cwd: exampleDir, stdio: 'pipe' },
+    );
+    options.breakSite?.(siteDir, vendor.origin);
+    const parsed = parseRegistry(readFileSync(join(genDir, 'privacy.registry.yaml'), 'utf8'));
+    if (!parsed.ok) throw new Error(`the example registry is invalid: ${parsed.errors.map((e) => e.message).join('; ')}`);
+    const site = await startSiteServer({ root: siteDir, port: 0 });
+    return {
+      url: site.origin,
+      vendorOrigin: vendor.origin,
+      registry: parsed.registry,
+      presets: parsed.presets,
+      vendorHits: vendor.hits,
+      close: async () => {
+        await Promise.all([site.close(), vendor.close()]);
+        rmSync(work, { recursive: true, force: true });
+      },
+    };
+  } catch (error) {
+    await vendor.close();
+    rmSync(work, { recursive: true, force: true });
+    throw error;
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "name": "@consent-kit/audit",
+  "version": "0.0.0",
+  "description": "Browser audit for consent-kit: drives a running site with Playwright and checks what it does against the privacy registry.",
+  "type": "module",
+  "license": "MIT",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=20"
+  },
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "bin": {
+    "consent-kit-audit": "./src/bin.ts"
+  },
+  "publishConfig": {
+    "access": "public",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      },
+      "./package.json": "./package.json"
+    },
+    "bin": {
+      "consent-kit-audit": "./dist/bin.js"
+    }
+  },
+  "scripts": {
+    "build": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\" && tsup"
+  },
+  "dependencies": {
+    "@consent-kit/schema": "workspace:*",
+    "@consent-kit/presets": "workspace:*",
+    "@consent-kit/compiler": "workspace:*",
+    "playwright": "^1.65.0"
+  }
+}

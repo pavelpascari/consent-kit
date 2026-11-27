@@ -55,8 +55,8 @@ describe('docs', () => {
     ]);
     expect(out).toContain(`created  ${join('privacy-docs', 'privacy-policy.en.md')}`);
     expect(out).toMatch(/unreviewed {2}\d+ phrase texts in use have not been legally reviewed \(\d+ de, \d+ en\)\. The documents are stamped as unreviewed drafts\./);
-    expect(out).toContain('required    slots.dpo  Hand-written text needed');
-    expect(out).toContain('advisory    controller.address  The controller has no postal address');
+    expect(out).not.toMatch(/^(required|advisory) /m);
+    expect(out).toContain('0 required gaps, 0 advisory gaps.');
     expect(out).toContain('Generated text is not legal advice.');
     expect(out).toMatch(/Wrote the documents of revision 1 \(policy [0-9a-f]{12}\): 16 written, 0 unchanged\./);
   });
@@ -113,25 +113,43 @@ describe('docs', () => {
     expect(report.ok).toBe(true);
     expect(report.locales).toEqual(['en', 'de']);
     expect(report.unreviewedPhrases[0]).toMatchObject({ id: 'basis.consent', locale: 'de', source: 'library' });
-    expect(report.slots.missing).toContain('supervisory_authority');
+    expect(report.gaps).toEqual([]);
+    expect(report.slots).toEqual({ filled: [], notApplicable: [] });
   });
 
-  it('reads slots, phrase overrides and labels from privacy.documents.json and flags every override', () => {
+  it('lists what a registry leaves to the documents as advisory gaps', () => {
+    writeFileSync(join(dir, 'privacy.registry.yaml'), FIXTURE.replace('  address: Beispielweg 12, 10115 Berlin, Germany\n', ''));
+    const { code, out } = cli(['docs']);
+    expect(code).toBe(0);
+    expect(out).toContain('advisory    controller.address  The controller has no postal address');
+    expect(out).toContain('0 required gaps, 1 advisory gap.');
+  });
+
+  it('reads the intro, phrase overrides and links from privacy.documents.json and flags every override', () => {
     writeDocumentsFile({
-      slots: { dpo: false, supervisory_authority: { en: 'Our supervisory authority is named here.', de: 'Unsere Aufsichtsbehörde steht hier.' } },
+      slots: { intro: { en: 'This notice covers vacation-planner.example.', de: 'Diese Erklärung gilt für vacation-planner.example.' } },
       phrases: { 'policy.title': { en: 'Privacy notice' } },
-      labels: { dataCategories: { email: { en: 'Email address', de: 'E-Mail-Adresse' } } },
+      cookieTableLinks: { en: '/privacy/cookies' },
     });
     const { code, out } = cli(['docs']);
     expect(code).toBe(0);
     expect(out).toContain('override    policy.title (en, unreviewed): "Privacy notice" replaces "Privacy policy"');
-    expect(out).not.toContain('slots.dpo');
-    expect(out).not.toContain('slots.supervisory_authority');
     const policy = read('privacy-docs/privacy-policy.en.md');
-    expect(policy).toContain('# Privacy notice');
-    expect(policy).toContain('Our supervisory authority is named here.');
+    expect(policy).toContain('# Privacy notice\n\nThis notice covers vacation-planner.example.\n\n## 1. Controller');
+    expect(policy).toContain('(/privacy/cookies)');
     expect(policy).toContain('- Categories of data: Email address');
-    expect(policy).not.toContain('Data protection officer');
+  });
+
+  it('refuses a documents file that still carries what moved into the registry, and says where it went', () => {
+    writeDocumentsFile({ labels: { dataCategories: { email: { en: 'Email address', de: 'E-Mail-Adresse' } } } });
+    const labels = cli(['docs']);
+    expect(labels.code).toBe(2);
+    expect(labels.err).toContain('"labels" is no longer read. Move "labels.dataCategories" to the registry\'s top-level "dataCategories"');
+
+    writeDocumentsFile({ slots: { dpo: false } });
+    const slot = cli(['docs']);
+    expect(slot.code).toBe(1);
+    expect(slot.err).toContain('docs refused: slot "dpo" no longer exists and was not used: this information now belongs in the registry, as controller.dpo');
   });
 
   it('refuses an unknown slot, an unusable override and a malformed documents file', () => {

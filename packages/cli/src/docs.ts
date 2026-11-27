@@ -7,7 +7,7 @@ import { plural, renderCheck, type Painter } from './render.ts';
 import type { CheckReport } from './report.ts';
 
 export const DEFAULT_DOCS_DIR = 'privacy-docs';
-/** Optional, next to the registry: hand-written slots, phrase overrides and labels for the documents. */
+/** Optional, next to the registry: the free-form intro and outro, phrase overrides and links for the documents. */
 export const DOCUMENTS_FILE = 'privacy.documents.json';
 
 export interface DocsFlags {
@@ -32,15 +32,17 @@ export interface DocsInput {
   diff?: RegistryDiff | null;
 }
 
-type DocumentsFile = Pick<DocumentOptions, 'slots' | 'phraseOverrides' | 'labels' | 'cookieTableLinks' | 'generatedAt'>;
+type DocumentsFile = Pick<DocumentOptions, 'slots' | 'phraseOverrides' | 'cookieTableLinks' | 'generatedAt'>;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 /**
- * `{ "slots": {…}, "phrases": {…}, "labels": {…}, "cookieTableLinks": {…}, "generatedAt": "…" }`, every
- * key optional. Checks the envelope; `generateDocuments` reports unknown slots and unusable overrides.
+ * `{ "slots": {…}, "phrases": {…}, "cookieTableLinks": {…}, "generatedAt": "…" }`, every key optional.
+ * Checks the envelope; `generateDocuments` reports unknown slots and unusable overrides. `labels`,
+ * which earlier versions read here, is refused: names of data categories and retention events
+ * are registry fields now.
  */
 export function parseDocumentsFile(text: string, path: string): DocumentsFile {
   let value: unknown;
@@ -50,19 +52,21 @@ export function parseDocumentsFile(text: string, path: string): DocumentsFile {
     throw new InputError(`${path} is not valid JSON: ${(error as Error).message}`);
   }
   if (!isRecord(value)) throw new InputError(`${path} must contain a JSON object`);
-  const known = ['slots', 'phrases', 'labels', 'cookieTableLinks', 'generatedAt'];
+  const known = ['slots', 'phrases', 'cookieTableLinks', 'generatedAt'];
+  if ('labels' in value) {
+    throw new InputError(
+      `${path}: "labels" is no longer read. Move "labels.dataCategories" to the registry's top-level "dataCategories" (id: { title: { <locale>: <name> } }) and "labels.retentionEvents" to "retentionEvents" (id: { <locale>: <text> }), then remove "labels" from this file.`,
+    );
+  }
   for (const key of Object.keys(value)) {
     if (!known.includes(key)) throw new InputError(`${path}: unknown key "${key}" (expected: ${known.join(', ')})`);
   }
-  const { slots = {}, phrases = {}, labels = {}, cookieTableLinks = {}, generatedAt } = value;
+  const { slots = {}, phrases = {}, cookieTableLinks = {}, generatedAt } = value;
   if (!isRecord(slots) || !Object.values(slots).every((slot) => slot === false || (isRecord(slot) && Object.values(slot).every((text) => typeof text === 'string')))) {
     throw new InputError(`${path}: "slots" must map a slot id to { "<locale>": "text" } or false`);
   }
   if (!isRecord(phrases) || !Object.values(phrases).every(isRecord)) {
     throw new InputError(`${path}: "phrases" must map a phrase id to { "<locale>": "text" }`);
-  }
-  if (!isRecord(labels) || !Object.values(labels).every(isRecord)) {
-    throw new InputError(`${path}: "labels" must be { "dataCategories": {…}, "retentionEvents": {…} }`);
   }
   if (!isRecord(cookieTableLinks) || !Object.values(cookieTableLinks).every((link) => typeof link === 'string')) {
     throw new InputError(`${path}: "cookieTableLinks" must map a locale to a URL`);
@@ -71,7 +75,6 @@ export function parseDocumentsFile(text: string, path: string): DocumentsFile {
   return {
     slots: slots as DocumentsFile['slots'],
     phraseOverrides: phrases as DocumentsFile['phraseOverrides'],
-    labels: labels as DocumentsFile['labels'],
     cookieTableLinks: cookieTableLinks as DocumentsFile['cookieTableLinks'],
     generatedAt,
   };

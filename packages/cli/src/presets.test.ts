@@ -8,7 +8,7 @@ import { parseRegistry } from './index.ts';
 import type { CheckReport, LockFile } from './report.ts';
 
 const HEAD = `version: 1
-controller: { name: Example, contact: privacy@example.org }
+controller: { name: Example, contact: privacy@example.org, dpo: false, supervisoryAuthority: { name: Example Data Protection Authority } }
 locales: [en]
 defaultLocale: en
 purposes:
@@ -19,6 +19,9 @@ purposes:
     description: { en: Remembers your privacy choices. }
     dataCategories: [consent_choices]
     retention: 182d
+    legitimateInterest: { en: Keeping a record of your privacy choices. }
+    automatedDecisionMaking: false
+    dataSubjects: [visitors]
   - id: stats
     version: 1
     basis: consent
@@ -26,6 +29,8 @@ purposes:
     description: { en: Counts page views to see which pages are read. }
     dataCategories: [usage_events]
     retention: 90d
+    automatedDecisionMaking: false
+    dataSubjects: [visitors]
 processors: []
 artefacts:
   - { id: cc_cookie, kind: cookie, name: cc_cookie, duration: 182d, purposes: [essential] }
@@ -116,7 +121,7 @@ describe('check', () => {
   it('reports a preset conflict as a validation error at the presets entry', () => {
     const { code, out } = cli(['check'], HEAD.replace('processors: []', 'processors:\n  - { id: plausible, name: Plausible, country: EE }') + PLAUSIBLE);
     expect(code).toBe(1);
-    expect(out).toContain('privacy.registry.yaml:26:5  preset/id-collision  Preset "plausible@1.0.0" declares the processor "plausible", but /processors/0 already uses that id.');
+    expect(out).toContain('privacy.registry.yaml:31:5  preset/id-collision  Preset "plausible@1.0.0" declares the processor "plausible", but /processors/0 already uses that id.');
     expect(out).toContain('check failed: 1 validation error');
   });
 });
@@ -138,7 +143,7 @@ describe('release and diff', () => {
   });
 
   it('treats replacing hand-written entries by the preset that declares the same thing as no change', () => {
-    const byHand = HEAD.replace('processors: []', 'processors:\n  - { id: acme-analytics, name: Acme Analytics, legalEntity: Acme Analytics GmbH, country: DE }').replace(
+    const byHand = HEAD.replace('processors: []', 'processors:\n  - { id: acme-analytics, name: Acme Analytics, role: processor, legalEntity: Acme Analytics GmbH, country: DE }').replace(
       'collectionPoints: []',
       `  - { id: acme_script, kind: script, src: "http://127.0.0.1:4174/analytics.js", processor: acme-analytics, purposes: [stats] }
   - { id: acme_id, kind: cookie, name: _acme_id, duration: 90d, sameSite: Lax, processor: acme-analytics, purposes: [stats], description: { en: Random visitor id used to count returning visitors. } }

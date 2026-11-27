@@ -149,6 +149,15 @@ export function guardRuntime(o: GuardOptions): GuardHandle {
     }
   }
 
+  // The manifest's path rule (`pathCovers` in @consent-kit/schema), whole segments only:
+  // equal, or the prefix ends in "/", or the path continues the prefix with a "/".
+  // "/collect" covers "/collect/x" but not "/collector"; "/" (a bare origin) covers everything.
+  function under(prefix: string, path: string) {
+    if (path === prefix) return true;
+    if (path.indexOf(prefix) !== 0) return false;
+    return prefix.charAt(prefix.length - 1) === '/' || path.charAt(prefix.length) === '/';
+  }
+
   function match(kind: string, key: string, u: any) {
     const m = matchers[kind];
     if (!m) throw new Error('no matcher for ' + kind);
@@ -157,7 +166,7 @@ export function guardRuntime(o: GuardOptions): GuardHandle {
       if (u && u.origin !== 'null') {
         for (let i = 0; i < m.prefixes.length; i++) {
           const p = m.prefixes[i];
-          if (p.origin === u.origin && u.pathname.indexOf(p.path) === 0 && (!best || p.path.length > best.path.length)) {
+          if (p.origin === u.origin && under(p.path, u.pathname) && (!best || p.path.length > best.path.length)) {
             best = p;
           }
         }

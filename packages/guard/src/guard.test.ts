@@ -682,6 +682,32 @@ describe('inserted <script src> and <iframe src>', () => {
     expect(lookalike.isConnected).toBe(false);
   });
 
+  it('matches a declared path by whole segments: /collect is not /collector', async () => {
+    const h = install('enforce', {
+      manifest: manifest({
+        scripts: [
+          { id: 'collect', name: 'https://api.example/collect', categories: [] },
+          { id: 'dir', name: 'https://api.example/dir/', categories: [] },
+          { id: 'origin', name: 'https://whole.example', categories: [] },
+        ],
+      }),
+    });
+    const srcs = [
+      'https://api.example/collect',
+      'https://api.example/collect/x',
+      'https://api.example/collect?x=1',
+      'https://api.example/collector',
+      'https://api.example/collect-evil',
+      'https://api.example/dir/x.js',
+      'https://api.example/dir',
+      'https://whole.example/any/path.js',
+    ];
+    const elements = srcs.map((src) => insert('script', { src }));
+    await flush();
+    expect(elements.map((el) => el.isConnected)).toEqual([true, true, true, false, false, true, false, true]);
+    expect(h.observed.map((o) => o.artefact)).toEqual(['collect', 'collect', 'collect', null, null, 'dir', null, 'origin']);
+  });
+
   it('removes a declared script until its category is accepted', async () => {
     const h = install('enforce');
     const before = insert('script', { src: 'https://plausible.io/js/script.js' });

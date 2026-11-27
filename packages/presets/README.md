@@ -1,6 +1,6 @@
 # @consent-kit/presets
 
-Provider presets for consent-kit registries. A preset is a versioned, documented declaration of one third-party tool: its processor entry and every artefact it is known to use (scripts, cookies, storage keys, endpoints), each with a link to the page of the vendor's own documentation that states it. A project adopts a preset in a few lines, choosing only the purpose and, if it wants, its own ids.
+Provider presets for consent-kit registries. A preset is a versioned, documented declaration of one third-party tool: its processor entry and every artefact it is known to use (scripts, cookies, storage keys, endpoints, and the stylesheets, fonts and media files it loads), each with a link to the page of the vendor's own documentation that states it. A project adopts a preset in a few lines, choosing only the purpose and, if it wants, its own ids.
 
 Presets are a convenience for writing the registry. They do not make a declaration true: a `draft` preset has not been checked against the live vendor at all, and a `verified` one was true on the day its fixture last ran. Run `consent-kit audit` against your own site either way.
 

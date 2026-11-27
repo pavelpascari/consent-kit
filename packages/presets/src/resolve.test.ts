@@ -180,6 +180,29 @@ describe('overrides', () => {
     expect(rules(shape)).toEqual([['cookie/invalid-duration', '/presets/0']]);
   });
 
+  it('may declare the stylesheets and fonts a tool loads, which can only be bound to a purpose that is not based on consent', () => {
+    const withFont: PresetDefinition = structuredClone(catalogue.find((preset) => preset.id === 'acme-analytics')!);
+    withFont.artefacts.push(
+      { declares: { id: 'acme_css', kind: 'stylesheet', src: '${origin}/widget.css', purposes: ['analytics'] }, source: 'test', verified: true, checkedOn: '2026-11-27' },
+      { declares: { id: 'acme_font', kind: 'font', src: '${origin}/fonts/', purposes: ['analytics'] }, source: 'test', verified: true, checkedOn: '2026-11-27' },
+    );
+    const use = (purpose: string) => validateSchemaOnly(source([{ use: 'acme-analytics', version: 1, purpose }]), { presets: [withFont] });
+
+    const essential = use('essential');
+    if (!essential.ok) throw new Error(JSON.stringify(essential.errors));
+    expect(essential.registry.artefacts.filter((artefact) => artefact.kind === 'stylesheet' || artefact.kind === 'font')).toEqual([
+      { id: 'acme_css', kind: 'stylesheet', src: 'http://127.0.0.1:4174/widget.css', purposes: ['essential'], processor: 'acme-analytics' },
+      { id: 'acme_font', kind: 'font', src: 'http://127.0.0.1:4174/fonts/', purposes: ['essential'], processor: 'acme-analytics' },
+    ]);
+
+    const consent = use('stats');
+    expect(rules(consent)).toEqual([
+      ['artefact/consent-not-enforceable', '/presets/0'],
+      ['artefact/consent-not-enforceable', '/presets/0'],
+    ]);
+    expect(errorsOf(consent)[0]?.message).toContain('nothing can hold it back until consent');
+  });
+
   it('cannot change an id or a kind, name an unknown artefact or field, or both exclude and override', () => {
     const result = validateRegistry(
       source([

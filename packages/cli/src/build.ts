@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { compile, contentSecurityPolicy, guardManifest } from '@consent-kit/compiler';
+import { compile, contentSecurityPolicy, guardManifest, type ContentSecurityPolicy } from '@consent-kit/compiler';
 import { renderInlineGuard, type GuardMode } from '@consent-kit/guard';
 import type { Registry } from '@consent-kit/schema';
 import { renderStorageModule } from '@consent-kit/storage';
@@ -38,14 +38,22 @@ export function buildOutputs(registry: Registry, options: BuildOptions): Record<
     'csp.json': `${JSON.stringify(csp, null, 2)}\n`,
     [INLINE_GUARD_FILE]: guardFile,
     [STORAGE_MODULE_FILE]: renderStorageModule(registry),
-    [HEADERS_FILE]: headersFile(csp.header),
+    [HEADERS_FILE]: headersFile(csp),
   };
   return Object.fromEntries(Object.entries(files).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
 }
 
-/** A `_headers` fragment (Netlify / Cloudflare Pages format) that sets the CSP on every path. */
-export function headersFile(cspHeader: string): string {
-  return `/*\n  Content-Security-Policy: ${cspHeader}\n`;
+/**
+ * A `_headers` fragment (Netlify / Cloudflare Pages format) that sets the policy on every
+ * path: under `Content-Security-Policy`, or `Content-Security-Policy-Report-Only` when the
+ * registry asks for report-only, plus `Reporting-Endpoints` when a `report-to` group has a URL.
+ * A plain string is taken as the value of an enforcing `Content-Security-Policy` header.
+ */
+export function headersFile(csp: Pick<ContentSecurityPolicy, 'headerName' | 'header' | 'reportingEndpoints'> | string): string {
+  const policy = typeof csp === 'string' ? { headerName: 'Content-Security-Policy', header: csp, reportingEndpoints: undefined } : csp;
+  const lines = [`  ${policy.headerName}: ${policy.header}`];
+  if (policy.reportingEndpoints !== undefined) lines.push(`  Reporting-Endpoints: ${policy.reportingEndpoints}`);
+  return `/*\n${lines.join('\n')}\n`;
 }
 
 export type FileStatus = 'created' | 'updated' | 'unchanged';

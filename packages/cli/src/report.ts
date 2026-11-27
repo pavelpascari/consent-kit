@@ -1,4 +1,4 @@
-import { policySnapshot } from '@consent-kit/compiler';
+import { contentSecurityPolicy, policySnapshot, type CspDeviation } from '@consent-kit/compiler';
 import {
   diffRegistry,
   nextRevision,
@@ -86,6 +86,13 @@ export interface CheckReport {
    * Informational: overrides never fail the check. Empty lists when no preset is used.
    */
   presets: Pick<PresetReport, 'applied' | 'overrides'>;
+  /**
+   * How the generated Content-Security-Policy compares with the strict default: every
+   * loosening the registry's `csp` section asks for, and every one the compiler had to
+   * make, each with its reason. Informational: a deviation never fails the check (a new
+   * one shows up in `changes` and needs a confirmation). Null when the registry does not validate.
+   */
+  csp: { level: 'strict' | 'loosened'; deviations: CspDeviation[] } | null;
 }
 
 export interface AnalysisInput {
@@ -136,6 +143,7 @@ export function analyse(input: AnalysisInput): Analysis {
     errors: [],
     warnings: [],
     presets: { applied: [], overrides: [] },
+    csp: null,
   };
 
   if (!input.parsed.ok) {
@@ -146,6 +154,8 @@ export function analyse(input: AnalysisInput): Analysis {
   const registry = input.parsed.registry;
   const { policy, hash } = policySnapshot(registry);
   report.policyHash = hash;
+  const { level, deviations } = contentSecurityPolicy(registry);
+  report.csp = { level, deviations };
   if (input.parsed.presets) {
     const { applied, overrides, warnings } = input.parsed.presets;
     report.presets = { applied, overrides };

@@ -10,10 +10,12 @@ export {
   consentEmbed,
   consentScriptTag,
   contentSecurityPolicy,
+  describeCspDeviations,
   guardManifest,
   type ConsentEmbedOptions,
   type ContentSecurityPolicy,
   type ContentSecurityPolicyOptions,
+  type CspDeviation,
 } from '@consent-kit/compiler';
 export { renderInlineGuard, type GuardMode, type InlineGuardOptions } from '@consent-kit/guard';
 

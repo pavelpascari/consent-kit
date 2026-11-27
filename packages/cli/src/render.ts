@@ -1,3 +1,4 @@
+import { describeCspDeviations } from '@consent-kit/compiler';
 import { describePresets } from '@consent-kit/presets';
 import type { Classification, Consequence } from '@consent-kit/schema';
 import type { CheckReport, Finding, ReportedChange } from './report.ts';
@@ -130,6 +131,11 @@ export function renderCheck(report: CheckReport, paint: Painter = plain): string
   // Informational: which presets expanded into the registry, and where it departs from their documented defaults.
   const presets = describePresets({ ...report.presets, warnings: [] });
   if (presets.length > 0) lines.push('', ...presets);
+  // Informational too: where the generated Content-Security-Policy is weaker than the strict default, and why.
+  const deviations = describeCspDeviations(report.csp?.deviations ?? []);
+  if (deviations.length > 0) {
+    lines.push('', `Content-Security-Policy: ${plural(deviations.length, 'deviation')} from strict`, ...deviations.map((line) => `  ${line}`));
+  }
   const findings = renderFindings(report, paint);
   if (findings.length > 0) lines.push('', ...findings);
   lines.push('', verdict(report, paint));

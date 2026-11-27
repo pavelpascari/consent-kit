@@ -246,6 +246,7 @@ describe('check', () => {
         'errors',
         'warnings',
         'presets',
+        'csp',
       ]);
       expect(report).toMatchObject({
         reportVersion: 1,
@@ -363,6 +364,70 @@ describe('build', () => {
     expect(csp.header).toContain(`'sha256-${guardHash}'`);
     expect(generated('guard.inline.js')).toContain('"mode":"enforce"');
     expect(() => new Function(generated('guard.inline.js'))).not.toThrow();
+  });
+
+  it('emits the strict Content-Security-Policy by default', () => {
+    cli(['build']);
+    const csp = JSON.parse(generated('csp.json')) as { level: string; deviations: unknown[]; header: string; headerName: string };
+    expect(csp).toMatchObject({ level: 'strict', deviations: [], headerName: 'Content-Security-Policy' });
+    expect(csp.header).toMatch(/^default-src 'none'; script-src 'self' 'sha256-[A-Za-z0-9+/]{43}=' https:\/\/challenges\.cloudflare\.com https:\/\/plausible\.io; style-src 'self'; font-src 'self'; img-src 'self'; /);
+    expect(csp.header).toMatch(/; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests$/);
+    expect(csp.header).not.toMatch(/unsafe-|\*|data:|blob:/);
+    expect(cli(['check']).out).not.toContain('Content-Security-Policy');
+    expect((JSON.parse(cli(['check', '--json']).out) as CheckReport).csp).toEqual({ level: 'strict', deviations: [] });
+  });
+
+  it('writes the loosened, report-only policy the registry asks for, and check lists every deviation', () => {
+    writeRegistry(
+      `${FIXTURE}
+csp:
+  reportOnly: true
+  reportUri: /csp-reports
+  reportTo: csp
+  allow:
+    - directive: style-src
+      sources: ["'unsafe-inline'"]
+      reason: The legacy chat widget injects inline styles (WEB-123).
+`,
+    );
+    expect(cli(['build']).code).toBe(0);
+    const csp = JSON.parse(generated('csp.json')) as { level: string; header: string };
+    expect(csp.level).toBe('loosened');
+    expect(csp.header).toContain("style-src 'self' 'unsafe-inline';");
+    expect(generated('_headers')).toBe(`/*\n  Content-Security-Policy-Report-Only: ${csp.header}\n  Reporting-Endpoints: csp="/csp-reports"\n`);
+
+    const { code, out } = cli(['check']);
+    expect(code).toBe(0);
+    expect(out).toContain(
+      [
+        'Content-Security-Policy: 2 deviations from strict',
+        "  style-src also allows 'unsafe-inline': The legacy chat widget injects inline styles (WEB-123).",
+        '  the policy is report-only and blocks nothing: csp.reportOnly is true in the registry: violations are reported, nothing is blocked.',
+      ].join('\n'),
+    );
+    const report = JSON.parse(cli(['check', '--json']).out) as CheckReport;
+    expect(report.csp?.deviations.map((deviation) => [deviation.directive, deviation.kind, deviation.origin])).toEqual([
+      ['style-src', 'sources-added', 'registry'],
+      ['policy', 'report-only', 'registry'],
+    ]);
+  });
+
+  it('a loosening added after a release waits for a confirmation, and removing it does not', () => {
+    cli(['release']);
+    const loosened = `${FIXTURE}\ncsp:\n  allow:\n    - { directive: img-src, sources: ["data:"], reason: Inline SVG icons in the editor. }\n`;
+    writeRegistry(loosened);
+    const pending = cli(['check']);
+    expect(pending.code).toBe(1);
+    expect(pending.out).toContain('Needs confirmation (presumed not material): 1');
+    expect(pending.out).toContain('csp.loosened@csp.allow.img-src.data:  [not acknowledged]');
+    expect(pending.out).toContain('Visitors will not be asked again');
+    writeFileSync(join(dir, 'privacy.review.json'), JSON.stringify({ acknowledged: ['csp.loosened@csp.allow.img-src.data:'] }));
+    expect(cli(['check']).code).toBe(0);
+    expect(cli(['release']).code).toBe(0);
+    writeRegistry(FIXTURE);
+    const tightened = cli(['check']);
+    expect(tightened.code).toBe(0);
+    expect(tightened.out).toContain('csp.tightened@csp.allow.img-src.data:');
   });
 
   it('honours --out, --guard-mode and --report-url', () => {

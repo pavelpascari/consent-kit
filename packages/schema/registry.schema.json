@@ -1,0 +1,768 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "consent-kit privacy registry",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "controller",
+    "locales",
+    "defaultLocale",
+    "purposes",
+    "processors",
+    "artefacts",
+    "collectionPoints"
+  ],
+  "properties": {
+    "version": {
+      "description": "Registry file format version.",
+      "const": 1
+    },
+    "controller": {
+      "$ref": "#/definitions/controller"
+    },
+    "locales": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+      }
+    },
+    "defaultLocale": {
+      "type": "string",
+      "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+    },
+    "purposes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/purpose"
+      }
+    },
+    "processors": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/processor"
+      }
+    },
+    "artefacts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/artefact"
+      }
+    },
+    "collectionPoints": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/collectionPoint"
+      }
+    },
+    "presets": {
+      "description": "Adopted provider presets. Each expands into a processor and its artefacts.",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/presetUse"
+      }
+    }
+  },
+  "definitions": {
+    "localizedText": {
+      "description": "One string per locale declared in `locales`.",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "controller": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "contact"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "contact": {
+          "type": "string",
+          "minLength": 1
+        },
+        "address": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "purpose": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "version",
+        "basis",
+        "title",
+        "description",
+        "dataCategories",
+        "retention"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]*$"
+        },
+        "version": {
+          "description": "Bumped on every material change to this purpose. Starts at 1.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "basis": {
+          "enum": [
+            "consent",
+            "contract",
+            "legal_obligation",
+            "legitimate_interest",
+            "vital_interests",
+            "public_task"
+          ]
+        },
+        "title": {
+          "$ref": "#/definitions/localizedText"
+        },
+        "description": {
+          "$ref": "#/definitions/localizedText"
+        },
+        "dataCategories": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "retention": {
+          "description": "\"session\", \"until-withdrawn\", \"<n>d\" or \"<n>d-after-<event>\".",
+          "type": "string",
+          "pattern": "^(session|until-withdrawn|[1-9][0-9]*d(-after-[a-z][a-z0-9_-]*)?)$"
+        },
+        "default": {
+          "description": "Only for basis \"consent\", where it must be \"denied\" (or omitted).",
+          "enum": [
+            "denied",
+            "granted"
+          ]
+        }
+      }
+    },
+    "processor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "country"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]*$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "legalEntity": {
+          "type": "string",
+          "minLength": 1
+        },
+        "country": {
+          "description": "ISO 3166-1 alpha-2 country code.",
+          "type": "string",
+          "pattern": "^[A-Z]{2}$"
+        },
+        "firstParty": {
+          "type": "boolean"
+        },
+        "transferMechanism": {
+          "description": "Required when `country` is outside the EU/EEA.",
+          "enum": [
+            "adequacy",
+            "scc",
+            "dpf",
+            "bcr"
+          ]
+        },
+        "dpaUrl": {
+          "type": "string",
+          "minLength": 1
+        },
+        "privacyUrl": {
+          "type": "string",
+          "minLength": 1
+        },
+        "subjectRequestProcess": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "artefact": {
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "script",
+            "cookie",
+            "storage",
+            "iframe",
+            "pixel",
+            "endpoint"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "script"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "$ref": "#/definitions/scriptArtefact"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "cookie"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "$ref": "#/definitions/cookieArtefact"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "storage"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "$ref": "#/definitions/storageArtefact"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "iframe"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "$ref": "#/definitions/iframeArtefact"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "pixel"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "$ref": "#/definitions/pixelArtefact"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "endpoint"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "$ref": "#/definitions/endpointArtefact"
+          }
+        }
+      ]
+    },
+    "scriptArtefact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "purposes",
+        "src"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]*$"
+        },
+        "kind": {
+          "const": "script"
+        },
+        "purposes": {
+          "description": "Purpose ids. At least one.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          }
+        },
+        "processor": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]*$",
+          "description": "Processor id. Required for anything third-party."
+        },
+        "description": {
+          "$ref": "#/definitions/localizedText"
+        },
+        "src": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Absolute URL, or a site-relative path."
+        }
+      }
+    },
+    "cookieArtefact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "purposes",
+        "duration"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]*$"
+        },
+        "kind": {
+          "const": "cookie"
+        },
+        "purposes": {
+          "description": "Purpose ids. At least one.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          }
+        },
+        "processor": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]*$",
+          "description": "Processor id. Required for anything third-party."
+        },
+        "description": {
+          "$ref": "#/definitions/localizedText"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "pattern": {
+          "type": "string",
+          "minLength": 1,
+          "description": "RegExp source, e.g. \"^_ga_\"."
+        },
+        "duration": {
+          "description": "\"session\" or a duration such as \"365d\".",
+          "type": "string",
+          "pattern": "^(session|[1-9][0-9]*d)$"
+        },
+        "domain": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sameSite": {
+          "enum": [
+            "Strict",
+            "Lax",
+            "None"
+          ]
+        },
+        "secure": {
+          "type": "boolean"
+        },
+        "httpOnly": {
+          "type": "boolean"
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "name"
+          ]
+        },
+        {
+          "required": [
+            "pattern"
+          ]
+        }
+      ]
+    },
+    "storageArtefact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "purposes",
+        "area"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]*$"
+        },
+        "kind": {
+          "const": "storage"
+        },
+        "purposes": {
+          "description": "Purpose ids. At least one.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          }
+        },
+        "processor": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]*$",
+          "description": "Processor id. Required for anything third-party."
+        },
+        "description": {
+          "$ref": "#/definitions/localizedText"
+        },
+        "area": {
+          "enum": [
+            "local",
+            "session",
+            "indexeddb"
+          ]
+        },
+        "key": {
+          "type": "string",
+          "minLength": 1,
+          "description": "For indexeddb: the database name."
+        },
+        "pattern": {
+          "type": "string",
+          "minLength": 1,
+          "description": "RegExp source."
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "key"
+          ]
+        },
+        {
+          "required": [
+            "pattern"
+          ]
+        }
+      ]
+    },
+    "iframeArtefact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "purposes",
+        "src"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]*$"
+        },
+        "kind": {
+          "const": "iframe"
+        },
+        "purposes": {
+          "description": "Purpose ids. At least one.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          }
+        },
+        "processor": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]*$",
+          "description": "Processor id. Required for anything third-party."
+        },
+        "description": {
+          "$ref": "#/definitions/localizedText"
+        },
+        "src": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Origin or URL prefix the embed loads from."
+        }
+      }
+    },
+    "pixelArtefact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "purposes",
+        "url"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]*$"
+        },
+        "kind": {
+          "const": "pixel"
+        },
+        "purposes": {
+          "description": "Purpose ids. At least one.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          }
+        },
+        "processor": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]*$",
+          "description": "Processor id. Required for anything third-party."
+        },
+        "description": {
+          "$ref": "#/definitions/localizedText"
+        },
+        "url": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "endpointArtefact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "purposes",
+        "url"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]*$"
+        },
+        "kind": {
+          "const": "endpoint"
+        },
+        "purposes": {
+          "description": "Purpose ids. At least one.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          }
+        },
+        "processor": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]*$",
+          "description": "Processor id. Required for anything third-party."
+        },
+        "description": {
+          "$ref": "#/definitions/localizedText"
+        },
+        "url": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Origin or URL prefix first-party code sends data to."
+        }
+      }
+    },
+    "collectionPoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "fields"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]*$"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/collectionField"
+          }
+        }
+      }
+    },
+    "presetUse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "use",
+        "version"
+      ],
+      "properties": {
+        "use": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]*$",
+          "description": "Preset id in the catalogue, e.g. \"plausible\"."
+        },
+        "version": {
+          "description": "A major version (1) or an exact version (\"1.0.2\").",
+          "type": [
+            "integer",
+            "string"
+          ]
+        },
+        "purpose": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]*$",
+          "description": "Purpose id, for presets with exactly one purpose slot."
+        },
+        "purposes": {
+          "description": "Preset purpose slot to project purpose id.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          }
+        },
+        "with": {
+          "description": "Values for the preset's parameters.",
+          "type": "object",
+          "additionalProperties": {
+            "type": [
+              "string",
+              "number",
+              "boolean"
+            ]
+          }
+        },
+        "ids": {
+          "description": "Renames: default processor or artefact id to the id this project uses.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          }
+        },
+        "exclude": {
+          "description": "Default ids of preset artefacts this project does not use.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          }
+        },
+        "overrides": {
+          "description": "Local deviations from the documented defaults, by default id. Always recorded.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "processor": {
+              "type": "object"
+            },
+            "artefacts": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "collectionField": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "purpose"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "purpose": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]*$",
+          "description": "Purpose id this field is collected for."
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "notice": {
+          "$ref": "#/definitions/localizedText"
+        }
+      }
+    }
+  }
+}

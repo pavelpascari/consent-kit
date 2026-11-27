@@ -1,0 +1,136 @@
+# Example registry: the vacation planner, consent-kit's first consumer.
+# Shared test fixture. Must always validate cleanly.
+version: 1
+
+controller:
+  name: Vacation Planner
+  contact: privacy@vacation-planner.example
+
+locales: [en, de]
+defaultLocale: en
+
+purposes:
+  - id: essential
+    version: 1
+    basis: legitimate_interest
+    title:
+      en: Essential
+      de: Notwendig
+    description:
+      en: Remembers your cookie choices so we do not ask again on every page.
+      de: Speichert Ihre Cookie-Auswahl, damit wir nicht auf jeder Seite erneut fragen.
+    dataCategories: [consent_choices]
+    retention: 182d
+
+  - id: security
+    version: 1
+    basis: legitimate_interest
+    title:
+      en: Bot protection
+      de: Bot-Schutz
+    description:
+      en: Checks that form submissions come from a person and not an automated script.
+      de: Prüft, ob Formulare von einem Menschen und nicht von einem Skript abgeschickt werden.
+    dataCategories: [ip_address, browser_signals]
+    retention: session
+
+  - id: analytics
+    version: 1
+    basis: consent
+    default: denied
+    title:
+      en: Visitor statistics
+      de: Besucherstatistik
+    description:
+      en: Counts page views and referring sites, without cookies, to see which trip guides are read.
+      de: Zählt Seitenaufrufe und verweisende Websites, ohne Cookies, um zu sehen, welche Reiseführer gelesen werden.
+    dataCategories: [usage_events, ip_address]
+    retention: 365d
+
+  - id: correction_reply
+    version: 1
+    basis: contract
+    title:
+      en: Replying to your correction
+      de: Antwort auf Ihre Korrektur
+    description:
+      en: We use your email address only to reply about the correction you reported.
+      de: Wir verwenden Ihre E-Mail-Adresse nur, um auf die gemeldete Korrektur zu antworten.
+    dataCategories: [email]
+    retention: 30d-after-closed
+
+  - id: contributor_credit
+    version: 1
+    basis: consent
+    title:
+      en: Crediting you by name
+      de: Namentliche Nennung
+    description:
+      en: Shows your display name next to the correction you contributed.
+      de: Zeigt Ihren Anzeigenamen neben der von Ihnen beigetragenen Korrektur.
+    dataCategories: [display_name]
+    retention: until-withdrawn
+
+processors:
+  - id: plausible
+    name: Plausible Analytics
+    legalEntity: Plausible Insights OÜ
+    country: EE
+    dpaUrl: https://plausible.io/dpa
+    privacyUrl: https://plausible.io/data-policy
+
+  - id: cloudflare
+    name: Cloudflare
+    legalEntity: Cloudflare, Inc.
+    country: US
+    transferMechanism: dpf
+    dpaUrl: https://www.cloudflare.com/cloudflare-customer-dpa/
+    privacyUrl: https://www.cloudflare.com/privacypolicy/
+
+artefacts:
+  - id: cc_cookie
+    kind: cookie
+    name: cc_cookie
+    duration: 182d
+    sameSite: Lax
+    purposes: [essential]
+    description:
+      en: Stores your cookie choices.
+      de: Speichert Ihre Cookie-Auswahl.
+
+  - id: plausible_script
+    kind: script
+    src: https://plausible.io/js/script.js
+    processor: plausible
+    purposes: [analytics]
+
+  - id: plausible_events
+    kind: endpoint
+    url: https://plausible.io/api/event
+    processor: plausible
+    purposes: [analytics]
+
+  - id: turnstile_script
+    kind: script
+    src: https://challenges.cloudflare.com/turnstile/v0/api.js
+    processor: cloudflare
+    purposes: [security]
+
+  - id: turnstile_widget
+    kind: iframe
+    src: https://challenges.cloudflare.com
+    processor: cloudflare
+    purposes: [security]
+
+collectionPoints:
+  - id: correction_form
+    description: Report a mistake in a trip guide.
+    fields:
+      - name: email
+        purpose: correction_reply
+        required: true
+        notice:
+          en: We use this only to reply about this report; deleted 30 days after it is closed.
+          de: Wir verwenden dies nur für die Antwort auf diese Meldung; Löschung 30 Tage nach Abschluss.
+      - name: display_name
+        purpose: contributor_credit

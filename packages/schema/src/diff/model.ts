@@ -1,0 +1,252 @@
+import type { LawfulBasis } from '../types.ts';
+
+/** Ascending severity. A human override may move a change up this list, never down. */
+export const CLASSIFICATIONS = [
+  'not_material',
+  'needs_confirmation',
+  'material',
+  'needs_review',
+] as const;
+
+/**
+ * - `not_material`: changelog only.
+ * - `needs_confirmation`: presumed non-material (typo, translation, metadata); a person confirms
+ *   with one click.
+ * - `material`: alters what the user was told. Requires a purpose version bump; re-consent for
+ *   consent purposes, a notice update for the others.
+ * - `needs_review`: material, and the build is blocked until a person has reviewed it.
+ */
+export type Classification = (typeof CLASSIFICATIONS)[number];
+
+export function severity(classification: Classification): number {
+  return CLASSIFICATIONS.indexOf(classification);
+}
+
+export function isClassification(value: unknown): value is Classification {
+  return (CLASSIFICATIONS as readonly unknown[]).includes(value);
+}
+
+export function strictest(a: Classification, b: Classification): Classification {
+  return severity(b) > severity(a) ? b : a;
+}
+
+/** True for `material` and `needs_review`: the classifications that force a version bump. */
+export function isMaterial(classification: Classification): boolean {
+  return severity(classification) >= severity('material');
+}
+
+/** Default classification of a change kind, one per column of the spec's material-change table. */
+export interface ClassificationRule {
+  /** Applied to affected purposes whose basis is (or was) consent. */
+  consent: Classification;
+  /** Applied to affected purposes on any other lawful basis. */
+  nonConsent: Classification;
+}
+
+const MATERIAL = { consent: 'material', nonConsent: 'material' } as const;
+const NOT_MATERIAL = { consent: 'not_material', nonConsent: 'not_material' } as const;
+const REVIEW = { consent: 'needs_review', nonConsent: 'needs_review' } as const;
+/** Provably meaning-neutral edit: the table's "typo or translation fix" row. */
+const NEUTRAL = { consent: 'needs_confirmation', nonConsent: 'not_material' } as const;
+/** Presumed non-material but not provable (new translation, internal metadata). */
+const CONFIRM = { consent: 'needs_confirmation', nonConsent: 'needs_confirmation' } as const;
+
+const localizedText = {
+  changed: MATERIAL,
+  formatting_changed: NEUTRAL,
+  locale_added: CONFIRM,
+  locale_removed: NOT_MATERIAL,
+} as const;
+
+/**
+ * Every change kind `diffRegistry` can emit, with its default classification per column.
+ * The kind alone decides the default; the affected purposes' bases pick the column.
+ */
+export const CHANGE_KINDS = {
+  // Registry-wide. Attributed to every purpose.
+  'registry.format_version_changed': MATERIAL,
+  'registry.locale_added': NOT_MATERIAL,
+  'registry.locale_removed': NOT_MATERIAL,
+  'registry.default_locale_changed': NOT_MATERIAL,
+  'registry.unclassified_changed': MATERIAL,
+  'controller.changed': MATERIAL,
+
+  'purpose.added': MATERIAL,
+  'purpose.removed': NOT_MATERIAL,
+  'purpose.basis_changed': REVIEW,
+  'purpose.title_changed': localizedText.changed,
+  'purpose.title_formatting_changed': localizedText.formatting_changed,
+  'purpose.title_locale_added': localizedText.locale_added,
+  'purpose.title_locale_removed': localizedText.locale_removed,
+  'purpose.description_changed': localizedText.changed,
+  'purpose.description_formatting_changed': localizedText.formatting_changed,
+  'purpose.description_locale_added': localizedText.locale_added,
+  'purpose.description_locale_removed': localizedText.locale_removed,
+  'purpose.data_category_added': MATERIAL,
+  'purpose.data_category_removed': NOT_MATERIAL,
+  'purpose.retention_longer': MATERIAL,
+  'purpose.retention_shorter': NOT_MATERIAL,
+  /** Not comparable (e.g. fixed vs until-withdrawn, different events). */
+  'purpose.retention_changed': MATERIAL,
+  /** Different spelling of the same duration. */
+  'purpose.retention_reformatted': NOT_MATERIAL,
+  'purpose.default_granted': MATERIAL,
+  'purpose.default_denied': NOT_MATERIAL,
+  'purpose.unclassified_changed': MATERIAL,
+
+  'processor.added': MATERIAL,
+  'processor.removed': NOT_MATERIAL,
+  'processor.name_changed': MATERIAL,
+  'processor.name_formatting_changed': NEUTRAL,
+  'processor.legal_entity_changed': MATERIAL,
+  'processor.legal_entity_formatting_changed': NEUTRAL,
+  'processor.country_changed': MATERIAL,
+  'processor.transfer_changed': MATERIAL,
+  'processor.first_party_changed': MATERIAL,
+  /** dpaUrl, privacyUrl, subjectRequestProcess. */
+  'processor.metadata_changed': CONFIRM,
+  'processor.unclassified_changed': MATERIAL,
+
+  'artefact.added': MATERIAL,
+  'artefact.removed': NOT_MATERIAL,
+  'artefact.kind_changed': MATERIAL,
+  'artefact.purpose_added': MATERIAL,
+  'artefact.purpose_removed': NOT_MATERIAL,
+  'artefact.processor_added': MATERIAL,
+  'artefact.processor_changed': MATERIAL,
+  'artefact.processor_removed': NOT_MATERIAL,
+  'artefact.description_changed': localizedText.changed,
+  'artefact.description_formatting_changed': localizedText.formatting_changed,
+  'artefact.description_locale_added': localizedText.locale_added,
+  'artefact.description_locale_removed': localizedText.locale_removed,
+  /** Script/iframe `src`, pixel/endpoint `url`. */
+  'artefact.target_changed': MATERIAL,
+  'artefact.unclassified_changed': MATERIAL,
+
+  /** A different name, or a different pattern. */
+  'cookie.matcher_changed': MATERIAL,
+  /** `name` replaced by a `pattern`. */
+  'cookie.matcher_broadened': MATERIAL,
+  /** `pattern` replaced by a `name` the old pattern matched. */
+  'cookie.matcher_narrowed': NOT_MATERIAL,
+  'cookie.duration_longer': MATERIAL,
+  'cookie.duration_shorter': NOT_MATERIAL,
+  'cookie.duration_changed': MATERIAL,
+  'cookie.duration_reformatted': NOT_MATERIAL,
+  'cookie.domain_changed': MATERIAL,
+  /** sameSite relaxed or unset, `secure` or `httpOnly` dropped. */
+  'cookie.security_loosened': MATERIAL,
+  'cookie.security_tightened': NOT_MATERIAL,
+
+  'storage.matcher_changed': MATERIAL,
+  'storage.matcher_broadened': MATERIAL,
+  'storage.matcher_narrowed': NOT_MATERIAL,
+  'storage.area_changed': MATERIAL,
+
+  'collection_point.added': MATERIAL,
+  'collection_point.removed': NOT_MATERIAL,
+  'collection_point.description_changed': CONFIRM,
+  'collection_point.unclassified_changed': MATERIAL,
+  'collection_field.added': MATERIAL,
+  'collection_field.removed': NOT_MATERIAL,
+  /** Attributed to the field's new purpose. */
+  'collection_field.purpose_changed': MATERIAL,
+  /** Same edit, attributed to the purpose the field no longer serves. */
+  'collection_field.purpose_dropped': NOT_MATERIAL,
+  'collection_field.made_required': MATERIAL,
+  'collection_field.made_optional': NOT_MATERIAL,
+  'collection_field.notice_changed': localizedText.changed,
+  'collection_field.notice_formatting_changed': localizedText.formatting_changed,
+  'collection_field.notice_locale_added': localizedText.locale_added,
+  'collection_field.notice_locale_removed': localizedText.locale_removed,
+  'collection_field.unclassified_changed': MATERIAL,
+} as const satisfies Record<string, ClassificationRule>;
+
+export type ChangeKind = keyof typeof CHANGE_KINDS;
+
+/**
+ * What a change demands for one affected purpose:
+ * `human_review` (needs_review), `reconsent` (material, consent purpose),
+ * `notice_update` (material, any other basis: update the Art. 13 notice and the changelog),
+ * `confirmation` (needs_confirmation), `changelog` (not_material).
+ */
+export type Consequence =
+  | 'human_review'
+  | 'reconsent'
+  | 'notice_update'
+  | 'confirmation'
+  | 'changelog';
+
+export interface AffectedPurpose {
+  id: string;
+  /** Basis in the next registry, or in the previous one when the purpose was removed. */
+  basis: LawfulBasis;
+  /** True when the basis is consent on either side of the diff. */
+  consent: boolean;
+  /** Classification of the change for this purpose, after any escalation. */
+  classification: Classification;
+  consequence: Consequence;
+}
+
+export interface Change {
+  /** `<kind>@<path>`. Unique within a diff and stable across runs; the key overrides refer to. */
+  key: string;
+  kind: ChangeKind;
+  /** Where it changed, by id: e.g. `purposes.analytics.description.de`, `artefacts.ga.duration`. */
+  path: string;
+  /** Strictest classification over the affected purposes, after any escalation. */
+  classification: Classification;
+  /** What the compiler decided before overrides. */
+  defaultClassification: Classification;
+  /** True when an override raised the classification. */
+  escalated: boolean;
+  affectedPurposes: AffectedPurpose[];
+  before: unknown;
+  after: unknown;
+  /** Present when the attribution or classification needs a word of explanation. */
+  note?: string;
+}
+
+/** Change key to requested classification. Only escalations are honoured. */
+export type Overrides = Readonly<Record<string, Classification>>;
+
+export interface RejectedOverride {
+  key: string;
+  requested: unknown;
+  /** The classification the change keeps. Absent when no such change exists. */
+  current?: Classification;
+  reason: 'downgrade' | 'unknown_change' | 'invalid_classification';
+}
+
+export interface VersionIssue {
+  purposeId: string;
+  code:
+    | 'missing_bump'
+    | 'version_decreased'
+    | 'version_skipped'
+    | 'unnecessary_bump'
+    | 'initial_version_not_one';
+  /** Errors fail the build. */
+  severity: 'error' | 'warning';
+  /** Absent for a purpose that is new in this diff. */
+  previousVersion?: number;
+  nextVersion: number;
+  message: string;
+}
+
+export interface RegistryDiff {
+  changes: Change[];
+  /** Purposes present on both sides with at least one material (or needs_review) change. */
+  purposesNeedingBump: string[];
+  /** Subset of `purposesNeedingBump` whose `version` did not increase. Fails the build. */
+  missingVersionBumps: string[];
+  /** Purposes whose `version` increased without a material change. A warning. */
+  unnecessaryBumps: string[];
+  /** Every version problem, including versions that went down or skipped a number. */
+  versionIssues: VersionIssue[];
+  /** A consent purpose was added or materially changed. v1 re-asks all consent purposes. */
+  reconsentRequired: boolean;
+  /** At least one change is `needs_review`: the build waits for a person. */
+  blocked: boolean;
+  rejectedOverrides: RejectedOverride[];
+}

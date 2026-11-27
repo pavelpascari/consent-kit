@@ -1,0 +1,76 @@
+import type { PresetReport } from './presets/types.ts';
+import type { Registry } from './types.ts';
+
+/**
+ * Every rule the validator can report, with a one-line summary.
+ * Codes are stable: tools and tests may match on them.
+ */
+export const RULES = {
+  'yaml/syntax': 'The file is not well-formed YAML.',
+
+  'schema/type': 'A value has the wrong JSON type.',
+  'schema/required': 'A required field is missing.',
+  'schema/unknown-property': 'A field is not part of the registry format.',
+  'schema/enum': 'A value is not one of the allowed options.',
+  'schema/format': 'A value does not have the expected shape.',
+  'schema/id-format': 'An id is not lowercase kebab/snake case.',
+  'schema/exactly-one-of': 'Exactly one of two alternative fields must be set.',
+
+  'id/duplicate': 'Two entries of the same kind share an id.',
+  'collection-point/duplicate-field': 'A collection point declares the same field name twice.',
+
+  'artefact/no-purpose': 'An artefact is not bound to any purpose.',
+  'artefact/unknown-purpose': 'An artefact references a purpose that is not declared.',
+  'artefact/unknown-processor': 'An artefact references a processor that is not declared.',
+  'artefact/third-party-without-processor': 'A third-party artefact has no processor.',
+  'artefact/invalid-pattern': 'A `pattern` is not a valid regular expression.',
+  'artefact/unsupported-url': 'An artefact URL uses a scheme other than http(s).',
+  'script/multiple-consent-purposes': 'A script is bound to more than one consent purpose.',
+  'cookie/invalid-duration': 'A cookie duration is not "session" or "<n>d".',
+
+  'collection-field/no-purpose': 'A collection-point field has no purpose.',
+  'collection-field/unknown-purpose': 'A collection-point field references a purpose that is not declared.',
+
+  'purpose/consent-default-not-denied': 'A consent purpose defaults to anything other than "denied".',
+  'purpose/default-on-non-consent': '`default` is set on a purpose whose basis is not consent.',
+  'purpose/invalid-retention': 'A retention value is not one of the supported forms.',
+  'purpose/reserved-id': 'A purpose uses an id the banner reserves for itself.',
+  'purpose/vague-text': 'A consent purpose is described only by a stock vague phrase.',
+
+  'processor/missing-transfer-mechanism': 'A processor outside the EU/EEA has no transfer mechanism.',
+
+  'locale/default-not-declared': '`defaultLocale` is not listed in `locales`.',
+  'locale/missing-text': 'A localized text lacks a declared locale.',
+  'locale/undeclared-text': 'A localized text uses a locale that is not declared.',
+
+  'preset/unresolved': 'The registry uses presets but no preset catalogue was given to the validator.',
+  'preset/unknown': 'A `presets` entry names a preset or a version the catalogue does not have.',
+  'preset/purpose': 'A preset purpose slot is unmapped, unknown, or mapped to an undeclared purpose.',
+  'preset/parameter': 'A preset parameter is missing, unknown or of the wrong shape.',
+  'preset/id-collision': 'An id a preset expands to is already used by another entry.',
+  'preset/override': 'An `ids`, `exclude` or `overrides` entry does not match the preset.',
+} as const;
+
+export type RuleCode = keyof typeof RULES;
+
+export interface ValidationError {
+  /** Stable machine-readable code; see `RULES`. */
+  rule: RuleCode;
+  /** JSON pointer into the registry, e.g. "/artefacts/2/processor". "" is the document root. */
+  path: string;
+  /** What is wrong and how to fix it. */
+  message: string;
+  /** 1-based source position. Only set by `parseRegistry`, when the path resolves to a YAML node. */
+  line?: number;
+  column?: number;
+}
+
+export type ValidationResult =
+  | {
+      ok: true;
+      /** Always a plain registry: presets, when used, are already expanded into it. */
+      registry: Registry;
+      /** Present when the source used presets: where the expanded entries came from. */
+      presets?: PresetReport;
+    }
+  | { ok: false; errors: ValidationError[] };

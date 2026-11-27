@@ -1,0 +1,846 @@
+import type {
+  Artefact,
+  CollectionField,
+  CollectionPoint,
+  LocalizedText,
+  Processor,
+  Purpose,
+  Registry,
+} from '../types.ts';
+import { compareDurations } from './duration.ts';
+import {
+  CHANGE_KINDS,
+  isClassification,
+  isMaterial,
+  severity,
+  strictest,
+  type AffectedPurpose,
+  type Change,
+  type ChangeKind,
+  type Classification,
+  type Consequence,
+  type Overrides,
+  type RegistryDiff,
+  type RejectedOverride,
+  type VersionIssue,
+} from './model.ts';
+import { isMeaningNeutral } from './text.ts';
+
+/** The key an override uses to address a change. */
+export function changeKey(kind: ChangeKind, path: string): string {
+  return `${kind}@${path}`;
+}
+
+/**
+ * Classifies every difference between the last released registry and the new one, following the
+ * spec's material-change rule (section 11). Pure: same inputs, same output, nothing mutated.
+ *
+ * Rules worth knowing before reading the result:
+ *
+ * - **Identity is by `id`** (collection-point fields: by `name` within their point). A renamed id
+ *   is therefore a removal plus an addition, and the addition is material. There is no rename
+ *   detection, on purpose: the compiler cannot prove two ids mean the same thing.
+ * - **Attribution.** An artefact change affects the artefact's purposes. A processor change
+ *   affects every purpose that has an artefact using that processor in `next`; a processor no
+ *   artefact uses cannot be attributed and is charged to every purpose. Controller and other
+ *   registry-wide changes affect every purpose. References to undeclared purposes are skipped:
+ *   the validator rejects those registries.
+ * - **Columns.** Each affected purpose is classified by the table column for its basis. A purpose
+ *   counts as a consent purpose when its basis is consent on either side of the diff.
+ * - **Strict default.** A field this function does not know is compared structurally and any
+ *   difference is reported as `*.unclassified_changed`, which is material.
+ * - **Order is not content.** Reordering a list (purposes, locales, data categories, an
+ *   artefact's purposes) is not a change.
+ * - **Overrides escalate only.** An override that would lower a classification, names a change
+ *   that does not exist, or is not a classification is ignored and listed in `rejectedOverrides`.
+ * - **A version bump is not a change.** `Purpose.version` never appears in `changes`; it is
+ *   checked against them in the summary.
+ *
+ * Both registries are expected to have passed schema validation.
+ */
+export function diffRegistry(
+  previous: Registry,
+  next: Registry,
+  overrides: Overrides = {},
+): RegistryDiff {
+  const raw: RawChange[] = [];
+  const ctx: Context = {
+    previous,
+    next,
+    allPurposes: next.purposes.map((purpose) => purpose.id),
+    emit: (kind, path, purposes, before, after, note) => {
+      raw.push({ kind, path, purposes, before, after, note });
+    },
+  };
+
+  diffTopLevel(ctx);
+  diffPurposes(ctx);
+  diffProcessors(ctx);
+  diffArtefacts(ctx);
+  diffCollectionPoints(ctx);
+
+  const previousPurposes = byId(previous.purposes);
+  const nextPurposes = byId(next.purposes);
+  const rejectedOverrides: RejectedOverride[] = [];
+  const seenKeys = new Set<string>();
+  const changes = raw.map((change) => {
+    const key = changeKey(change.kind, change.path);
+    seenKeys.add(key);
+    return classify(change, key, previousPurposes, nextPurposes, overrides, rejectedOverrides);
+  });
+  for (const key of Object.keys(overrides)) {
+    if (seenKeys.has(key)) continue;
+    const requested: unknown = overrides[key];
+    rejectedOverrides.push({
+      key,
+      requested,
+      reason: isClassification(requested) ? 'unknown_change' : 'invalid_classification',
+    });
+  }
+
+  return {
+    changes,
+    ...summarise(changes, previousPurposes, nextPurposes),
+    rejectedOverrides,
+  };
+}
+
+/**
+ * The consent revision after releasing `diff`. In v1 re-consent is global: one counter, bumped by
+ * exactly 1 when any consent purpose was added or materially changed, otherwise left alone.
+ */
+export function nextRevision(previousRevision: number, diff: RegistryDiff): number {
+  if (!Number.isSafeInteger(previousRevision) || previousRevision < 0) {
+    throw new RangeError(`revision must be a non-negative integer, got ${previousRevision}`);
+  }
+  return diff.reconsentRequired ? previousRevision + 1 : previousRevision;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Collecting differences
+// ---------------------------------------------------------------------------------------------
+
+interface RawChange {
+  kind: ChangeKind;
+  path: string;
+  purposes: readonly string[];
+  before: unknown;
+  after: unknown;
+  note: string | undefined;
+}
+
+interface Context {
+  previous: Registry;
+  next: Registry;
+  /** Ids of every purpose in `next`. */
+  allPurposes: readonly string[];
+  emit(
+    kind: ChangeKind,
+    path: string,
+    purposes: readonly string[],
+    before: unknown,
+    after: unknown,
+    note?: string,
+  ): void;
+}
+
+const REGISTRY_KEYS = new Set([
+  'version',
+  'controller',
+  'locales',
+  'defaultLocale',
+  'purposes',
+  'processors',
+  'artefacts',
+  'collectionPoints',
+]);
+
+function diffTopLevel(ctx: Context): void {
+  const { previous, next, allPurposes, emit } = ctx;
+  if (previous.version !== next.version) {
+    emit('registry.format_version_changed', 'version', allPurposes, previous.version, next.version);
+  }
+
+  for (const key of unionKeys(previous.controller, next.controller)) {
+    const before = field(previous.controller, key);
+    const after = field(next.controller, key);
+    if (!deepEqual(before, after)) {
+      emit('controller.changed', `controller.${key}`, allPurposes, before, after);
+    }
+  }
+
+  const { added, removed } = setDiff(previous.locales, next.locales);
+  for (const locale of added) {
+    emit('registry.locale_added', `locales.${locale}`, allPurposes, undefined, locale);
+  }
+  for (const locale of removed) {
+    emit('registry.locale_removed', `locales.${locale}`, allPurposes, locale, undefined);
+  }
+  if (previous.defaultLocale !== next.defaultLocale) {
+    emit(
+      'registry.default_locale_changed',
+      'defaultLocale',
+      allPurposes,
+      previous.defaultLocale,
+      next.defaultLocale,
+    );
+  }
+
+  diffUnknownKeys(ctx, 'registry.unclassified_changed', '', allPurposes, previous, next, REGISTRY_KEYS);
+}
+
+const PURPOSE_KEYS = new Set([
+  'id',
+  'version',
+  'basis',
+  'title',
+  'description',
+  'dataCategories',
+  'retention',
+  'default',
+]);
+
+function diffPurposes(ctx: Context): void {
+  const { emit } = ctx;
+  pair(ctx.previous.purposes, ctx.next.purposes, (before, after, id) => {
+    const path = `purposes.${id}`;
+    const self = [id];
+    if (!before) return emit('purpose.added', path, self, undefined, after);
+    if (!after) return emit('purpose.removed', path, self, before, undefined);
+
+    if (before.basis !== after.basis) {
+      emit('purpose.basis_changed', `${path}.basis`, self, before.basis, after.basis);
+    }
+    diffText(ctx, 'purpose.title', `${path}.title`, self, before.title, after.title);
+    diffText(ctx, 'purpose.description', `${path}.description`, self, before.description, after.description);
+
+    const categories = setDiff(before.dataCategories, after.dataCategories);
+    for (const category of categories.added) {
+      emit('purpose.data_category_added', `${path}.dataCategories.${category}`, self, undefined, category);
+    }
+    for (const category of categories.removed) {
+      emit('purpose.data_category_removed', `${path}.dataCategories.${category}`, self, category, undefined);
+    }
+
+    diffDuration(ctx, 'purpose.retention', `${path}.retention`, self, before.retention, after.retention);
+
+    // An omitted default means "denied"; only an explicit "denied" is provably the narrow side.
+    const defaultBefore = before.default ?? 'denied';
+    const defaultAfter = after.default ?? 'denied';
+    if (defaultBefore !== defaultAfter) {
+      emit(
+        defaultAfter === 'denied' ? 'purpose.default_denied' : 'purpose.default_granted',
+        `${path}.default`,
+        self,
+        before.default,
+        after.default,
+      );
+    }
+
+    diffUnknownKeys(ctx, 'purpose.unclassified_changed', path, self, before, after, PURPOSE_KEYS);
+  });
+}
+
+const PROCESSOR_KEYS = new Set([
+  'id',
+  'name',
+  'legalEntity',
+  'country',
+  'firstParty',
+  'transferMechanism',
+  'dpaUrl',
+  'privacyUrl',
+  'subjectRequestProcess',
+]);
+
+const UNATTRIBUTED_PROCESSOR =
+  'No artefact uses this processor, so the change cannot be attributed and is charged to every purpose.';
+
+function diffProcessors(ctx: Context): void {
+  const { emit } = ctx;
+  const usedBy = (registry: Registry, processorId: string): string[] =>
+    unique(
+      registry.artefacts
+        .filter((artefact) => artefact.processor === processorId)
+        .flatMap((artefact) => artefact.purposes),
+    );
+
+  pair(ctx.previous.processors, ctx.next.processors, (before, after, id) => {
+    const path = `processors.${id}`;
+    if (!after) {
+      return emit('processor.removed', path, usedBy(ctx.previous, id), before, undefined);
+    }
+
+    const users = usedBy(ctx.next, id);
+    const purposes = users.length > 0 ? users : ctx.allPurposes;
+    const note = users.length > 0 ? undefined : UNATTRIBUTED_PROCESSOR;
+    const changed = (kind: ChangeKind, key: keyof Processor & string): void => {
+      emit(kind, `${path}.${key}`, purposes, before?.[key], after[key], note);
+    };
+
+    if (!before) return emit('processor.added', path, purposes, undefined, after, note);
+
+    if (before.name !== after.name) {
+      changed(
+        isMeaningNeutral(before.name, after.name)
+          ? 'processor.name_formatting_changed'
+          : 'processor.name_changed',
+        'name',
+      );
+    }
+    if (before.legalEntity !== after.legalEntity) {
+      const neutral =
+        before.legalEntity !== undefined &&
+        after.legalEntity !== undefined &&
+        isMeaningNeutral(before.legalEntity, after.legalEntity);
+      changed(
+        neutral ? 'processor.legal_entity_formatting_changed' : 'processor.legal_entity_changed',
+        'legalEntity',
+      );
+    }
+    if (before.country !== after.country) changed('processor.country_changed', 'country');
+    if (before.transferMechanism !== after.transferMechanism) {
+      changed('processor.transfer_changed', 'transferMechanism');
+    }
+    if (Boolean(before.firstParty) !== Boolean(after.firstParty)) {
+      changed('processor.first_party_changed', 'firstParty');
+    }
+    for (const key of ['dpaUrl', 'privacyUrl', 'subjectRequestProcess'] as const) {
+      if (before[key] !== after[key]) changed('processor.metadata_changed', key);
+    }
+
+    diffUnknownKeys(ctx, 'processor.unclassified_changed', path, purposes, before, after, PROCESSOR_KEYS, note);
+  });
+}
+
+const ARTEFACT_BASE_KEYS = ['id', 'kind', 'purposes', 'processor', 'description'];
+const ARTEFACT_KEYS: Record<Artefact['kind'], ReadonlySet<string>> = {
+  script: new Set([...ARTEFACT_BASE_KEYS, 'src']),
+  cookie: new Set([
+    ...ARTEFACT_BASE_KEYS,
+    'name',
+    'pattern',
+    'duration',
+    'domain',
+    'sameSite',
+    'secure',
+    'httpOnly',
+  ]),
+  storage: new Set([...ARTEFACT_BASE_KEYS, 'area', 'key', 'pattern']),
+  iframe: new Set([...ARTEFACT_BASE_KEYS, 'src']),
+  pixel: new Set([...ARTEFACT_BASE_KEYS, 'url']),
+  endpoint: new Set([...ARTEFACT_BASE_KEYS, 'url']),
+};
+
+function diffArtefacts(ctx: Context): void {
+  const { emit } = ctx;
+  pair(ctx.previous.artefacts, ctx.next.artefacts, (before, after, id) => {
+    const path = `artefacts.${id}`;
+    if (!before) return emit('artefact.added', path, after!.purposes, undefined, after);
+    if (!after) return emit('artefact.removed', path, before.purposes, before, undefined);
+
+    const purposes = after.purposes;
+    const bound = setDiff(before.purposes, after.purposes);
+    for (const purpose of bound.added) {
+      emit('artefact.purpose_added', `${path}.purposes.${purpose}`, [purpose], undefined, purpose);
+    }
+    for (const purpose of bound.removed) {
+      emit('artefact.purpose_removed', `${path}.purposes.${purpose}`, [purpose], purpose, undefined);
+    }
+
+    if (before.processor !== after.processor) {
+      const kind =
+        before.processor === undefined
+          ? 'artefact.processor_added'
+          : after.processor === undefined
+            ? 'artefact.processor_removed'
+            : 'artefact.processor_changed';
+      emit(kind, `${path}.processor`, purposes, before.processor, after.processor);
+    }
+
+    diffText(ctx, 'artefact.description', `${path}.description`, purposes, before.description, after.description);
+
+    if (before.kind !== after.kind) {
+      // A different kind of thing under the same id: the kind-specific fields are not comparable.
+      emit('artefact.kind_changed', `${path}.kind`, unique([...before.purposes, ...purposes]), before, after);
+      return;
+    }
+
+    diffArtefactDetails(ctx, path, purposes, before, after);
+    diffUnknownKeys(ctx, 'artefact.unclassified_changed', path, purposes, before, after, ARTEFACT_KEYS[after.kind]);
+  });
+}
+
+function diffArtefactDetails(
+  ctx: Context,
+  path: string,
+  purposes: readonly string[],
+  before: Artefact,
+  after: Artefact,
+): void {
+  const { emit } = ctx;
+  if (
+    (before.kind === 'script' && after.kind === 'script') ||
+    (before.kind === 'iframe' && after.kind === 'iframe')
+  ) {
+    if (before.src !== after.src) {
+      emit('artefact.target_changed', `${path}.src`, purposes, before.src, after.src);
+    }
+  } else if (
+    (before.kind === 'pixel' && after.kind === 'pixel') ||
+    (before.kind === 'endpoint' && after.kind === 'endpoint')
+  ) {
+    if (before.url !== after.url) {
+      emit('artefact.target_changed', `${path}.url`, purposes, before.url, after.url);
+    }
+  } else if (before.kind === 'storage' && after.kind === 'storage') {
+    if (before.area !== after.area) {
+      emit('storage.area_changed', `${path}.area`, purposes, before.area, after.area);
+    }
+    diffMatcher(ctx, 'storage', 'key', path, purposes, before.key, before.pattern, after.key, after.pattern);
+  } else if (before.kind === 'cookie' && after.kind === 'cookie') {
+    diffMatcher(ctx, 'cookie', 'name', path, purposes, before.name, before.pattern, after.name, after.pattern);
+    diffDuration(ctx, 'cookie.duration', `${path}.duration`, purposes, before.duration, after.duration);
+    if (before.domain !== after.domain) {
+      emit('cookie.domain_changed', `${path}.domain`, purposes, before.domain, after.domain);
+    }
+    if (before.sameSite !== after.sameSite) {
+      emit(
+        sameSiteTightened(before.sameSite, after.sameSite)
+          ? 'cookie.security_tightened'
+          : 'cookie.security_loosened',
+        `${path}.sameSite`,
+        purposes,
+        before.sameSite,
+        after.sameSite,
+      );
+    }
+    for (const flag of ['secure', 'httpOnly'] as const) {
+      if (Boolean(before[flag]) !== Boolean(after[flag])) {
+        emit(
+          after[flag] ? 'cookie.security_tightened' : 'cookie.security_loosened',
+          `${path}.${flag}`,
+          purposes,
+          before[flag],
+          after[flag],
+        );
+      }
+    }
+  }
+}
+
+const SAME_SITE_RANK: Record<string, number> = { Strict: 0, Lax: 1, None: 2 };
+
+/** Provably stricter only. An unset attribute falls back to a browser default nobody declared. */
+function sameSiteTightened(before: string | undefined, after: string | undefined): boolean {
+  const afterRank = after === undefined ? undefined : SAME_SITE_RANK[after];
+  if (afterRank === undefined) return false;
+  if (afterRank === 0) return true;
+  const beforeRank = before === undefined ? undefined : SAME_SITE_RANK[before];
+  return beforeRank !== undefined && afterRank < beforeRank;
+}
+
+function diffMatcher(
+  ctx: Context,
+  prefix: 'cookie' | 'storage',
+  exactKey: 'name' | 'key',
+  path: string,
+  purposes: readonly string[],
+  exactBefore: string | undefined,
+  patternBefore: string | undefined,
+  exactAfter: string | undefined,
+  patternAfter: string | undefined,
+): void {
+  if (exactBefore === exactAfter && patternBefore === patternAfter) return;
+  const wasExact = exactBefore !== undefined && patternBefore === undefined;
+  const wasPattern = patternBefore !== undefined && exactBefore === undefined;
+  const isExact = exactAfter !== undefined && patternAfter === undefined;
+  const isPattern = patternAfter !== undefined && exactAfter === undefined;
+
+  let kind: 'matcher_changed' | 'matcher_broadened' | 'matcher_narrowed' = 'matcher_changed';
+  if (wasExact && isPattern) kind = 'matcher_broadened';
+  else if (wasPattern && isExact && patternMatches(patternBefore, exactAfter)) kind = 'matcher_narrowed';
+
+  ctx.emit(
+    `${prefix}.${kind}`,
+    `${path}.matcher`,
+    purposes,
+    { [exactKey]: exactBefore, pattern: patternBefore },
+    { [exactKey]: exactAfter, pattern: patternAfter },
+  );
+}
+
+function patternMatches(pattern: string, value: string): boolean {
+  try {
+    return new RegExp(pattern).test(value);
+  } catch {
+    return false;
+  }
+}
+
+const COLLECTION_POINT_KEYS = new Set(['id', 'description', 'fields']);
+const COLLECTION_FIELD_KEYS = new Set(['name', 'purpose', 'required', 'notice']);
+
+function diffCollectionPoints(ctx: Context): void {
+  const { emit } = ctx;
+  const purposesOf = (point: CollectionPoint): string[] =>
+    unique(point.fields.map((entry) => entry.purpose));
+
+  pair(ctx.previous.collectionPoints, ctx.next.collectionPoints, (before, after, id) => {
+    const path = `collectionPoints.${id}`;
+    if (!before) return emit('collection_point.added', path, purposesOf(after!), undefined, after);
+    if (!after) return emit('collection_point.removed', path, purposesOf(before), before, undefined);
+
+    const pointPurposes = purposesOf(after);
+    if (before.description !== after.description) {
+      emit(
+        'collection_point.description_changed',
+        `${path}.description`,
+        pointPurposes,
+        before.description,
+        after.description,
+      );
+    }
+
+    pair(
+      before.fields.map(keyedByName),
+      after.fields.map(keyedByName),
+      (fieldBefore, fieldAfter, name) => {
+        const fieldPath = `${path}.fields.${name}`;
+        if (!fieldBefore) {
+          return emit('collection_field.added', fieldPath, [fieldAfter!.purpose], undefined, fieldAfter);
+        }
+        if (!fieldAfter) {
+          return emit('collection_field.removed', fieldPath, [fieldBefore.purpose], fieldBefore, undefined);
+        }
+        const purposes = [fieldAfter.purpose];
+        if (fieldBefore.purpose !== fieldAfter.purpose) {
+          const args = [`${fieldPath}.purpose`, fieldBefore.purpose, fieldAfter.purpose] as const;
+          emit('collection_field.purpose_changed', args[0], purposes, args[1], args[2]);
+          emit('collection_field.purpose_dropped', args[0], [fieldBefore.purpose], args[1], args[2]);
+        }
+        if (Boolean(fieldBefore.required) !== Boolean(fieldAfter.required)) {
+          emit(
+            fieldAfter.required ? 'collection_field.made_required' : 'collection_field.made_optional',
+            `${fieldPath}.required`,
+            purposes,
+            fieldBefore.required,
+            fieldAfter.required,
+          );
+        }
+        diffText(ctx, 'collection_field.notice', `${fieldPath}.notice`, purposes, fieldBefore.notice, fieldAfter.notice);
+        diffUnknownKeys(
+          ctx,
+          'collection_field.unclassified_changed',
+          fieldPath,
+          purposes,
+          fieldBefore,
+          fieldAfter,
+          COLLECTION_FIELD_KEYS,
+        );
+      },
+    );
+
+    diffUnknownKeys(
+      ctx,
+      'collection_point.unclassified_changed',
+      path,
+      pointPurposes,
+      before,
+      after,
+      COLLECTION_POINT_KEYS,
+    );
+  });
+}
+
+function keyedByName(entry: CollectionField): CollectionField & { id: string } {
+  return { ...entry, id: entry.name };
+}
+
+type TextField =
+  | 'purpose.title'
+  | 'purpose.description'
+  | 'artefact.description'
+  | 'collection_field.notice';
+
+/**
+ * Per locale: a new locale is a translation nobody can verify mechanically (confirmation), a
+ * removed one is a removal, a whitespace/case/punctuation-only edit is provably neutral, and any
+ * other rewording counts as material because the compiler cannot tell whether it widens scope.
+ */
+function diffText(
+  ctx: Context,
+  textField: TextField,
+  path: string,
+  purposes: readonly string[],
+  before: LocalizedText | undefined,
+  after: LocalizedText | undefined,
+): void {
+  for (const locale of unionKeys(before ?? {}, after ?? {})) {
+    const textBefore = before?.[locale];
+    const textAfter = after?.[locale];
+    if (textBefore === textAfter) continue;
+    const suffix =
+      textBefore === undefined
+        ? 'locale_added'
+        : textAfter === undefined
+          ? 'locale_removed'
+          : isMeaningNeutral(textBefore, textAfter)
+            ? 'formatting_changed'
+            : 'changed';
+    ctx.emit(`${textField}_${suffix}`, `${path}.${locale}`, purposes, textBefore, textAfter);
+  }
+}
+
+function diffDuration(
+  ctx: Context,
+  durationField: 'purpose.retention' | 'cookie.duration',
+  path: string,
+  purposes: readonly string[],
+  before: string,
+  after: string,
+): void {
+  if (before === after) return;
+  const suffix = (
+    { equal: 'reformatted', longer: 'longer', shorter: 'shorter', incomparable: 'changed' } as const
+  )[compareDurations(before, after)];
+  ctx.emit(`${durationField}_${suffix}`, path, purposes, before, after);
+}
+
+/** The strict default: a field this module has no rule for is material as soon as it differs. */
+function diffUnknownKeys(
+  ctx: Context,
+  kind: ChangeKind,
+  path: string,
+  purposes: readonly string[],
+  before: object,
+  after: object,
+  known: ReadonlySet<string>,
+  note?: string,
+): void {
+  for (const key of unionKeys(before, after)) {
+    if (known.has(key)) continue;
+    const valueBefore = field(before, key);
+    const valueAfter = field(after, key);
+    if (!deepEqual(valueBefore, valueAfter)) {
+      ctx.emit(kind, path === '' ? key : `${path}.${key}`, purposes, valueBefore, valueAfter, note);
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Classifying
+// ---------------------------------------------------------------------------------------------
+
+function classify(
+  raw: RawChange,
+  key: string,
+  previousPurposes: ReadonlyMap<string, Purpose>,
+  nextPurposes: ReadonlyMap<string, Purpose>,
+  overrides: Overrides,
+  rejected: RejectedOverride[],
+): Change {
+  const rule = CHANGE_KINDS[raw.kind];
+  const defaults = unique(raw.purposes).flatMap((id) => {
+    const before = previousPurposes.get(id);
+    const after = nextPurposes.get(id);
+    const purpose = after ?? before;
+    if (!purpose) return [];
+    const consent = before?.basis === 'consent' || after?.basis === 'consent';
+    const classification: Classification = consent ? rule.consent : rule.nonConsent;
+    return [{ id, basis: purpose.basis, consent, classification }];
+  });
+
+  // With nobody affected, fall back to the stricter column so the change still reads correctly.
+  const defaultClassification = defaults.length
+    ? defaults.map((entry) => entry.classification).reduce(strictest)
+    : strictest(rule.consent, rule.nonConsent);
+
+  let escalation: Classification | undefined;
+  if (Object.hasOwn(overrides, key)) {
+    const requested: unknown = overrides[key];
+    if (!isClassification(requested)) {
+      rejected.push({ key, requested, current: defaultClassification, reason: 'invalid_classification' });
+    } else if (severity(requested) < severity(defaultClassification)) {
+      rejected.push({ key, requested, current: defaultClassification, reason: 'downgrade' });
+    } else if (severity(requested) > severity(defaultClassification)) {
+      escalation = requested;
+    }
+  }
+
+  const affectedPurposes: AffectedPurpose[] = defaults.map((entry) => {
+    const classification = escalation ?? entry.classification;
+    return { ...entry, classification, consequence: consequenceOf(classification, entry.consent) };
+  });
+
+  const change: Change = {
+    key,
+    kind: raw.kind,
+    path: raw.path,
+    classification: escalation ?? defaultClassification,
+    defaultClassification,
+    escalated: escalation !== undefined,
+    affectedPurposes,
+    before: raw.before,
+    after: raw.after,
+  };
+  if (raw.note !== undefined) change.note = raw.note;
+  return change;
+}
+
+function consequenceOf(classification: Classification, consent: boolean): Consequence {
+  switch (classification) {
+    case 'needs_review':
+      return 'human_review';
+    case 'material':
+      return consent ? 'reconsent' : 'notice_update';
+    case 'needs_confirmation':
+      return 'confirmation';
+    case 'not_material':
+      return 'changelog';
+  }
+}
+
+type Summary = Omit<RegistryDiff, 'changes' | 'rejectedOverrides'>;
+
+function summarise(
+  changes: readonly Change[],
+  previousPurposes: ReadonlyMap<string, Purpose>,
+  nextPurposes: ReadonlyMap<string, Purpose>,
+): Summary {
+  const materiallyChanged = new Set<string>();
+  let reconsentRequired = false;
+  for (const change of changes) {
+    for (const affected of change.affectedPurposes) {
+      if (!isMaterial(affected.classification)) continue;
+      materiallyChanged.add(affected.id);
+      if (affected.consent) reconsentRequired = true;
+    }
+  }
+
+  const purposesNeedingBump: string[] = [];
+  const missingVersionBumps: string[] = [];
+  const unnecessaryBumps: string[] = [];
+  const versionIssues: VersionIssue[] = [];
+
+  for (const [id, after] of [...nextPurposes].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+    const before = previousPurposes.get(id);
+    const nextVersion = after.version;
+    if (!before) {
+      if (nextVersion !== 1) {
+        versionIssues.push({
+          purposeId: id,
+          code: 'initial_version_not_one',
+          severity: 'warning',
+          nextVersion,
+          message: `New purpose "${id}" starts at version ${nextVersion}; purposes start at 1.`,
+        });
+      }
+      continue;
+    }
+
+    const previousVersion = before.version;
+    const versions = { purposeId: id, previousVersion, nextVersion };
+    const needsBump = materiallyChanged.has(id);
+    if (needsBump) purposesNeedingBump.push(id);
+    if (needsBump && !(nextVersion > previousVersion)) missingVersionBumps.push(id);
+    if (!needsBump && nextVersion > previousVersion) unnecessaryBumps.push(id);
+
+    if (nextVersion < previousVersion) {
+      versionIssues.push({
+        ...versions,
+        code: 'version_decreased',
+        severity: 'error',
+        message: `Purpose "${id}" went from version ${previousVersion} down to ${nextVersion}; versions never decrease.`,
+      });
+    } else if (nextVersion > previousVersion + 1) {
+      versionIssues.push({
+        ...versions,
+        code: 'version_skipped',
+        severity: 'error',
+        message: `Purpose "${id}" jumped from version ${previousVersion} to ${nextVersion}; a release bumps by exactly 1.`,
+      });
+    } else if (needsBump && nextVersion === previousVersion) {
+      versionIssues.push({
+        ...versions,
+        code: 'missing_bump',
+        severity: 'error',
+        message: `Purpose "${id}" changed materially but is still at version ${previousVersion}; bump it to ${previousVersion + 1}.`,
+      });
+    } else if (!needsBump && nextVersion === previousVersion + 1) {
+      versionIssues.push({
+        ...versions,
+        code: 'unnecessary_bump',
+        severity: 'warning',
+        message: `Purpose "${id}" was bumped to version ${nextVersion} without a material change; the bump asks users to consent again for no reason.`,
+      });
+    }
+  }
+
+  return {
+    purposesNeedingBump,
+    missingVersionBumps,
+    unnecessaryBumps,
+    versionIssues,
+    reconsentRequired,
+    blocked: changes.some((change) => change.classification === 'needs_review'),
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Small helpers
+// ---------------------------------------------------------------------------------------------
+
+function byId<T extends { id: string }>(items: readonly T[]): Map<string, T> {
+  return new Map(items.map((item) => [item.id, item]));
+}
+
+/**
+ * Visits every id once: those in `next` in declared order (with their previous value, if any),
+ * then those only in `previous`. Exactly one of the two values may be undefined.
+ */
+function pair<T extends { id: string }>(
+  previous: readonly T[],
+  next: readonly T[],
+  visit: (before: T | undefined, after: T | undefined, id: string) => void,
+): void {
+  const before = byId(previous);
+  const after = byId(next);
+  for (const [id, item] of after) visit(before.get(id), item, id);
+  for (const [id, item] of before) if (!after.has(id)) visit(item, undefined, id);
+}
+
+function unique<T>(items: readonly T[]): T[] {
+  return [...new Set(items)];
+}
+
+function setDiff(
+  before: readonly string[],
+  after: readonly string[],
+): { added: string[]; removed: string[] } {
+  const was = new Set(before);
+  const is = new Set(after);
+  return {
+    added: [...is].filter((item) => !was.has(item)),
+    removed: [...was].filter((item) => !is.has(item)),
+  };
+}
+
+function unionKeys(before: object, after: object): string[] {
+  return unique([...Object.keys(after), ...Object.keys(before)]);
+}
+
+function field(holder: object, key: string): unknown {
+  return Object.hasOwn(holder, key) ? (holder as Record<string, unknown>)[key] : undefined;
+}
+
+/** Structural equality over JSON-shaped values; a key holding `undefined` equals a missing key. */
+function deepEqual(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  if (Array.isArray(a) && Array.isArray(b)) {
+    return a.length === b.length && a.every((item, index) => deepEqual(item, b[index]));
+  }
+  return unionKeys(a, b).every((key) => deepEqual(field(a, key), field(b, key)));
+}

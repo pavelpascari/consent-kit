@@ -10,9 +10,15 @@
 # runs on dynamic ports; the file as committed is valid on its own.
 version: 1
 
+# The controller is fictional: every name, address and authority is an example value.
 controller:
   name: Static Site Example
   contact: privacy@static-site.example
+  address: Example Street 1, 00000 Exampletown
+  dpo: false
+  supervisoryAuthority:
+    name: Example Data Protection Authority
+    url: https://dpa.example/complaints
 
 locales: [en]
 defaultLocale: en
@@ -27,6 +33,11 @@ purposes:
       en: Remembers your privacy choices and your colour theme so the site works as you left it.
     dataCategories: [consent_choices, display_preferences]
     retention: 182d
+    legitimateInterest:
+      en: Keeping a record of your privacy choices and showing the site in the theme you picked.
+    automatedDecisionMaking: false
+    dataSubjects: [visitors]
+    processors: []
 
   - id: analytics
     version: 1
@@ -38,6 +49,8 @@ purposes:
       en: Counts page views with a visitor id cookie to see which pages are read.
     dataCategories: [usage_events, visitor_id]
     retention: 90d
+    automatedDecisionMaking: false
+    dataSubjects: [visitors]
 
   - id: media
     version: 1
@@ -49,6 +62,8 @@ purposes:
       en: Loads the video player from Acme Video, which then receives your IP address.
     dataCategories: [ip_address]
     retention: session
+    automatedDecisionMaking: false
+    dataSubjects: [visitors]
 
 processors:
   - id: acme-video
@@ -70,6 +85,7 @@ artefacts:
     kind: storage
     area: local
     key: theme
+    duration: persistent
     purposes: [essential]
     description:
       en: Remembers whether you chose the light or the dark theme.
@@ -83,6 +99,19 @@ artefacts:
     purposes: [media]
 
 collectionPoints: []
+
+dataCategories:
+  consent_choices: { title: { en: Your privacy choices } }
+  display_preferences: { title: { en: Display preferences } }
+  usage_events: { title: { en: Pages viewed } }
+  visitor_id: { title: { en: Visitor id } }
+  ip_address: { title: { en: IP address } }
+
+dataSubjectCategories:
+  visitors: { title: { en: Visitors of the website } }
+
+securityMeasures:
+  en: Example text. The site is static; no personal data is stored on the server.
 
 # Acme Analytics is adopted as a preset instead of being declared by hand: the
 # preset writes the processor "acme-analytics" and the artefacts acme_script,

@@ -45,6 +45,22 @@ describe('guardManifest', () => {
     ]);
   });
 
+  it('lists declared stylesheets, fonts and media with the endpoints, never gated', () => {
+    const registry = fixtureRegistry();
+    registry.artefacts.push(
+      { id: 'brand-css', kind: 'stylesheet', src: 'https://fonts.example/css/brand.css?v=3', purposes: ['essential'], processor: 'plausible' },
+      { id: 'brand-font', kind: 'font', src: 'https://static.fonts.example', purposes: ['essential'], processor: 'plausible' },
+      { id: 'intro-film', kind: 'media', src: '/media/intro.mp4', purposes: ['essential'] },
+    );
+    const compiled = guardManifest(registry);
+    expect(compiled.endpoints.filter((entry) => ['brand-css', 'brand-font', 'intro-film'].includes(entry.id))).toEqual([
+      { id: 'brand-css', name: 'https://fonts.example/css/brand.css', categories: [] },
+      { id: 'brand-font', name: 'https://static.fonts.example', categories: [] },
+      { id: 'intro-film', name: '/media/intro.mp4', categories: [] },
+    ]);
+    expect(compiled.scripts.map((entry) => entry.id)).toEqual(manifest.scripts.map((entry) => entry.id));
+  });
+
   it('keeps two endpoints on one origin apart, each with its own consent requirement', () => {
     const registry = fixtureRegistry();
     registry.artefacts.push(

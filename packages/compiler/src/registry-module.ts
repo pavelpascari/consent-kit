@@ -8,6 +8,9 @@ const KINDS: { kind: ArtefactKind; name: string }[] = [
   { kind: 'iframe', name: 'Iframe' },
   { kind: 'pixel', name: 'Pixel' },
   { kind: 'endpoint', name: 'Endpoint' },
+  { kind: 'stylesheet', name: 'Stylesheet' },
+  { kind: 'font', name: 'Font' },
+  { kind: 'media', name: 'Media' },
 ];
 
 /**
@@ -17,7 +20,7 @@ const KINDS: { kind: ArtefactKind; name: string }[] = [
  * Ids are sorted; an empty id space yields `never` and `{}`.
  *
  * Emitted: PurposeId, ConsentPurposeId, ProcessorId, ArtefactId,
- * {Script,Cookie,Storage,Iframe,Pixel,Endpoint}Id, CollectionPointId.
+ * {Script,Cookie,Storage,Iframe,Pixel,Endpoint,Stylesheet,Font,Media}Id, CollectionPointId.
  */
 export function renderRegistryModule(registry: Registry): string {
   const blocks = [

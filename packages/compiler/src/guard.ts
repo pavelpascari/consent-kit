@@ -21,6 +21,12 @@ import { compareStrings, consentCategoriesOf, consentPurposeIds, consentServiceO
  *    requirements, and a path nothing declares is undeclared even on a declared
  *    origin. A bare origin stays a bare origin and covers every path on it;
  *  - a site-relative path stays site-relative.
+ *  - stylesheets, fonts and media files are listed with the endpoints, as declared
+ *    network destinations. The guard does not police them: it has no hook for a
+ *    `<link>`, a CSS `url()` or a `<video>`, and they are never consent-gated. The
+ *    entries are there so that the audit, which matches against this manifest,
+ *    knows a declared load from an undeclared one. Stopping an undeclared one is
+ *    the Content-Security-Policy's job.
  * (The Content-Security-Policy, by contrast, stays origin-level: see `csp.ts`.)
  * CookieConsent's own `cc_cookie` is added as always-allowed unless the registry
  * declares a cookie with that exact name.
@@ -66,6 +72,12 @@ export function guardManifest(registry: Registry): GuardManifest {
       case 'pixel':
       case 'endpoint':
         manifest.endpoints.push(matcher(urlPrefixOf(artefact.url), undefined));
+        break;
+      case 'stylesheet':
+      case 'font':
+      case 'media':
+        // Never gated (the validator refuses a consent purpose on them), so `categories` is empty.
+        manifest.endpoints.push(matcher(urlPrefixOf(artefact.src), undefined));
         break;
     }
   }

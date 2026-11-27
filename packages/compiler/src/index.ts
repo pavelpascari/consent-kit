@@ -12,9 +12,13 @@ export { UI_STRINGS, uiStringsFor, type UiStrings } from './strings.ts';
 export { guardManifest } from './guard.ts';
 export {
   contentSecurityPolicy,
+  describeCspDeviations,
+  CSP_FETCH_DIRECTIVES,
   type ContentSecurityPolicy,
   type ContentSecurityPolicyOptions,
+  type CspDeviation,
   type CspDirective,
+  type CspFetchDirective,
 } from './csp.ts';
 export { renderRegistryModule } from './registry-module.ts';
 export { consentScriptTag } from './script-tag.ts';

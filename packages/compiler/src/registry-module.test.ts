@@ -30,6 +30,9 @@ describe('renderRegistryModule', () => {
     expect(source).toContain('export type IframeId = "map-embed";');
     expect(source).toContain('export type PixelId = "ads-pixel";');
     expect(source).toContain('export type EndpointId = "api" | "stats-endpoint";');
+    expect(source).toContain('export type StylesheetId = never;');
+    expect(source).toContain('export type FontId = never;');
+    expect(source).toContain('export type MediaId = never;');
     expect(source).toContain('export type CollectionPointId = "contact-form";');
     expect(source).toContain('export type ArtefactId = "ads-cookie" | "ads-pixel" | "api" |');
     expect(source).toContain(

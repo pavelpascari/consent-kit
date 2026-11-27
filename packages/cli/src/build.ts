@@ -1,0 +1,62 @@
+import { createHash } from 'node:crypto';
+import { compile, contentSecurityPolicy, guardManifest } from '@consent-kit/compiler';
+import { renderInlineGuard, type GuardMode } from '@consent-kit/guard';
+import type { Registry } from '@consent-kit/schema';
+import { renderStorageModule } from '@consent-kit/storage';
+
+export const GUARD_MODES: readonly GuardMode[] = ['throw', 'record', 'report', 'enforce'];
+export const DEFAULT_GUARD_MODE: GuardMode = 'enforce';
+export const DEFAULT_OUT_DIR = 'src/consent.gen';
+
+export const INLINE_GUARD_FILE = 'guard.inline.js';
+export const HEADERS_FILE = '_headers';
+export const STORAGE_MODULE_FILE = 'storage.gen.ts';
+
+export interface BuildOptions {
+  /** The pending revision: what CookieConsent compares a visitor's stored consent against. */
+  revision: number;
+  guardMode: GuardMode;
+  reportUrl?: string;
+}
+
+/** Every generated file as filename → contents, in a stable order. Performs no I/O. */
+export function buildOutputs(registry: Registry, options: BuildOptions): Record<string, string> {
+  const compiled = compile(registry, { revision: options.revision });
+  const guard = renderInlineGuard({
+    manifest: guardManifest(registry),
+    mode: options.guardMode,
+    reportUrl: options.reportUrl,
+  });
+  // The guard is meant to be inlined verbatim as the first script in <head>, so
+  // the CSP must allow exactly this text; without the hash it would block it.
+  const guardFile = `${guard}\n`;
+  const csp = contentSecurityPolicy(registry, {
+    inlineScriptHashes: [createHash('sha256').update(guardFile, 'utf8').digest('base64')],
+  });
+  const files: Record<string, string> = {
+    ...compiled,
+    'csp.json': `${JSON.stringify(csp, null, 2)}\n`,
+    [INLINE_GUARD_FILE]: guardFile,
+    [STORAGE_MODULE_FILE]: renderStorageModule(registry),
+    [HEADERS_FILE]: headersFile(csp.header),
+  };
+  return Object.fromEntries(Object.entries(files).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+}
+
+/** A `_headers` fragment (Netlify / Cloudflare Pages format) that sets the CSP on every path. */
+export function headersFile(cspHeader: string): string {
+  return `/*\n  Content-Security-Policy: ${cspHeader}\n`;
+}
+
+export type FileStatus = 'created' | 'updated' | 'unchanged';
+
+/** Compares generated contents with what is on disk (`null` = file missing). */
+export function planWrites(
+  outputs: Readonly<Record<string, string>>,
+  existing: (name: string) => string | null,
+): { name: string; status: FileStatus }[] {
+  return Object.entries(outputs).map(([name, contents]) => {
+    const current = existing(name);
+    return { name, status: current === null ? 'created' : current === contents ? 'unchanged' : 'updated' };
+  });
+}

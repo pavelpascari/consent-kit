@@ -1,0 +1,54 @@
+{
+  "name": "consent-kit",
+  "version": "0.0.0",
+  "description": "Command-line tool for consent-kit: validate, diff, check, build and audit a privacy registry.",
+  "type": "module",
+  "license": "MIT",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=20"
+  },
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "bin": {
+    "consent-kit": "./src/bin.ts"
+  },
+  "publishConfig": {
+    "access": "public",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      },
+      "./package.json": "./package.json"
+    },
+    "bin": {
+      "consent-kit": "./dist/bin.js"
+    }
+  },
+  "scripts": {
+    "build": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\" && tsup"
+  },
+  "dependencies": {
+    "@consent-kit/schema": "workspace:*",
+    "@consent-kit/presets": "workspace:*",
+    "@consent-kit/compiler": "workspace:*",
+    "@consent-kit/documents": "workspace:*",
+    "@consent-kit/guard": "workspace:*",
+    "@consent-kit/storage": "workspace:*"
+  },
+  "peerDependencies": {
+    "@consent-kit/audit": "workspace:*"
+  },
+  "peerDependenciesMeta": {
+    "@consent-kit/audit": {
+      "optional": true
+    }
+  }
+}

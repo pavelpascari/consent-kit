@@ -16,6 +16,7 @@ function report(overrides: Partial<Record<(typeof CHECK_IDS)[number], Partial<Ch
     coverage: { exercised: ['a', 'b'], unexercised: [], undeclared: [], wrongPurpose: [], attributeDrift: [] },
     summary: { passed: count('pass'), warned: count('warn'), failed: count('fail'), skipped: count('skipped') },
     csp: { level: 'strict', deviations: [] },
+    receipts: { endpoint: '/consent-receipts' },
     ...extra,
   };
 }
@@ -33,6 +34,7 @@ describe('renderReport', () => {
       'PASS  5. GPC honoured',
       'PASS  6. Undeclared drift',
       'PASS  7. Banner UX',
+      'PASS  Consent receipts: one per decision',
       'PASS  Coverage: attribute drift',
       'PASS  Coverage: unexercised declarations',
       'PASS  Setup: runtime guard installed',
@@ -42,8 +44,19 @@ describe('renderReport', () => {
       '',
       'Content-Security-Policy (as generated from the registry): strict.',
       '',
-      'Audit passed: 11 checks passed (5.2s).',
+      'Audit passed: 12 checks passed (5.2s).',
     ]);
+  });
+
+  it('states an opt-out from consent receipts, with its reason, before any check', () => {
+    const optOut: Finding = { severity: 'warning', code: 'receipts-opted-out', message: 'NOT CHECKED: the registry opts out of consent receipts.' };
+    const lines = renderReport(
+      report({ 'consent-receipts': { status: 'warn', findings: [optOut] } }, { receipts: { optOut: { reason: 'The parent site records every decision, ticket PRIV-12.' } } }),
+    );
+    expect(lines.slice(2, 6)).toEqual(['', 'CONSENT RECEIPTS NOT KEPT: the registry opts out. Reason given: The parent site records every decision, ticket PRIV-12.', '', 'PASS  1. Pre-consent silence']);
+    expect(lines).toContain('WARN  Consent receipts: one per decision');
+    // An endpoint is the normal case: nothing extra.
+    expect(renderReport(report()).some((line) => line.includes('NOT KEPT'))).toBe(false);
   });
 
   it('lists every deviation of the generated Content-Security-Policy from strict, with its reason', () => {
@@ -92,6 +105,6 @@ describe('renderReport', () => {
     expect(lines).toContain('      warning  cookie "x" (artefact "x") is declared but was never observed.');
     expect(lines).toContain('Coverage: 1 of 2 declared artefacts observed; 1 undeclared; 0 used without consent; 0 with attribute drift.');
     expect(lines).toContain('Unexercised: x');
-    expect(lines[lines.length - 1]).toBe('Audit FAILED: 8 checks passed, 1 with warnings, 1 failed, 1 skipped (5.2s).');
+    expect(lines[lines.length - 1]).toBe('Audit FAILED: 9 checks passed, 1 with warnings, 1 failed, 1 skipped (5.2s).');
   });
 });

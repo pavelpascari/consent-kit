@@ -1,5 +1,5 @@
 /**
- * The seven checks of spec section 9. Each one opens its own fresh browser
+ * The seven checks of spec section 9, and the consent-receipts check. Each one opens its own fresh browser
  * context(s), so they are independent and can run in parallel.
  *
  * Who reports what. Checks 1-5 judge DECLARED artefacts against the consent
@@ -13,6 +13,7 @@ import type { Browser } from 'playwright';
 import { describe, exercisedIds, undeclared, wrongPurpose } from './analysis.ts';
 import { acceptAll, ConsentNotRecordedError, DriveError, isVisible, rejectAll, saveCategories, type Banner } from './banner.ts';
 import { boundTo, classify, expectedFor, type Declared } from './matching.ts';
+import { expectedReceipt, receiptFindings } from './receipts.ts';
 import { Session, type SessionConfig, type SessionOptions, type Snapshot } from './session.ts';
 import type { CheckId, Finding, GuardStatus, Observation, Tolerances, PolicyViolation } from './types.ts';
 import { compareWeight, type ButtonMeasure } from './ux.ts';
@@ -404,6 +405,76 @@ function bannerUx(env: CheckEnvironment): Promise<CheckOutcome> {
   });
 }
 
+const NO_SESSIONS = { observations: [], guard: [], violations: [] };
+
+/**
+ * Consent receipts. With `receipts.endpoint` declared: accepting everything, rejecting
+ * everything (each in a fresh context) and then withdrawing what was accepted must each
+ * POST exactly one receipt to the endpoint, of the documented shape and saying what was
+ * decided. With the opt-out: a warning that states it with its reason, never a silent pass.
+ */
+function consentReceipts(env: CheckEnvironment): Promise<CheckOutcome> {
+  const receipts = env.registry.receipts;
+  const categories = env.declared.consentCategories;
+  if (receipts === undefined) {
+    if (categories.length === 0) return Promise.resolve({ findings: [], ...NO_SESSIONS });
+    return Promise.resolve({
+      findings: [
+        {
+          severity: 'error',
+          code: 'receipts-not-stated',
+          message: `the registry asks for consent (${categories.join(', ')}) but has no "receipts" section, so nothing says where the proof of a decision goes. "consent-kit check" refuses such a registry.`,
+        },
+      ],
+      ...NO_SESSIONS,
+    });
+  }
+  if ('optOut' in receipts) {
+    return Promise.resolve({
+      findings: [
+        {
+          severity: 'warning',
+          code: 'receipts-opted-out',
+          message: `NOT CHECKED: the registry opts out of consent receipts, so no visitor's decision is recorded beyond the consent cookie in their browser. Reason given: ${receipts.optOut.reason}`,
+        },
+      ],
+      ...NO_SESSIONS,
+    });
+  }
+
+  const endpoint = new URL(receipts.endpoint, env.session.siteUrl);
+  const target = endpoint.origin + endpoint.pathname;
+  const toEndpoint = (session: Session, from: number) =>
+    session.posts.slice(from).filter((post) => {
+      const url = new URL(post.url);
+      return url.origin + url.pathname === target;
+    });
+  /** Runs one decision and judges the receipts it sent. */
+  const judge = async (session: Session, decision: string, event: 'first' | 'change', granted: readonly string[], decide: () => Promise<unknown>): Promise<Finding[]> => {
+    const from = session.posts.length;
+    try {
+      await decide();
+    } catch (error) {
+      return [driveFinding(error, `could not ${decision}`)];
+    }
+    const expected = { ...expectedReceipt(env.registry, event, granted), consentId: await session.consentId() };
+    return receiptFindings(toEndpoint(session, from), expected, decision, target);
+  };
+
+  return perSession(env, ['accept', 'reject'] as const, async (journey, session) => {
+    const [first] = env.pages as [string, ...string[]];
+    session.setPhase(BEFORE, []);
+    await session.visit(first);
+    if (journey === 'reject') return judge(session, 'rejecting all', 'first', [], () => rejectAll(session, env.banner, 'after rejecting'));
+    const accepted = await judge(session, 'accepting all', 'first', categories, () => acceptAll(session, env.banner, 'after accepting all'));
+    if (accepted.some((finding) => finding.code === 'cannot-drive' || finding.code === 'consent-not-recorded')) return accepted;
+    const withdrawn = await judge(session, 'withdrawing everything after accepting it', 'change', [], () =>
+      saveCategories(session, env.banner, [], 'after withdrawing everything'),
+    );
+    return [...accepted, ...withdrawn];
+  });
+}
+
 export const BROWSER_CHECKS: Record<BrowserCheckId, (env: CheckEnvironment) => Promise<CheckOutcome>> = {
   'pre-consent-silence': preConsentSilence,
   'reject-means-reject': rejectMeansReject,
@@ -412,4 +483,5 @@ export const BROWSER_CHECKS: Record<BrowserCheckId, (env: CheckEnvironment) => P
   'gpc-honoured': gpcHonoured,
   'undeclared-drift': undeclaredDrift,
   'banner-ux': bannerUx,
+  'consent-receipts': consentReceipts,
 };

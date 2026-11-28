@@ -16,6 +16,7 @@ describe('the example site', () => {
       ['gpc-honoured', 'pass'],
       ['undeclared-drift', 'pass'],
       ['banner-ux', 'pass'],
+      ['consent-receipts', 'pass'],
       ['attribute-drift', 'pass'],
       ['unexercised', 'pass'],
       ['guard-installed', 'pass'],

@@ -3,7 +3,7 @@
  * a page comes from here:
  *
  *  - every request the context makes (Playwright's `request` event), minus the
- *    internal traffic of cross-origin iframes;
+ *    internal traffic of cross-origin iframes, and the body of every POST;
  *  - the browser's own view at each snapshot: `context.cookies()` (HttpOnly
  *    included), the page's localStorage / sessionStorage keys and IndexedDB names;
  *  - writes intercepted in the page (`document.cookie`, `Storage#setItem`), so a
@@ -17,6 +17,7 @@
  *    refused an inline script because of the Content-Security-Policy.
  */
 import type { Browser, BrowserContext, Page, Request } from 'playwright';
+import type { SentReceipt } from './receipts.ts';
 import type { ExerciseContext, GuardStatus, Observation, ObservedCookie, ObservedKind, PolicyViolation } from './types.ts';
 
 export interface SessionConfig {
@@ -159,6 +160,8 @@ export class Session {
   readonly guardBlocked: GuardBlocked[] = [];
   /** One entry per snapshot: was the page's guard running? */
   readonly guardStatus: GuardStatus[] = [];
+  /** Every POST the context sent, with its body: what the consent-receipts check reads. */
+  readonly posts: SentReceipt[] = [];
   /** What the page's Content-Security-Policy refused that is not a request: inline styles and scripts, eval, data: and blob:. */
   readonly policyViolations: PolicyViolation[] = [];
   /** Pathnames of pages on which the CSP refused an inline script. */
@@ -263,6 +266,7 @@ export class Session {
     this.lastActivity = Date.now();
     const key = stripQuery(request.url());
     if (!key) return;
+    if (request.method() === 'POST') this.posts.push({ url: request.url(), body: request.postData(), page: this.path, phase: this.phase });
 
     let frame: ReturnType<Request['frame']> | null = null;
     try {
@@ -395,17 +399,29 @@ export class Session {
     return this.snapshot();
   }
 
-  /** The categories in CookieConsent's consent cookie, or null when there is no (readable) cookie. */
-  async consentCategories(): Promise<string[] | null> {
+  /** CookieConsent's consent cookie, parsed, or null when there is no (readable) cookie. */
+  private async consentCookie(): Promise<{ categories?: unknown; consentId?: unknown } | null> {
     const cookies = await this.context.cookies(this.config.siteUrl);
     const cookie = cookies.find((c) => c.name === this.config.consentCookieName);
     if (!cookie) return null;
     try {
-      const value = JSON.parse(decodeURIComponent(cookie.value)) as { categories?: unknown };
-      return Array.isArray(value.categories) ? value.categories.filter((c): c is string => typeof c === 'string') : null;
+      const value: unknown = JSON.parse(decodeURIComponent(cookie.value));
+      return typeof value === 'object' && value !== null ? (value as { categories?: unknown; consentId?: unknown }) : null;
     } catch {
       return null;
     }
+  }
+
+  /** The categories in CookieConsent's consent cookie, or null when there is no (readable) cookie. */
+  async consentCategories(): Promise<string[] | null> {
+    const value = await this.consentCookie();
+    return value && Array.isArray(value.categories) ? value.categories.filter((c): c is string => typeof c === 'string') : null;
+  }
+
+  /** The `consentId` in CookieConsent's consent cookie, or null. */
+  async consentId(): Promise<string | null> {
+    const value = await this.consentCookie();
+    return typeof value?.consentId === 'string' ? value.consentId : null;
   }
 
   /**

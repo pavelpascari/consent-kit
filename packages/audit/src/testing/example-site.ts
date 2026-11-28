@@ -34,6 +34,8 @@ export interface RunningExample {
   presets?: PresetReport;
   /** Requests the fake vendors received. */
   vendorHits: string[];
+  /** Bodies of the consent receipts the site received. */
+  receipts: string[];
   close(): Promise<void>;
 }
 
@@ -103,6 +105,7 @@ export async function startExample(options: ExampleOptions = {}): Promise<Runnin
       registry: parsed.registry,
       presets: parsed.presets,
       vendorHits: vendor.hits,
+      receipts: site.receipts,
       close: async () => {
         await Promise.all([site.close(), vendor.close()]);
         rmSync(work, { recursive: true, force: true });

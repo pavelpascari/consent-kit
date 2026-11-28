@@ -22,6 +22,7 @@ function fakeReport(ok: boolean): AuditReport {
     coverage: { exercised: [], unexercised: [], undeclared: [], wrongPurpose: [], attributeDrift: [] },
     summary: { passed: ok ? 9 : 0, warned: 0, failed: ok ? 0 : 9, skipped: 0 },
     csp: { level: 'strict', deviations: [] },
+    receipts: { endpoint: '/consent-receipts' },
   };
 }
 

@@ -146,6 +146,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditReport> {
     coverage: coverageOf(options.registry, declared, observations, { strict, tolerances }),
     summary: { passed: count('pass'), warned: count('warn'), failed: count('fail'), skipped: count('skipped') },
     csp: { level, deviations },
+    receipts: options.registry.receipts ?? null,
     ...(options.presets && options.presets.applied.length > 0
       ? { presets: { applied: options.presets.applied, overrides: options.presets.overrides } }
       : {}),

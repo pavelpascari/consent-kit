@@ -11,6 +11,11 @@ function plural(count: number, noun: string): string {
 /** The report as plain text lines, one block per check, findings indented under it. */
 export function renderReport(report: AuditReport): string[] {
   const lines = [`consent-kit audit of ${report.url}`, `Pages: ${report.pages.join(', ')}${report.strict ? '  (strict)' : ''}`, ''];
+  // An opt-out from consent receipts is stated before anything else: the audit cannot vouch for a record that is not kept.
+  const receipts = report.receipts;
+  if (receipts && 'optOut' in receipts) {
+    lines.push(`CONSENT RECEIPTS NOT KEPT: the registry opts out. Reason given: ${receipts.optOut.reason}`, '');
+  }
   for (const check of report.checks) {
     lines.push(`${LABEL[check.status]}  ${check.title}`);
     for (const finding of check.findings) {

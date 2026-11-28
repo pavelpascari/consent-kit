@@ -1,10 +1,10 @@
 import type { CspDeviation } from '@consent-kit/compiler';
-import type { AppliedPreset, OverrideRecord, Registry } from '@consent-kit/schema';
+import type { AppliedPreset, OverrideRecord, Receipts, Registry } from '@consent-kit/schema';
 import type { Browser, Page } from 'playwright';
 
 /**
- * The seven checks of spec section 9, the two coverage classes of 6b that no
- * numbered check owns, and two setup checks: that a guard shipped in the page
+ * The seven checks of spec section 9, the consent-receipts check, the two coverage
+ * classes of 6b that no numbered check owns, and two setup checks: that a guard shipped in the page
  * actually runs, and that the site's own markup and code do not violate its
  * Content-Security-Policy. The last four are derived from what the browser checks' sessions saw.
  */
@@ -16,6 +16,7 @@ export const CHECK_IDS = [
   'gpc-honoured',
   'undeclared-drift',
   'banner-ux',
+  'consent-receipts',
   'attribute-drift',
   'unexercised',
   'guard-installed',
@@ -32,6 +33,7 @@ export const CHECK_TITLES: Record<CheckId, string> = {
   'gpc-honoured': '5. GPC honoured',
   'undeclared-drift': '6. Undeclared drift',
   'banner-ux': '7. Banner UX',
+  'consent-receipts': 'Consent receipts: one per decision',
   'attribute-drift': 'Coverage: attribute drift',
   unexercised: 'Coverage: unexercised declarations',
   'guard-installed': 'Setup: runtime guard installed',
@@ -133,6 +135,16 @@ export type FindingCode =
   | 'csp-violation'
   /** The runtime guard (record mode) blocked an attempt. Informational. */
   | 'guard-blocked'
+  /** Consent receipts: a decision sent no receipt to the declared endpoint. */
+  | 'receipt-missing'
+  /** Consent receipts: a decision sent more than one. */
+  | 'receipt-duplicate'
+  /** Consent receipts: the receipt is not of the documented shape, or says something else than the decision. */
+  | 'receipt-malformed'
+  /** Consent receipts: the registry opts out. A warning that carries the reason. */
+  | 'receipts-opted-out'
+  /** Consent receipts: the registry asks for consent but has no `receipts` section. */
+  | 'receipts-not-stated'
   /** The check itself crashed. */
   | 'check-error';
 
@@ -195,6 +207,11 @@ export interface AuditReport {
    * (It describes the generated policy, not the header the audited server actually sent.)
    */
   csp: { level: 'strict' | 'loosened'; deviations: CspDeviation[] };
+  /**
+   * The registry's `receipts` section: the endpoint the consent-receipts check verified, or
+   * the opt-out and its reason (also a warning of that check). Null without a section.
+   */
+  receipts: Receipts | null;
 }
 
 /** CSS selectors for the banner. The defaults are CookieConsent v3's own markup. */

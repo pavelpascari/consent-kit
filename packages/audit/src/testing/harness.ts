@@ -30,9 +30,15 @@ export const clickThemeToggle = async (page: Page): Promise<void> => {
 };
 
 export async function audit(example: ExampleOptions, options: Partial<AuditOptions> = {}): Promise<AuditReport> {
+  return (await auditWithSite(example, options)).report;
+}
+
+/** `audit`, plus what the example's own server received: the consent receipts. */
+export async function auditWithSite(example: ExampleOptions, options: Partial<AuditOptions> = {}): Promise<{ report: AuditReport; receipts: string[] }> {
   const site = await startExample(example);
   try {
-    return await runAudit({ url: site.url, registry: site.registry, presets: site.presets, pages: EXAMPLE_PAGES, browser, exercise: clickThemeToggle, ...options });
+    const report = await runAudit({ url: site.url, registry: site.registry, presets: site.presets, pages: EXAMPLE_PAGES, browser, exercise: clickThemeToggle, ...options });
+    return { report, receipts: [...site.receipts] };
   } finally {
     await site.close();
   }

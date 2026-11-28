@@ -363,6 +363,42 @@ describe('consent receipts', () => {
     expect(cli(['build']).out).toMatch(/^warning {2}receipts\/opted-out/m);
   });
 
+  describe('the receipt manifest', () => {
+    const MANIFEST = 'src/consent.gen/receipts.manifest.gen.json';
+    type Manifest = { manifestVersion: number; endpoint: string; policies: { policyHash: string; revision: number; consentPurposes: Record<string, number>; otherPurposes: string[] }[] };
+
+    it('is written next to the other outputs with the policy the generated module sends', () => {
+      expect(cli(['build']).code).toBe(0);
+      const manifest = readJson<Manifest>(MANIFEST);
+      const report = jsonReport();
+      expect(manifest).toEqual({
+        manifestVersion: 1,
+        endpoint: '/api/consent-receipts',
+        policies: [{ policyHash: report.policyHash, revision: 1, consentPurposes: { analytics: 1, contributor_credit: 1 }, otherPurposes: expect.any(Array) }],
+      });
+      expect(manifest.policies[0]?.otherPurposes.length).toBeGreaterThan(0);
+      expect(readFileSync(join(dir, 'src/consent.gen/cookieconsent.config.gen.ts'), 'utf8')).toContain(`policyHash: "${report.policyHash}"`);
+    });
+
+    it('also lists the released policy while the registry has unreleased changes', () => {
+      cli(['release']);
+      const releasedHash = readLock().policyHash;
+      writeRegistry(fixtureWith(LONGER_RETENTION, ANALYTICS_V2));
+      expect(cli(['build']).code).toBe(0);
+      const manifest = readJson<Manifest>(MANIFEST);
+      expect(manifest.policies.map((policy) => [policy.policyHash, policy.revision, policy.consentPurposes])).toEqual([
+        [jsonReport().policyHash, 2, { analytics: 2, contributor_credit: 1 }],
+        [releasedHash, 1, { analytics: 1, contributor_credit: 1 }],
+      ]);
+    });
+
+    it('is not written when the registry opts out', () => {
+      writeRegistry(fixtureWith(OPT_OUT));
+      expect(cli(['build']).code).toBe(0);
+      expect(existsSync(join(dir, MANIFEST))).toBe(false);
+    });
+  });
+
   it('refuses to build a registry that asks for consent without saying where receipts go', () => {
     writeRegistry(fixtureWith([ENDPOINT, '']));
     const { code, out, err } = cli(['build']);
@@ -394,6 +430,7 @@ describe('build', () => {
     'guard-manifest.json',
     'guard.inline.js',
     'policy.json',
+    'receipts.manifest.gen.json',
     'registry.gen.ts',
     'storage.gen.ts',
   ];
@@ -404,7 +441,7 @@ describe('build', () => {
     expect(code).toBe(0);
     expect(readdirSync(join(dir, OUT)).sort()).toEqual(FILES);
     expect(out).toContain(`created  ${join(OUT, 'policy.json')}`);
-    expect(out).toContain('Built revision 1 with guard mode "enforce": 8 written, 0 unchanged.');
+    expect(out).toContain('Built revision 1 with guard mode "enforce": 9 written, 0 unchanged.');
 
     const csp = JSON.parse(generated('csp.json')) as { header: string };
     expect(generated('_headers')).toBe(`/*\n  Content-Security-Policy: ${csp.header}\n`);
@@ -498,7 +535,7 @@ csp:
     const past = new Date('2001-01-01T00:00:00Z');
     for (const name of FILES) utimesSync(join(dir, OUT, name), past, past);
     const { out } = cli(['build']);
-    expect(out).toContain('0 written, 8 unchanged');
+    expect(out).toContain('0 written, 9 unchanged');
     for (const name of FILES) expect(statSync(join(dir, OUT, name)).mtimeMs).toBe(past.getTime());
   });
 
@@ -508,7 +545,7 @@ csp:
     const { out } = cli(['build']);
     expect(out).toContain(`updated    ${join(OUT, 'csp.json')}`);
     expect(out).toContain(`unchanged  ${join(OUT, 'policy.json')}`);
-    expect(out).toContain('1 written, 7 unchanged');
+    expect(out).toContain('1 written, 8 unchanged');
   });
 
   it('refuses to build when the check fails and writes nothing', () => {
@@ -546,7 +583,7 @@ csp:
       const { code, out, err } = cli(['build', '--check']);
       expect(code).toBe(1);
       expect(out).toContain(`missing  ${join(OUT, 'policy.json')}`);
-      expect(err).toContain('8 generated files out of date');
+      expect(err).toContain('9 generated files out of date');
       expect(existsSync(join(dir, OUT))).toBe(false);
     });
 
@@ -554,7 +591,7 @@ csp:
       cli(['build']);
       const { code, out } = cli(['build', '--check']);
       expect(code).toBe(0);
-      expect(out).toContain('8 generated files in src/consent.gen are up to date');
+      expect(out).toContain('9 generated files in src/consent.gen are up to date');
     });
 
     it('exits 1 and names the stale files after the registry changed, without touching them', () => {

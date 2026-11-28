@@ -30,7 +30,7 @@ export type {
   ReportedChange,
   ReviewFile,
 } from './report.ts';
-export { buildOutputs, headersFile, planWrites, DEFAULT_GUARD_MODE, DEFAULT_OUT_DIR, GUARD_MODES } from './build.ts';
+export { buildOutputs, headersFile, planWrites, DEFAULT_GUARD_MODE, DEFAULT_OUT_DIR, GUARD_MODES, RECEIPTS_MANIFEST_FILE } from './build.ts';
 export type { BuildOptions, FileStatus } from './build.ts';
 export { DEFAULT_REGISTRY_FILE, LOCK_FILE, REVIEW_FILE } from './files.ts';
 export { renderChangelogEntry, renderCheck, renderDiff, renderValidationErrors } from './render.ts';

@@ -20,7 +20,7 @@ import {
   writeFile,
 } from './files.ts';
 import { coloured, plain, plural, renderChangelogEntry, renderCheck, renderDiff, renderValidationErrors, revisionSentence, type Painter } from './render.ts';
-import { analyse, makeLock, type Analysis } from './report.ts';
+import { analyse, makeLock, type Analysis, type LockFile } from './report.ts';
 
 export const EXIT_OK = 0;
 /** The check failed, or generated files are stale. */
@@ -288,6 +288,7 @@ function version(): string {
 // ---------------------------------------------------------------------------------------------
 
 interface Loaded extends Analysis {
+  lock: LockFile | null;
   /** Absolute paths. */
   lockFile: string;
   reviewFile: string;
@@ -305,14 +306,15 @@ function load(ctx: Context, flags: Flags): Loaded {
   const lockFile = resolve(ctx.cwd, lockPath);
   const reviewFile = resolve(ctx.cwd, reviewPath);
 
+  const lock = loadLock(lockFile);
   const analysis = analyse({
     registryPath,
     lockPath,
     parsed: parseRegistry(yaml),
-    lock: loadLock(lockFile),
+    lock,
     review: loadReview(reviewFile),
   });
-  return { ...analysis, lockFile, reviewFile };
+  return { ...analysis, lock, lockFile, reviewFile };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -345,7 +347,7 @@ function build(ctx: Context, flags: Flags): number {
   }
   const outDir = flags.out ?? DEFAULT_OUT_DIR;
 
-  const { report, registry } = load(ctx, flags);
+  const { report, registry, lock } = load(ctx, flags);
   if (!report.ok || registry === undefined || report.revision.pending === null) {
     ctx.out(renderCheck(report, ctx.paint));
     ctx.err('build refused: the check failed');
@@ -356,6 +358,7 @@ function build(ctx: Context, flags: Flags): number {
     revision: report.revision.pending,
     guardMode: guardMode as GuardMode,
     reportUrl: flags['report-url'],
+    released: lock === null ? undefined : { registry: lock.registry, policyHash: lock.policyHash, revision: lock.revision },
   });
   const target = (name: string) => resolve(ctx.cwd, outDir, name);
   const plan = planWrites(outputs, (name) => readIfExists(target(name)));

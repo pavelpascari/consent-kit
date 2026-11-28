@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { compile, contentSecurityPolicy, guardManifest, type ContentSecurityPolicy } from '@consent-kit/compiler';
+import { compile, contentSecurityPolicy, guardManifest, receiptManifest, type ContentSecurityPolicy, type ReceiptManifestOptions } from '@consent-kit/compiler';
 import { renderInlineGuard, type GuardMode } from '@consent-kit/guard';
 import type { Registry } from '@consent-kit/schema';
 import { renderStorageModule } from '@consent-kit/storage';
@@ -11,12 +11,16 @@ export const DEFAULT_OUT_DIR = 'src/consent.gen';
 export const INLINE_GUARD_FILE = 'guard.inline.js';
 export const HEADERS_FILE = '_headers';
 export const STORAGE_MODULE_FILE = 'storage.gen.ts';
+/** What a receipt endpoint (@consent-kit/server) checks receipts against. Only with `receipts.endpoint`. */
+export const RECEIPTS_MANIFEST_FILE = 'receipts.manifest.gen.json';
 
 export interface BuildOptions {
   /** The pending revision: what CookieConsent compares a visitor's stored consent against. */
   revision: number;
   guardMode: GuardMode;
   reportUrl?: string;
+  /** The released registry (the lock): the receipt manifest keeps accepting its receipts while it differs. */
+  released?: ReceiptManifestOptions['released'];
 }
 
 /** Every generated file as filename → contents, in a stable order. Performs no I/O. */
@@ -40,6 +44,8 @@ export function buildOutputs(registry: Registry, options: BuildOptions): Record<
     [STORAGE_MODULE_FILE]: renderStorageModule(registry),
     [HEADERS_FILE]: headersFile(csp),
   };
+  const manifest = receiptManifest(registry, { revision: options.revision, released: options.released });
+  if (manifest !== undefined) files[RECEIPTS_MANIFEST_FILE] = `${JSON.stringify(manifest, null, 2)}\n`;
   return Object.fromEntries(Object.entries(files).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
 }
 

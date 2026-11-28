@@ -457,6 +457,12 @@ function consentReceipts(env: CheckEnvironment): Promise<CheckOutcome> {
     } catch (error) {
       return [driveFinding(error, `could not ${decision}`)];
     }
+    // A beacon sent as the page reloads (the example reloads on a withdrawal) can be reported
+    // late on a busy machine: wait for the first one, then once more for a duplicate.
+    const deadline = Date.now() + env.session.timeoutMs;
+    while (toEndpoint(session, from).length === 0 && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 50));
+    await new Promise((resolve) => setTimeout(resolve, env.session.settleMs));
+    await session.settle();
     const expected = { ...expectedReceipt(env.registry, event, granted), consentId: await session.consentId() };
     return receiptFindings(toEndpoint(session, from), expected, decision, target);
   };

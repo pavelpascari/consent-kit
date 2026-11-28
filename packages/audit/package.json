@@ -1,6 +1,6 @@
 {
   "name": "@consent-kit/audit",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Browser audit for consent-kit: drives a running site with Playwright and checks what it does against the privacy registry.",
   "keywords": [
     "consent-kit",

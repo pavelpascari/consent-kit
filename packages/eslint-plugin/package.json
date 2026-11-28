@@ -1,6 +1,6 @@
 {
   "name": "@consent-kit/eslint-plugin",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "ESLint rule that forbids raw browser storage APIs in favour of the consent-kit storage facade.",
   "keywords": [
     "consent-kit",

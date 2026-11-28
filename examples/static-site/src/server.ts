@@ -1,5 +1,6 @@
 /**
- * Two tiny static servers on separate origins: the site, and the fake vendors.
+ * Two tiny static servers on separate origins: the site (which also takes consent
+ * receipts), and the fake vendors.
  * Used by `pnpm start` and by the audit's browser tests. node:http only.
  *
  * Both bind to 127.0.0.1. The site is addressed as http://localhost:<port> and
@@ -35,6 +36,14 @@ export interface RunningServer {
   origin: string;
   port: number;
   close(): Promise<void>;
+}
+
+/** Where the site answers consent receipts: `receipts.endpoint` in privacy.registry.yaml. */
+export const RECEIPTS_PATH = '/consent-receipts';
+
+export interface SiteServer extends RunningServer {
+  /** The body of every consent receipt POSTed to `RECEIPTS_PATH`, in order. */
+  receipts: string[];
 }
 
 export interface VendorServer extends RunningServer {
@@ -126,17 +135,34 @@ function listen(server: Server, port: number, host: string): Promise<RunningServ
   });
 }
 
-/** Serves the built site, with the real response headers from its `_headers` file. */
-export function startSiteServer(options: SiteServerOptions = {}): Promise<RunningServer> {
+/**
+ * Serves the built site, with the real response headers from its `_headers` file, and
+ * answers consent receipts: `POST /consent-receipts` is kept in `receipts` and answered 204.
+ * A real endpoint would hash the receipt's `consentId` and store it; this one only collects.
+ */
+export async function startSiteServer(options: SiteServerOptions = {}): Promise<SiteServer> {
   const root = resolve(options.root ?? DEFAULT_SITE_ROOT);
+  const receipts: string[] = [];
   const server = createServer((request: IncomingMessage, response: ServerResponse) => {
     const { pathname } = new URL(request.url ?? '/', 'http://site.invalid');
     const headers = headersFor(root, pathname);
+    if (request.method === 'POST' && pathname === RECEIPTS_PATH) {
+      let body = '';
+      request.setEncoding('utf8');
+      request.on('data', (chunk: string) => (body += chunk));
+      request.on('end', () => {
+        receipts.push(body);
+        response.writeHead(204, headers);
+        response.end();
+      });
+      return;
+    }
     const file = pathname === '/_headers' ? null : resolveFile(root, pathname);
     if (file) sendFile(response, file, headers);
     else notFound(response, headers);
   });
-  return listen(server, options.port ?? DEFAULT_SITE_PORT, SITE_HOST);
+  const running = await listen(server, options.port ?? DEFAULT_SITE_PORT, SITE_HOST);
+  return { ...running, receipts };
 }
 
 /**

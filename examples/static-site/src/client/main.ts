@@ -6,6 +6,9 @@
  * starting CookieConsent with the generated config, and calling the two
  * consent-kit helpers when consent changes: `storage.clearUnconsented()`
  * (CookieConsent's own autoClear only knows cookies) and `syncEmbeds`.
+ *
+ * Consent receipts need nothing here: importing the generated config installs them, and
+ * they follow CookieConsent's own events, so the `onChange` below does not replace them.
  */
 import { cookieConsentAccepted, syncEmbeds } from '@consent-kit/storage';
 import type * as CookieConsentApi from 'vanilla-cookieconsent';

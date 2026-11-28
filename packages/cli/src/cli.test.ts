@@ -365,7 +365,7 @@ describe('consent receipts', () => {
 
   describe('the receipt manifest', () => {
     const MANIFEST = 'src/consent.gen/receipts.manifest.gen.json';
-    type Manifest = { manifestVersion: number; endpoint: string; policies: { policyHash: string; revision: number; consentPurposes: Record<string, number>; otherPurposes: string[] }[] };
+    type Manifest = { manifestVersion: number; endpoint: string; policies: { policyHash: string; revision: number; consentPurposes: Record<string, number>; otherPurposes: string[]; supersededAt: string | null }[] };
 
     it('is written next to the other outputs with the policy the generated module sends', () => {
       expect(cli(['build']).code).toBe(0);
@@ -374,22 +374,55 @@ describe('consent receipts', () => {
       expect(manifest).toEqual({
         manifestVersion: 1,
         endpoint: '/api/consent-receipts',
-        policies: [{ policyHash: report.policyHash, revision: 1, consentPurposes: { analytics: 1, contributor_credit: 1 }, otherPurposes: expect.any(Array) }],
+        policies: [{ policyHash: report.policyHash, revision: 1, consentPurposes: { analytics: 1, contributor_credit: 1 }, otherPurposes: expect.any(Array), supersededAt: null }],
       });
       expect(manifest.policies[0]?.otherPurposes.length).toBeGreaterThan(0);
       expect(readFileSync(join(dir, 'src/consent.gen/cookieconsent.config.gen.ts'), 'utf8')).toContain(`policyHash: "${report.policyHash}"`);
     });
 
-    it('also lists the released policy while the registry has unreleased changes', () => {
+    it('lists the build’s policy and every released one, each with its own versions', () => {
       cli(['release']);
-      const releasedHash = readLock().policyHash;
+      const first = readLock();
       writeRegistry(fixtureWith(LONGER_RETENTION, ANALYTICS_V2));
+      cli(['release'], { now: new Date('2026-06-01T00:00:00.000Z') });
+      const second = readLock();
+      expect(second.history.map((entry) => [entry.revision, entry.policyHash, entry.releasedAt])).toEqual([
+        [1, first.policyHash, '2026-03-04T05:06:07.000Z'],
+        [2, second.policyHash, '2026-06-01T00:00:00.000Z'],
+      ]);
+      // An unreleased change on top: the build's policy, then both releases, newest first.
+      writeRegistry(fixtureWith(LONGER_RETENTION, ANALYTICS_V2, ESSENTIAL_SHORTER));
       expect(cli(['build']).code).toBe(0);
       const manifest = readJson<Manifest>(MANIFEST);
-      expect(manifest.policies.map((policy) => [policy.policyHash, policy.revision, policy.consentPurposes])).toEqual([
-        [jsonReport().policyHash, 2, { analytics: 2, contributor_credit: 1 }],
-        [releasedHash, 1, { analytics: 1, contributor_credit: 1 }],
+      expect(manifest.policies.map((policy) => [policy.policyHash, policy.revision, policy.consentPurposes, policy.supersededAt])).toEqual([
+        [jsonReport().policyHash, 2, { analytics: 2, contributor_credit: 1 }, null],
+        [second.policyHash, 2, { analytics: 2, contributor_credit: 1 }, null],
+        [first.policyHash, 1, { analytics: 1, contributor_credit: 1 }, '2026-06-01T00:00:00.000Z'],
       ]);
+    });
+
+    it('reads a lock written before the history existed, and writes the history on the next release', () => {
+      cli(['release']);
+      const { history, ...current } = readLock();
+      writeFileSync(join(dir, 'privacy.lock.json'), `${JSON.stringify({ ...current, lockVersion: 1 }, null, 2)}\n`);
+      expect(cli(['check']).code).toBe(0);
+      expect(cli(['build']).code).toBe(0);
+      expect(readJson<Manifest>(MANIFEST).policies.map((policy) => policy.policyHash)).toEqual([current.policyHash]);
+
+      writeRegistry(fixtureWith(LONGER_RETENTION, ANALYTICS_V2));
+      expect(cli(['release'], { now: new Date('2026-06-01T00:00:00.000Z') }).code).toBe(0);
+      const lock = readLock();
+      expect(lock.lockVersion).toBe(2);
+      expect(lock.history).toEqual([history[0], expect.objectContaining({ revision: 2, policyHash: lock.policyHash })]);
+    });
+
+    it('refuses a lock whose history does not end with its release', () => {
+      cli(['release']);
+      const lock = readLock();
+      writeFileSync(join(dir, 'privacy.lock.json'), JSON.stringify({ ...lock, history: [{ ...lock.history[0], revision: 7 }] }));
+      expect(cli(['check'])).toMatchObject({ code: 2, err: expect.stringContaining('history') });
+      writeFileSync(join(dir, 'privacy.lock.json'), JSON.stringify({ ...lock, history: [{ revision: 1 }] }));
+      expect(cli(['check'])).toMatchObject({ code: 2, err: expect.stringContaining('history[0]') });
     });
 
     it('is not written when the registry opts out', () => {
@@ -628,8 +661,18 @@ describe('release', () => {
     const { code, out } = cli(['release']);
     expect(code).toBe(0);
     const lock = readLock();
-    expect(Object.keys(lock)).toEqual(['lockVersion', 'revision', 'policyHash', 'releasedAt', 'registry']);
-    expect(lock).toMatchObject({ lockVersion: 1, revision: 1, releasedAt: '2026-03-04T05:06:07.000Z' });
+    expect(Object.keys(lock)).toEqual(['lockVersion', 'revision', 'policyHash', 'releasedAt', 'history', 'registry']);
+    expect(lock).toMatchObject({ lockVersion: 2, revision: 1, releasedAt: '2026-03-04T05:06:07.000Z' });
+    expect(lock.history).toEqual([
+      {
+        revision: 1,
+        policyHash: lock.policyHash,
+        releasedAt: '2026-03-04T05:06:07.000Z',
+        consentPurposes: { analytics: 1, contributor_credit: 1 },
+        otherPurposes: expect.any(Array),
+        sendsReceipts: true,
+      },
+    ]);
     expect(lock.policyHash).toBe(jsonReport().policyHash);
     expect(lock.registry.purposes.map((purpose) => purpose.id)).toContain('analytics');
     expect(lock.registry.controller.name).toBe('Vacation Planner');
@@ -753,7 +796,7 @@ describe('command line', () => {
     writeFileSync(join(dir, 'privacy.lock.json'), '{ not json');
     expect(cli(['check'])).toMatchObject({ code: 2, err: expect.stringContaining('is not valid JSON') });
 
-    writeFileSync(join(dir, 'privacy.lock.json'), JSON.stringify({ lockVersion: 2 }));
+    writeFileSync(join(dir, 'privacy.lock.json'), JSON.stringify({ lockVersion: 3 }));
     expect(cli(['check'])).toMatchObject({ code: 2, err: expect.stringContaining('lockVersion') });
 
     rmSync(join(dir, 'privacy.lock.json'));

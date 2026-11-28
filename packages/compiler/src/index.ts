@@ -26,11 +26,13 @@ export {
   receiptManifest,
   receiptOrigin,
   receiptSettings,
+  releasedPolicy,
   RECEIPTS_RUNTIME_MODULE,
   type ReceiptManifest,
   type ReceiptManifestOptions,
   type ReceiptManifestPolicy,
   type ReceiptSettings,
+  type ReleasedPolicy,
 } from './receipts.ts';
 export { consentScriptTag } from './script-tag.ts';
 export { consentEmbed, type ConsentEmbedOptions } from './embed.ts';

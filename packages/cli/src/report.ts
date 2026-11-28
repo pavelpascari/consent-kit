@@ -1,4 +1,4 @@
-import { contentSecurityPolicy, policySnapshot, type CspDeviation } from '@consent-kit/compiler';
+import { contentSecurityPolicy, policySnapshot, releasedPolicy, type CspDeviation, type ReleasedPolicy } from '@consent-kit/compiler';
 import {
   diffRegistry,
   nextRevision,
@@ -14,15 +14,24 @@ import {
   type VersionIssue,
 } from '@consent-kit/schema';
 
-/** `privacy.lock.json`: the last released state. */
+/**
+ * `privacy.lock.json`: the last released state, and the history of every release.
+ * `lockVersion` 1 had no history; it is read as a history of its one release.
+ */
 export interface LockFile {
-  lockVersion: 1;
+  lockVersion: 2;
   /** CookieConsent's single global re-consent counter as of this release. */
   revision: number;
   /** `policySnapshot(registry).hash` at release time. */
   policyHash: string;
   /** ISO 8601 timestamp of the release. */
   releasedAt: string;
+  /**
+   * Every release, oldest first; the last entry is this one. A release appends to it and
+   * never rewrites an entry, so a diff of the lock shows one new entry per release. Receipt
+   * endpoints keep accepting receipts for each of these policies (`receipts.manifest.gen.json`).
+   */
+  history: ReleasedPolicy[];
   /** The released registry in canonical form (`policySnapshot(registry).policy`). */
   registry: Registry;
 }
@@ -262,7 +271,13 @@ function rejectedOverrideMessage(rejected: RejectedOverride): string {
   }
 }
 
-/** The lock a release of `policy` writes. */
-export function makeLock(policy: Registry, policyHash: string, revision: number, releasedAt: Date): LockFile {
-  return { lockVersion: 1, revision, policyHash, releasedAt: releasedAt.toISOString(), registry: policy };
+/** The lock a release of `policy` writes: `previous` (the lock it replaces) with this release appended to its history. */
+export function makeLock(policy: Registry, policyHash: string, revision: number, releasedAt: Date, previous: LockFile | null = null): LockFile {
+  const release = { revision, policyHash, releasedAt: releasedAt.toISOString() };
+  return {
+    lockVersion: 2,
+    ...release,
+    history: [...(previous?.history ?? []), releasedPolicy(policy, release)],
+    registry: policy,
+  };
 }

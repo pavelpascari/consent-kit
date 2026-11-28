@@ -19,8 +19,8 @@ export interface BuildOptions {
   revision: number;
   guardMode: GuardMode;
   reportUrl?: string;
-  /** The released registry (the lock): the receipt manifest keeps accepting its receipts while it differs. */
-  released?: ReceiptManifestOptions['released'];
+  /** Every release so far (the lock's history): the receipt manifest keeps accepting their receipts. */
+  history?: ReceiptManifestOptions['history'];
 }
 
 /** Every generated file as filename → contents, in a stable order. Performs no I/O. */
@@ -44,7 +44,7 @@ export function buildOutputs(registry: Registry, options: BuildOptions): Record<
     [STORAGE_MODULE_FILE]: renderStorageModule(registry),
     [HEADERS_FILE]: headersFile(csp),
   };
-  const manifest = receiptManifest(registry, { revision: options.revision, released: options.released });
+  const manifest = receiptManifest(registry, { revision: options.revision, history: options.history });
   if (manifest !== undefined) files[RECEIPTS_MANIFEST_FILE] = `${JSON.stringify(manifest, null, 2)}\n`;
   return Object.fromEntries(Object.entries(files).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
 }

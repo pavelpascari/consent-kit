@@ -32,6 +32,8 @@ export type ReceiptProblem =
   | 'receipt/unknown-policy'
   /** The hash is known, with another revision. */
   | 'receipt/revision-mismatch'
+  /** The policy was replaced longer ago than the handler allows (`maxSupersededAgeMs`). */
+  | 'receipt/policy-superseded'
   | 'receipt/unknown-purpose'
   /** A purpose of the policy whose lawful basis is not consent. */
   | 'receipt/not-consent-purpose'
@@ -65,6 +67,8 @@ export interface CheckContext {
   hashes: ReadonlySet<string>;
   now: Date;
   maxClockSkewMs: number;
+  /** How long after a later release replaced it a policy is still accepted, in ms. */
+  maxSupersededAgeMs: number;
 }
 
 /** Checks a parsed JSON body against the manifest. Pure. */
@@ -88,6 +92,9 @@ export function checkReceipt(body: unknown, context: CheckContext): ReceiptCheck
 
   const policy = context.policies.get(policyKey(policyHash, revision));
   if (policy === undefined) return refuse(context.hashes.has(policyHash) ? 'receipt/revision-mismatch' : 'receipt/unknown-policy');
+  if (policy.supersededAt !== null && context.now.getTime() - Date.parse(policy.supersededAt) > context.maxSupersededAgeMs) {
+    return refuse('receipt/policy-superseded');
+  }
 
   const seen = new Map<string, 'accepted' | 'rejected'>();
   for (const [list, items] of [['accepted', acceptedList], ['rejected', rejectedList]] as const) {

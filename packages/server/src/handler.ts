@@ -40,6 +40,13 @@ export interface ReceiptHandlerOptions {
   allowMissingOrigin?: boolean;
   /** How far the browser's timestamp may be from `now()`, in ms. Default one day. */
   maxClockSkewMs?: number;
+  /**
+   * How long after a later release replaced it a policy is still accepted, in ms. Default
+   * unbounded: every released policy in the manifest is accepted, since a page built from it
+   * can stay open or cached for as long as it likes, and such a receipt is still a real
+   * decision on a real policy. Set it to refuse receipts from long-replaced policies.
+   */
+  maxSupersededAgeMs?: number;
   /** The server's clock. Default `() => new Date()`. */
   now?: () => Date;
   /** Called when the store fails (the request is answered 503). Default: `console.error`, without the receipt. */
@@ -90,17 +97,27 @@ export function createReceiptHandler(options: ReceiptHandlerOptions): (request: 
   const manifests = (Array.isArray(options.manifest) ? options.manifest : [options.manifest]).map(parseReceiptManifest);
   if (manifests.length === 0) throw new Error('consent-kit: no receipt manifest given');
   const path = options.path ?? endpointPath(manifests.map((manifest) => manifest.endpoint));
+  // A policy is its hash at a revision. Listed more than once (several manifests, or a policy
+  // released twice), it must have the same purposes each time, and is as live as its latest
+  // listing: `null` (not replaced) wins over any time.
   const policies = new Map<string, ReceiptPolicy>();
   for (const policy of manifests.flatMap((manifest) => manifest.policies)) {
     const key = policyKey(policy.policyHash, policy.revision);
     const known = policies.get(key);
-    if (known !== undefined && JSON.stringify(known) !== JSON.stringify(policy)) {
+    if (known === undefined) {
+      policies.set(key, policy);
+      continue;
+    }
+    if (canonical(known.consentPurposes) !== canonical(policy.consentPurposes) || canonical([...known.otherPurposes].sort()) !== canonical([...policy.otherPurposes].sort())) {
       throw new Error(`consent-kit: two receipt manifests disagree about policy ${policy.policyHash} at revision ${policy.revision}`);
     }
-    policies.set(key, policy);
+    const supersededAt = known.supersededAt === null || policy.supersededAt === null ? null : known.supersededAt > policy.supersededAt ? known.supersededAt : policy.supersededAt;
+    policies.set(key, { ...known, supersededAt });
   }
   const hashes = new Set([...policies.values()].map((policy) => policy.policyHash));
   const maxClockSkewMs = options.maxClockSkewMs ?? DEFAULT_MAX_CLOCK_SKEW_MS;
+  const maxSupersededAgeMs = options.maxSupersededAgeMs ?? Number.POSITIVE_INFINITY;
+  if (!(maxSupersededAgeMs >= 0)) throw new Error('consent-kit: maxSupersededAgeMs must be a non-negative number of milliseconds');
   const now = options.now ?? (() => new Date());
   const onStoreError = options.onStoreError ?? ((error: unknown) => console.error('consent-kit: storing a consent receipt failed', error));
   const store = options.store;
@@ -138,7 +155,7 @@ export function createReceiptHandler(options: ReceiptHandlerOptions): (request: 
       }
 
       const receivedAt = now();
-      const checked = checkReceipt(body, { policies, hashes, now: receivedAt, maxClockSkewMs });
+      const checked = checkReceipt(body, { policies, hashes, now: receivedAt, maxClockSkewMs, maxSupersededAgeMs });
       if (!checked.ok) return respond(MALFORMED.has(checked.problem) ? 400 : 422, checked.problem);
 
       const { receipt } = checked;
@@ -163,6 +180,11 @@ export function createReceiptHandler(options: ReceiptHandlerOptions): (request: 
       return respond(500, 'server/error');
     }
   };
+}
+
+/** JSON with sorted keys: for comparing purpose maps whatever their key order. */
+function canonical(value: Record<string, number> | string[]): string {
+  return Array.isArray(value) ? JSON.stringify(value) : JSON.stringify(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
 }
 
 function allowedOriginSet(origins: readonly string[]): Set<string> {

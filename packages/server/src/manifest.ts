@@ -17,19 +17,25 @@ export interface ReceiptPolicy {
   readonly consentPurposes: Readonly<Record<string, number>>;
   /** Ids of the purposes with another lawful basis: never part of a receipt. */
   readonly otherPurposes: readonly string[];
+  /**
+   * When a later release replaced this policy (ISO 8601), or `null` while it may still be
+   * live. Only `maxSupersededAgeMs` reads it.
+   */
+  readonly supersededAt: string | null;
 }
 
 export interface ReceiptManifest {
   readonly manifestVersion: 1;
   /** `receipts.endpoint`, exactly as the registry declares it. */
   readonly endpoint: string;
-  /** The policy of the build first, then the released one while the registry differs from it. */
+  /** The policy of the build first, then every released policy that sent receipts, newest first. */
   readonly policies: readonly ReceiptPolicy[];
 }
 
 const HEX_64 = /^[0-9a-f]{64}$/;
 const MANIFEST_KEYS = ['endpoint', 'manifestVersion', 'policies'];
-const POLICY_KEYS = ['consentPurposes', 'otherPurposes', 'policyHash', 'revision'];
+const POLICY_KEYS = ['consentPurposes', 'otherPurposes', 'policyHash', 'revision', 'supersededAt'];
+const ISO_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 
 /**
  * Checks a manifest (typically an imported `receipts.manifest.gen.json`, whose type is
@@ -60,7 +66,11 @@ export function parseReceiptManifest(value: unknown): ReceiptManifest {
     const other = policy.otherPurposes;
     if (!Array.isArray(other) || !other.every((id): id is string => typeof id === 'string')) return fail(`${at}.otherPurposes must be an array of ids`);
     if (other.some((id) => Object.hasOwn(consentPurposes, id))) return fail(`${at} lists a purpose both as a consent purpose and as another one`);
-    return { policyHash: policy.policyHash, revision: policy.revision, consentPurposes, otherPurposes: [...other] };
+    const supersededAt = policy.supersededAt;
+    if (supersededAt !== null && (typeof supersededAt !== 'string' || !ISO_TIMESTAMP.test(supersededAt) || Number.isNaN(Date.parse(supersededAt)))) {
+      return fail(`${at}.supersededAt must be null or an ISO 8601 UTC timestamp`);
+    }
+    return { policyHash: policy.policyHash, revision: policy.revision, consentPurposes, otherPurposes: [...other], supersededAt };
   });
   return { manifestVersion: 1, endpoint: value.endpoint, policies };
 }

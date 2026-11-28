@@ -59,7 +59,7 @@ describe('analyse', () => {
 
   it('stores the canonical registry in the lock, so its hash can be recomputed', () => {
     const lock = input(released).lock!;
-    expect(lock).toMatchObject({ lockVersion: 1, revision: 4, releasedAt: '2026-01-02T03:04:05.000Z' });
+    expect(lock).toMatchObject({ lockVersion: 2, revision: 4, releasedAt: '2026-01-02T03:04:05.000Z' });
     expect(analyse(input(released)).report.warnings).toEqual([]);
   });
 });

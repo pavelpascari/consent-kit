@@ -358,7 +358,7 @@ function build(ctx: Context, flags: Flags): number {
     revision: report.revision.pending,
     guardMode: guardMode as GuardMode,
     reportUrl: flags['report-url'],
-    released: lock === null ? undefined : { registry: lock.registry, policyHash: lock.policyHash, revision: lock.revision },
+    history: lock?.history,
   });
   const target = (name: string) => resolve(ctx.cwd, outDir, name);
   const plan = planWrites(outputs, (name) => readIfExists(target(name)));
@@ -438,7 +438,7 @@ function release(ctx: Context, flags: Flags): number {
     return EXIT_OK;
   }
 
-  const lock = makeLock(policy, report.policyHash, report.revision.pending, ctx.now());
+  const lock = makeLock(policy, report.policyHash, report.revision.pending, ctx.now(), loaded.lock);
   writeFile(loaded.lockFile, formatJsonFile(lock));
 
   // Every override and acknowledgement referred to a change that is now released.

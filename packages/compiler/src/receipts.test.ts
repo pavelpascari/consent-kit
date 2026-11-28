@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url';
 import type { Registry } from '@consent-kit/schema';
 import { buildSync } from 'esbuild';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { compile, contentSecurityPolicy, describeReceipts, policySnapshot, receiptManifest, receiptSettings, renderCookieConsentModule, cookieConsentConfig } from './index.ts';
+import { compile, contentSecurityPolicy, describeReceipts, policySnapshot, receiptManifest, receiptSettings, releasedPolicy, renderCookieConsentModule, cookieConsentConfig } from './index.ts';
 import { fixtureRegistry } from './testing/fixture.ts';
 
 const with_ = (edit: (registry: Registry) => void): Registry => {
@@ -141,11 +141,33 @@ describe('describeReceipts', () => {
   });
 });
 
+describe('releasedPolicy', () => {
+  it('records what receipts of a release carry: hash, revision, time, purposes, and whether it sent any', () => {
+    const registry = fixtureRegistry();
+    expect(releasedPolicy(registry, { policyHash: 'h', revision: 2, releasedAt: '2026-01-01T00:00:00.000Z' })).toEqual({
+      revision: 2,
+      policyHash: 'h',
+      releasedAt: '2026-01-01T00:00:00.000Z',
+      consentPurposes: { analytics: 2, marketing: 1 },
+      otherPurposes: ['essential'],
+      sendsReceipts: true,
+    });
+    expect(releasedPolicy(with_((r) => (r.receipts = OPT_OUT)), { policyHash: 'h', revision: 1, releasedAt: 't' }).sendsReceipts).toBe(false);
+    expect(releasedPolicy(with_((r) => delete r.receipts), { policyHash: 'h', revision: 1, releasedAt: 't' }).sendsReceipts).toBe(false);
+  });
+});
+
 describe('receiptManifest', () => {
-  const released = (edit: (registry: Registry) => void, revision = 1) => {
-    const registry = with_(edit);
-    return { registry, policyHash: policySnapshot(registry).hash, revision };
+  /** A release of the fixture with analytics at `version`. */
+  const release = (version: number, revision: number, releasedAt: string, edit: (registry: Registry) => void = () => undefined) => {
+    const registry = with_((r) => {
+      (r.purposes[1] as { version: number }).version = version;
+      edit(r);
+    });
+    return releasedPolicy(registry, { policyHash: policySnapshot(registry).hash, revision, releasedAt });
   };
+  const summary = (manifest: ReturnType<typeof receiptManifest>) =>
+    manifest?.policies.map((policy) => [policy.policyHash, policy.revision, policy.consentPurposes.analytics, policy.supersededAt]);
 
   it('describes the policy of the build: hash, revision, consent purposes with versions and the other purpose ids', () => {
     const registry = fixtureRegistry();
@@ -158,38 +180,61 @@ describe('receiptManifest', () => {
           revision: 3,
           consentPurposes: { analytics: 2, marketing: 1 },
           otherPurposes: ['essential'],
+          supersededAt: null,
         },
       ],
     });
   });
 
-  it('also accepts the released policy while the registry has unreleased changes, after the current one', () => {
+  it('lists every released policy after the build’s, newest first, each with its own versions and the time it was replaced', () => {
     const registry = fixtureRegistry();
-    const old = released((r) => ((r.purposes[1] as { version: number }).version = 1), 2);
-    const manifest = receiptManifest(registry, { revision: 3, released: old });
-    expect(manifest?.policies.map((policy) => [policy.policyHash, policy.revision, policy.consentPurposes])).toEqual([
-      [policySnapshot(registry).hash, 3, { analytics: 2, marketing: 1 }],
-      [old.policyHash, 2, { analytics: 1, marketing: 1 }],
+    const first = release(1, 1, '2026-01-01T00:00:00.000Z', (r) => (r.controller.name = 'Old name'));
+    const second = release(1, 1, '2026-02-01T00:00:00.000Z');
+    const manifest = receiptManifest(registry, { revision: 2, history: [first, second] });
+    expect(summary(manifest)).toEqual([
+      [policySnapshot(registry).hash, 2, 2, null],
+      // Still live until this build is deployed: no one can tell when that is.
+      [second.policyHash, 1, 1, null],
+      [first.policyHash, 1, 1, '2026-02-01T00:00:00.000Z'],
     ]);
   });
 
-  it('lists a policy once when the registry is the released one', () => {
+  it('lists the build’s policy once when it is the latest release', () => {
     const registry = fixtureRegistry();
-    const same = { registry, policyHash: policySnapshot(registry).hash, revision: 3 };
-    expect(receiptManifest(registry, { revision: 3, released: same })?.policies).toHaveLength(1);
+    const first = release(1, 1, '2026-01-01T00:00:00.000Z');
+    const current = releasedPolicy(registry, { policyHash: policySnapshot(registry).hash, revision: 2, releasedAt: '2026-02-01T00:00:00.000Z' });
+    expect(summary(receiptManifest(registry, { revision: 2, history: [first, current] }))).toEqual([
+      [current.policyHash, 2, 2, null],
+      [first.policyHash, 1, 1, '2026-02-01T00:00:00.000Z'],
+    ]);
   });
 
-  it('leaves out a released policy that sent no receipts', () => {
-    const old = released((r) => {
-      r.receipts = OPT_OUT;
-      (r.purposes[1] as { version: number }).version = 1;
-    });
-    expect(receiptManifest(fixtureRegistry(), { revision: 2, released: old })?.policies).toHaveLength(1);
-    const unstated = released((r) => {
-      delete r.receipts;
-      (r.purposes[1] as { version: number }).version = 1;
-    });
-    expect(receiptManifest(fixtureRegistry(), { revision: 2, released: unstated })?.policies).toHaveLength(1);
+  it('lists a policy released twice once, as live as its latest release', () => {
+    const a1 = release(1, 1, '2026-01-01T00:00:00.000Z');
+    const b = release(1, 1, '2026-02-01T00:00:00.000Z', (r) => (r.controller.name = 'Interim name'));
+    const a2 = { ...a1, releasedAt: '2026-03-01T00:00:00.000Z' };
+    const c = release(1, 1, '2026-04-01T00:00:00.000Z', (r) => (r.controller.name = 'Later name'));
+    const manifest = receiptManifest(fixtureRegistry(), { revision: 2, history: [a1, b, a2, c] });
+    expect(summary(manifest)?.slice(1)).toEqual([
+      [c.policyHash, 1, 1, null],
+      [a1.policyHash, 1, 1, '2026-04-01T00:00:00.000Z'],
+      [b.policyHash, 1, 1, '2026-03-01T00:00:00.000Z'],
+    ]);
+  });
+
+  it('keeps the same hash at two revisions apart: each revision is its own policy', () => {
+    const a1 = release(1, 1, '2026-01-01T00:00:00.000Z');
+    const a2 = { ...a1, revision: 2, releasedAt: '2026-02-01T00:00:00.000Z' };
+    expect(summary(receiptManifest(fixtureRegistry(), { revision: 3, history: [a1, a2] }))?.slice(1)).toEqual([
+      [a1.policyHash, 2, 1, null],
+      [a1.policyHash, 1, 1, '2026-02-01T00:00:00.000Z'],
+    ]);
+  });
+
+  it('leaves out released policies that sent no receipts', () => {
+    const optedOut = release(1, 1, '2026-01-01T00:00:00.000Z', (r) => (r.receipts = OPT_OUT));
+    const unstated = release(1, 1, '2026-02-01T00:00:00.000Z', (r) => delete r.receipts);
+    expect(receiptManifest(fixtureRegistry(), { revision: 2, history: [optedOut, unstated] })?.policies).toHaveLength(1);
   });
 
   it('is undefined when the registry declares no endpoint', () => {

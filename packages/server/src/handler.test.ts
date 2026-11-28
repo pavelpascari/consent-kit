@@ -11,8 +11,8 @@ const MANIFEST = {
   manifestVersion: 1,
   endpoint: '/consent-receipts',
   policies: [
-    { policyHash: HASH, revision: 2, consentPurposes: { analytics: 2, media: 1 }, otherPurposes: ['essential'] },
-    { policyHash: OLD_HASH, revision: 1, consentPurposes: { analytics: 1, media: 1 }, otherPurposes: ['essential'] },
+    { policyHash: HASH, revision: 2, consentPurposes: { analytics: 2, media: 1 }, otherPurposes: ['essential'], supersededAt: null },
+    { policyHash: OLD_HASH, revision: 1, consentPurposes: { analytics: 1, media: 1 }, otherPurposes: ['essential'], supersededAt: '2026-11-01T00:00:00.000Z' },
   ],
 };
 const RECEIPT = {
@@ -114,7 +114,7 @@ describe('a valid receipt', () => {
   });
 
   it('is accepted from several manifests at once', async () => {
-    const older = { manifestVersion: 1, endpoint: '/consent-receipts', policies: [{ policyHash: 'c'.repeat(64), revision: 1, consentPurposes: { analytics: 1 }, otherPurposes: [] }] };
+    const older = { manifestVersion: 1, endpoint: '/consent-receipts', policies: [{ policyHash: 'c'.repeat(64), revision: 1, consentPurposes: { analytics: 1 }, otherPurposes: [], supersededAt: '2026-10-01T00:00:00.000Z' }] };
     const { handler } = setup({ manifest: [MANIFEST, older] });
     const receipt = { ...RECEIPT, policyHash: 'c'.repeat(64), revision: 1, accepted: [{ purpose: 'analytics', version: 1 }], rejected: [] };
     expect((await answer(handler, post(receipt))).status).toBe(204);
@@ -352,7 +352,39 @@ describe('configuration', () => {
     expect(() => setup({ manifest: [] })).toThrow(/no receipt manifest/);
     const disagreeing = { ...MANIFEST, policies: [{ ...MANIFEST.policies[0], consentPurposes: { analytics: 9, media: 1 } }] };
     expect(() => setup({ manifest: [MANIFEST, disagreeing] })).toThrow(/disagree/);
+    expect(() => setup({ manifest: { ...MANIFEST, policies: [{ ...MANIFEST.policies[1], supersededAt: 'last week' }] } })).toThrow(/supersededAt/);
     expect(() => setup({ manifest: [MANIFEST, { ...MANIFEST, endpoint: '/elsewhere' }] })).toThrow(/different endpoints/);
     expect(() => setup({ manifest: [MANIFEST, { ...MANIFEST, endpoint: '/elsewhere' }], path: '/consent-receipts' })).not.toThrow();
+  });
+});
+
+describe('released policies', () => {
+  const at = (iso: string) => ({ ...RECEIPT, timestamp: iso });
+
+  it('takes the latest replacement time when manifests list the same policy, and accepts duplicates that agree', async () => {
+    // An older build's manifest still saw OLD_HASH as live; the newer one knows when it was replaced.
+    const older = { ...MANIFEST, policies: [{ ...MANIFEST.policies[1], supersededAt: null }] };
+    const old = { ...RECEIPT, policyHash: OLD_HASH, revision: 1, accepted: [{ purpose: 'analytics', version: 1 }] };
+    const bounded = { maxSupersededAgeMs: 24 * 3600_000 };
+    expect((await answer(setup({ manifest: [MANIFEST, older], ...bounded }).handler, post(old))).status).toBe(204);
+    expect((await answer(setup({ manifest: [MANIFEST, MANIFEST], ...bounded }).handler, post(old))).error).toBe('receipt/policy-superseded');
+    const twice = { ...MANIFEST, policies: [...MANIFEST.policies, MANIFEST.policies[1]] };
+    expect((await answer(setup({ manifest: twice }).handler, post(old))).status).toBe(204);
+  });
+
+  it('accepts a policy however long ago it was replaced, unless told to bound it', async () => {
+    const old = { ...RECEIPT, policyHash: OLD_HASH, revision: 1, accepted: [{ purpose: 'analytics', version: 1 }] };
+    // OLD_HASH was replaced on 2026-11-01, 27 days before NOW.
+    expect((await answer(setup().handler, post(old))).status).toBe(204);
+    expect((await answer(setup({ maxSupersededAgeMs: 28 * 86400_000 }).handler, post(old))).status).toBe(204);
+    const { store, handler } = setup({ maxSupersededAgeMs: 26 * 86400_000 });
+    expect(await answer(handler, post(old))).toMatchObject({ status: 422, error: 'receipt/policy-superseded' });
+    expect(store.receipts).toEqual([]);
+    // A policy that is not replaced is never too old.
+    expect((await answer(handler, post(at(RECEIPT.timestamp)))).status).toBe(204);
+  });
+
+  it('refuses a non-negative bound only', () => {
+    expect(() => setup({ maxSupersededAgeMs: -1 })).toThrow(/maxSupersededAgeMs/);
   });
 });

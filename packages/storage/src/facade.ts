@@ -3,3 +3,14 @@ export type * from './types.ts';
 export { createStorage } from './storage.ts';
 export { cookieConsentAccepted } from './cookie-consent.ts';
 export { syncEmbeds } from './embeds.ts';
+export {
+  consentReceipt,
+  installConsentReceipts,
+  sendConsentReceipt,
+  type ConsentReceipt,
+  type ReceiptEnvironment,
+  type ReceiptPurpose,
+  type ReceiptSettings,
+  type ReceiptsHandle,
+  type ReceiptTransport,
+} from './receipts.ts';

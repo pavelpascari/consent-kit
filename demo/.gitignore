@@ -1,0 +1,6 @@
+node_modules/
+dist/
+.wrangler/
+# Written by scripts/build.mjs from privacy.registry.yaml.
+src/consent.gen/
+.dev.vars*

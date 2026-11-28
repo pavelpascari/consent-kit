@@ -1,0 +1,58 @@
+/* The fictional Acme Video player. Served by the vendor's origin, so the demo's own styles do not apply. */
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: #14161a;
+  color: #f1f1ee;
+  font: 14px/1.4 system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+.player {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: 1fr auto auto;
+  gap: 0.35rem;
+  height: 100%;
+  padding: 0.6rem;
+}
+
+.screen {
+  position: relative;
+  min-height: 4rem;
+  border-radius: 6px;
+  background: radial-gradient(circle at 30% 35%, #e9a35b 0, #b4562b 38%, #3a2016 100%);
+}
+
+.play {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 2.6rem;
+  height: 2.6rem;
+  margin: -1.3rem 0 0 -1.3rem;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.92);
+}
+
+.play::after {
+  content: '';
+  position: absolute;
+  inset: 0.75rem auto auto 1.05rem;
+  border-style: solid;
+  border-width: 0.55rem 0 0.55rem 0.85rem;
+  border-color: transparent transparent transparent #14161a;
+}
+
+.caption,
+.note {
+  margin: 0;
+}
+
+.duration {
+  color: #c9c9c2;
+}
+
+.note {
+  font-size: 12px;
+  color: #c9c9c2;
+}

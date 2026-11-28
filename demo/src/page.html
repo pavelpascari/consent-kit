@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <!-- consent-kit:guard -->
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Recipe notebook - consent-kit live demo</title>
+    <meta name="description" content="A fake recipe notebook whose cookie banner really controls what it loads, with an inspector that shows every cookie, request and block as it happens." />
+    <link rel="stylesheet" href="/assets/cookieconsent.css" />
+    <link rel="stylesheet" href="/assets/demo.css" />
+    <!-- consent-kit:stats-script -->
+    <script src="/assets/demo.js" defer></script>
+  </head>
+  <body>
+    <div class="layout">
+      <div class="app">
+        <header class="app-header">
+          <h1><span class="logo" aria-hidden="true"></span>Recipe notebook</h1>
+          <button type="button" class="ghost" id="theme-toggle" aria-pressed="false">Dark theme</button>
+        </header>
+
+        <main class="app-main">
+          <p class="lede">A fake app. Make a choice in the banner and watch the inspector: nothing optional runs until you agree.</p>
+
+          <section aria-labelledby="recipes-title">
+            <h2 id="recipes-title" class="visually-hidden">Recipes</h2>
+            <div class="recipes" role="group" aria-label="Recipes">
+              <button type="button" class="recipe" data-recipe="shakshuka" aria-pressed="true">Shakshuka</button>
+              <button type="button" class="recipe" data-recipe="miso-soup" aria-pressed="false">Miso soup</button>
+              <button type="button" class="recipe" data-recipe="lemon-tart" aria-pressed="false">Lemon tart</button>
+            </div>
+            <article class="recipe-card" id="recipe-card" aria-live="polite">
+              <h3 id="recipe-name">Shakshuka</h3>
+              <p id="recipe-text">Eggs poached in a spiced tomato and pepper sauce. 25 minutes, one pan.</p>
+            </article>
+          </section>
+
+          <section class="video" aria-labelledby="video-title">
+            <h2 id="video-title">Cooking video</h2>
+            <!-- consent-kit:video-embed -->
+          </section>
+        </main>
+
+        <footer class="app-footer">
+          <button type="button" class="link" data-cc="show-preferencesModal">Privacy preferences</button>
+          <span class="muted">Nothing here is collected. <a href="https://consent-kit.com/" target="_blank" rel="noopener">consent-kit</a></span>
+        </footer>
+      </div>
+
+      <aside class="inspector" aria-labelledby="inspector-title">
+        <div class="inspector-head">
+          <h2 id="inspector-title">Inspector</h2>
+          <div class="inspector-actions">
+            <button type="button" class="link" data-cc="show-preferencesModal">Reopen preferences</button>
+            <button type="button" class="ghost small" id="reset-demo">Reset demo</button>
+          </div>
+        </div>
+        <p class="inspector-intro">What this page really does, live, checked against its <code>privacy.registry.yaml</code>.</p>
+        <p class="legend"><span class="tone tone-ok">Allowed</span> <span class="tone tone-blocked">Blocked or not allowed</span> <span class="tone tone-recorded">Recorded</span></p>
+
+        <section class="panel" aria-labelledby="panel-consent">
+          <h3 id="panel-consent">Consent</h3>
+          <ul class="lines" id="list-consent" aria-live="polite"></ul>
+        </section>
+        <section class="panel" aria-labelledby="panel-requests">
+          <h3 id="panel-requests">Requests to third parties</h3>
+          <ul class="lines" id="list-requests"></ul>
+        </section>
+        <section class="panel" aria-labelledby="panel-storage">
+          <h3 id="panel-storage">Cookies and localStorage</h3>
+          <ul class="lines" id="list-storage"></ul>
+        </section>
+        <section class="panel" aria-labelledby="panel-guard">
+          <h3 id="panel-guard">Guard and policy decisions</h3>
+          <ul class="lines" id="list-guard"></ul>
+          <button type="button" class="ghost small" id="misbehave">Run a script that ignores consent</button>
+          <p class="hint" id="misbehave-hint" aria-live="polite">It writes the stats cookie and key directly and loads a script from a host the registry does not declare.</p>
+        </section>
+      </aside>
+    </div>
+  </body>
+</html>

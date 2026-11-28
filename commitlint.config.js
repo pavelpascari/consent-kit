@@ -17,6 +17,7 @@ export default {
         'cli',
         'server',
         'example',
+      'website',
         'deps',
         'release',
         'repo',

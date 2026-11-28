@@ -23,6 +23,8 @@ export interface DocumentOptions extends CommonOptions {
   slots?: Slots;
   /** Registry locale → URL of the published cookie table, for the link in the privacy policy. Default: the generated file's name. */
   cookieTableLinks?: Readonly<Record<string, string>>;
+  /** Registry locale → URL of the published request form (`subjectRequests`), for the link in the privacy policy. Default: the endpoint. */
+  subjectRequestFormLinks?: Readonly<Record<string, string>>;
   /** Also write the "What changed" entry for this diff (`changelog-entry.<locale>.md` and `.json`). */
   changelog?: ChangelogSource;
 }
@@ -83,7 +85,7 @@ export function generateDocuments(registry: Registry, options: DocumentOptions):
 
     const cookiesFile = `cookies.${locale}.md`;
     const policy = doc('privacy-policy');
-    emit(policy, { [`privacy-policy.${locale}.md`]: privacyPolicy(policy, { cookieTable: options.cookieTableLinks?.[locale] ?? cookiesFile }) });
+    emit(policy, { [`privacy-policy.${locale}.md`]: privacyPolicy(policy, { cookieTable: options.cookieTableLinks?.[locale] ?? cookiesFile, subjectRequestForm: options.subjectRequestFormLinks?.[locale] }) });
 
     const cookies = doc('cookies');
     const table = cookieTable(cookies);

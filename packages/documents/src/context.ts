@@ -1,6 +1,7 @@
 import { EEA_COUNTRIES, parseDuration } from '@consent-kit/schema';
 import type { LawfulBasis, LocalizedText, Processor, Purpose, Registry } from '@consent-kit/schema';
 import { countryName } from './countries.ts';
+import { withBuiltInPurposes } from './subject-requests.ts';
 import { compareStrings, inputHash, mdCode, sortById, sortedUnique } from './internal.ts';
 import {
   createPhraser,
@@ -14,7 +15,7 @@ import {
   type RejectedPhraseOverride,
 } from './phrases/phrases.ts';
 
-export type DocumentId = 'privacy-policy' | 'cookies' | 'ropa' | 'processors' | 'field-notices' | 'changelog-entry';
+export type DocumentId = 'privacy-policy' | 'cookies' | 'ropa' | 'processors' | 'field-notices' | 'changelog-entry' | 'subject-requests';
 
 /** A hand-written text per registry locale, or `false`: leave it out. */
 export type SlotValue = LocalizedText | false;
@@ -277,9 +278,11 @@ export interface Shared {
 }
 
 export function createDoc(shared: Shared, id: DocumentId, locale: string, phraseLocale: PhraseLocale): Doc {
-  const { registry, inputs, collector } = shared;
+  const { inputs, collector } = shared;
   const phraser = createPhraser(phraseLocale, { overrides: inputs.phraseOverrides, reviews: inputs.reviews, registryLocale: locale });
   const t = phraser.t;
+  // The built-in purpose of `subjectRequests`, with its texts in this locale: listed like any other.
+  const registry = withBuiltInPurposes(shared.registry, locale, t);
   const purposes = sortById(registry.purposes);
   const purposeById = new Map(purposes.map((purpose) => [purpose.id, purpose]));
   const processorById = new Map(registry.processors.map((processor) => [processor.id, processor]));

@@ -20,6 +20,21 @@ export type {
   Slots,
 } from './context.ts';
 export type { FieldNotice, FieldNotices } from './notices.ts';
+export {
+  CONFIRMATION_DAYS,
+  HONEYPOT_FIELD,
+  MAX_DETAILS_LENGTH,
+  MAX_EMAIL_FIELD_LENGTH,
+  fulfilmentChecklist,
+  subjectRequestOutputs,
+  type PageOptions,
+  type SubjectRequestLocale,
+  type SubjectRequestManifest,
+  type SubjectRequestOutputOptions,
+  type SubjectRequestOutputs,
+  type SubjectRequestPages,
+  type SubjectRequestTexts,
+} from './subject-requests.ts';
 export { PHRASES, type PhraseDefinition } from './phrases/library.ts';
 export { PHRASE_REVIEWS } from './phrases/reviews.ts';
 export {

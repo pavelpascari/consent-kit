@@ -1,10 +1,12 @@
-import type { Purpose } from '@consent-kit/schema';
+import { SUBJECT_REQUEST_TYPES, type Purpose } from '@consent-kit/schema';
 import { BASIS_ORDER, type Doc } from './context.ts';
 import { mdTable, sortById } from './internal.ts';
 
 export interface PolicyLinks {
   /** Where the cookie and storage table of this locale is published. */
   cookieTable: string;
+  /** Where the request form of this locale is published. Only used with `subjectRequests`; default its endpoint. */
+  subjectRequestForm?: string;
 }
 
 /** Markdown link to a URL, or a dash. */
@@ -189,6 +191,13 @@ export function privacyPolicy(doc: Doc, links: PolicyLinks): string {
     body.push(`- ${t(`right.${right}`)}`);
   }
   body.push('', t('policy.rights.exercise', { contact }), '');
+  const requests = registry.subjectRequests;
+  if (requests !== undefined) {
+    const types = SUBJECT_REQUEST_TYPES.filter((type) => requests.types.includes(type)).map((type) => t(`subject_request.type_phrase.${type}`));
+    const list = types.length <= 1 ? (types[0] ?? '') : `${types.slice(0, -1).join(', ')}${t('common.or')}${types[types.length - 1]}`;
+    const url = links.subjectRequestForm ?? requests.endpoint;
+    body.push(t('policy.rights.form', { types: list, link: `[${t('subject_request.form.title')}](${url})`, retention: doc.retention(requests.retention) }), '');
+  }
 
   heading(t('policy.withdraw.heading'));
   const consentPurposes = doc.purposes().filter((purpose) => purpose.basis === 'consent');

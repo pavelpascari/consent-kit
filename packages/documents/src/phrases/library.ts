@@ -55,6 +55,7 @@ export const PHRASES = {
   'common.yes': { en: 'Yes', de: 'Ja', note: 'Table cell.' },
   'common.no': { en: 'No', de: 'Nein', note: 'Table cell.' },
   'common.contact': { en: 'Contact: {contact}', de: 'Kontakt: {contact}', note: 'Controller block.' },
+  'common.or': { en: ' or ', de: ' oder ', note: 'Joins the last two items of a list of alternatives, with its spaces.' },
 
   // --- Lawful bases (Art. 6(1) GDPR) ------------------------------------------------------------
   'basis.consent': {
@@ -255,6 +256,11 @@ export const PHRASES = {
     en: 'To exercise your rights, contact us at {contact}.',
     de: 'Zur Ausübung Ihrer Rechte wenden Sie sich an {contact}.',
     note: 'After the list of rights. {contact} is the controller contact from the registry.',
+  },
+  'policy.rights.form': {
+    en: 'You can also send a request for {types} through our request form: {link}. We keep a record of each request for {retention} after it is closed, to be able to show that and how we answered it.',
+    de: 'Einen Antrag auf {types} können Sie auch über unser Antragsformular stellen: {link}. Wir bewahren jeden Antrag nach seinem Abschluss {retention} lang auf, um nachweisen zu können, dass und wie wir ihn beantwortet haben.',
+    note: 'After "To exercise your rights…", only when the registry has `subjectRequests`. {types} is a list of `subject_request.type_phrase.*` joined with `common.or`; {link} the form; {retention} the section\'s retention.',
   },
   'policy.withdraw.heading': {
     en: 'Withdrawing your consent',
@@ -749,5 +755,283 @@ export const PHRASES = {
     en: 'Another change to our privacy information.',
     de: 'Eine weitere Änderung unserer Datenschutzinformationen.',
     note: 'Changelog item for a change the generator has no specific sentence for.',
+  },
+  // --- Data subject requests (only with `subjectRequests`) ------------------------------------------
+  // The built-in purpose, as the documents list it.
+  'subject_request.purpose.title': {
+    en: 'Handling your data protection requests',
+    de: 'Bearbeitung Ihrer Datenschutzanfragen',
+    note: 'Title of the built-in purpose `subject-requests`, wherever purposes are listed.',
+  },
+  'subject_request.purpose.description': {
+    en: 'When you ask us through our request form for a copy of your personal data or for its erasure, we record the request, forward it to the person who answers it, and keep the record to be able to show that and when we answered.',
+    de: 'Wenn Sie über unser Antragsformular eine Kopie Ihrer personenbezogenen Daten oder deren Löschung verlangen, erfassen wir den Antrag, leiten ihn an die Person weiter, die ihn beantwortet, und bewahren den Vorgang auf, um nachweisen zu können, dass und wann wir geantwortet haben.',
+    note: 'Description of the built-in purpose `subject-requests`.',
+  },
+  'subject_request.category.requester_email': {
+    en: 'Email address of the person making the request',
+    de: 'E-Mail-Adresse der antragstellenden Person',
+    note: 'Data category `requester_email` of the built-in purpose.',
+  },
+  'subject_request.category.request_details': {
+    en: 'The request (its type, the details given, its dates and outcome)',
+    de: 'Der Antrag (seine Art, die Angaben dazu, seine Daten und sein Ergebnis)',
+    note: 'Data category `request_details` of the built-in purpose.',
+  },
+  'subject_request.subjects.requesters': {
+    en: 'People who send a data protection request',
+    de: 'Personen, die einen Datenschutzantrag stellen',
+    note: 'Data subject category `requesters` of the built-in purpose (record of processing activities).',
+  },
+  'subject_request.event.closed': {
+    en: 'the request is closed',
+    de: 'Abschluss des Antrags',
+    note: 'Retention event of the built-in purpose, after "3 years after …" / "3 Jahre nach …".',
+  },
+  'subject_request.type_phrase.access': {
+    en: 'access to your data',
+    de: 'Auskunft über Ihre Daten',
+    note: 'Item of {types} in `policy.rights.form`.',
+  },
+  'subject_request.type_phrase.erasure': {
+    en: 'erasure of your data',
+    de: 'Löschung Ihrer Daten',
+    note: 'Item of {types} in `policy.rights.form`.',
+  },
+  'subject_request.type.access': {
+    en: 'Access (Art. 15 GDPR)',
+    de: 'Auskunft (Art. 15 DSGVO)',
+    note: 'The request type `access` in emails to the controller and to the requester.',
+  },
+  'subject_request.type.erasure': {
+    en: 'Erasure (Art. 17 GDPR)',
+    de: 'Löschung (Art. 17 DSGVO)',
+    note: 'The request type `erasure` in emails to the controller and to the requester.',
+  },
+
+  // The generated form and the pages the handler answers with. Addressed to visitors.
+  'subject_request.form.title': {
+    en: 'Data protection request',
+    de: 'Datenschutzantrag',
+    note: 'Heading of the generated request form and page title.',
+  },
+  'subject_request.form.intro': {
+    en: 'Ask us for a copy of the personal data we hold about you, or for its erasure. We answer by email, as a rule within one month.',
+    de: 'Verlangen Sie eine Kopie der personenbezogenen Daten, die wir über Sie gespeichert haben, oder deren Löschung. Wir antworten per E-Mail, in der Regel innerhalb eines Monats.',
+    note: 'First paragraph of the request form. Mentions only the types the form offers in general terms.',
+  },
+  'subject_request.form.email': { en: 'Your email address', de: 'Ihre E-Mail-Adresse', note: 'Label of the email field.' },
+  'subject_request.form.email_hint': {
+    en: 'We send our answer to this address.',
+    de: 'An diese Adresse senden wir unsere Antwort.',
+    note: 'Hint under the email field.',
+  },
+  'subject_request.form.type': { en: 'What would you like us to do?', de: 'Was sollen wir tun?', note: 'Legend of the request type choice.' },
+  'subject_request.form.type.access': {
+    en: 'Send me a copy of my data (access)',
+    de: 'Mir eine Kopie meiner Daten senden (Auskunft)',
+    note: 'Radio option for the request type `access`.',
+  },
+  'subject_request.form.type.erasure': {
+    en: 'Erase my data (erasure)',
+    de: 'Meine Daten löschen (Löschung)',
+    note: 'Radio option for the request type `erasure`.',
+  },
+  'subject_request.form.details': { en: 'Details (optional)', de: 'Angaben (optional)', note: 'Label of the details field.' },
+  'subject_request.form.details_hint': {
+    en: 'Anything that helps us find your data, for example an account name or an order number. At most {max} characters.',
+    de: 'Alles, was uns hilft, Ihre Daten zu finden, zum Beispiel ein Kontoname oder eine Bestellnummer. Höchstens {max} Zeichen.',
+    note: 'Hint under the details field.',
+  },
+  'subject_request.form.honeypot': {
+    en: 'Leave this field empty',
+    de: 'Dieses Feld bitte leer lassen',
+    note: 'Label of the hidden field that catches automated submissions. Visible only without the site\'s stylesheet.',
+  },
+  'subject_request.form.notice': {
+    en: 'We use your email address and your request only to answer it, and keep a record of it for {retention} after we have closed it. Your browser also sends the cookie that holds your privacy choices, so that we can find the record of those choices.',
+    de: 'Wir verwenden Ihre E-Mail-Adresse und Ihren Antrag nur, um ihn zu beantworten, und bewahren ihn nach seinem Abschluss {retention} lang auf. Ihr Browser sendet außerdem das Cookie mit Ihren Datenschutz-Einstellungen mit, damit wir die Aufzeichnung dieser Einstellungen finden können.',
+    note: 'Notice at the request form (Art. 13 GDPR in short).',
+  },
+  'subject_request.form.notice_confirmation': {
+    en: 'We will email you a link to confirm that the request is yours.',
+    de: 'Wir senden Ihnen per E-Mail einen Link, mit dem Sie bestätigen, dass der Antrag von Ihnen stammt.',
+    note: 'Added to the notice when the registry has `subjectRequests.requesterEmail`.',
+  },
+  'subject_request.form.submit': { en: 'Send request', de: 'Antrag senden', note: 'Submit button of the request form.' },
+  'subject_request.page.received.title': { en: 'Request received', de: 'Antrag eingegangen', note: 'Page after a request was sent.' },
+  'subject_request.page.received.body': {
+    en: 'Thank you. We have received your request and will answer it by email, as a rule within one month.',
+    de: 'Vielen Dank. Wir haben Ihren Antrag erhalten und beantworten ihn per E-Mail, in der Regel innerhalb eines Monats.',
+    note: 'Page after a request was sent. Shown whatever the request contained.',
+  },
+  'subject_request.page.received.confirm': {
+    en: 'If the address you gave is valid, you will shortly receive an email with a link to confirm the request.',
+    de: 'Wenn die angegebene Adresse gültig ist, erhalten Sie in Kürze eine E-Mail mit einem Link zur Bestätigung des Antrags.',
+    note: 'Added to the received page when the registry has `subjectRequests.requesterEmail`.',
+  },
+  'subject_request.page.confirmed.title': { en: 'Request confirmed', de: 'Antrag bestätigt', note: 'Page after the confirmation link was opened.' },
+  'subject_request.page.confirmed.body': {
+    en: 'Thank you for confirming your request. We will answer it by email.',
+    de: 'Vielen Dank für die Bestätigung Ihres Antrags. Wir beantworten ihn per E-Mail.',
+    note: 'Page after the confirmation link was opened.',
+  },
+  'subject_request.page.link_invalid.title': {
+    en: 'This link is no longer valid',
+    de: 'Dieser Link ist nicht mehr gültig',
+    note: 'Page for a confirmation link that expired, was already used or was altered.',
+  },
+  'subject_request.page.link_invalid.body': {
+    en: 'The confirmation link has expired, has already been used, or is incomplete. If you still want to make the request, please send it again.',
+    de: 'Der Bestätigungslink ist abgelaufen, wurde bereits verwendet oder ist unvollständig. Wenn Sie den Antrag weiterhin stellen möchten, senden Sie ihn bitte erneut.',
+    note: 'Page for a confirmation link that expired, was already used or was altered.',
+  },
+  'subject_request.page.back': { en: 'Back to the request form', de: 'Zurück zum Antragsformular', note: 'Link from the result pages to the form.' },
+
+  // Emails. Placeholders in braces are filled by @consent-kit/server when the email is sent.
+  'subject_request.email.notification.subject': {
+    en: 'Data protection request {id}: {type}',
+    de: 'Datenschutzantrag {id}: {type}',
+    note: 'Subject of the email to the controller\'s mailbox (`subjectRequests.notify`). Addressed to the controller.',
+  },
+  'subject_request.email.notification.body': {
+    en: 'A data protection request was received through the request form. Reply to this email to answer the requester.\n\nType: {type}\nFrom: {email}\nRequest id: {id}\nReceived: {received}\nAnswer due by: {due} (one month, Art. 12(3) GDPR)\nConsent cookie: {cookie}\nConfirmed by the requester: {confirmed}\n\nDetails given:\n{details}\n\n{checklist}',
+    de: 'Über das Antragsformular ist ein Datenschutzantrag eingegangen. Antworten Sie auf diese E-Mail, um der antragstellenden Person zu antworten.\n\nArt: {type}\nVon: {email}\nAntrags-Id: {id}\nEingegangen: {received}\nAntwort fällig bis: {due} (ein Monat, Art. 12 Abs. 3 DSGVO)\nConsent-Cookie: {cookie}\nVon der antragstellenden Person bestätigt: {confirmed}\n\nAngaben:\n{details}\n\n{checklist}',
+    note: 'Body of the email to the controller. {checklist} is the fulfilment checklist of the request type. Addressed to the controller.',
+  },
+  'subject_request.email.cookie_present': {
+    en: 'sent; it matches {count} stored consent receipt(s)',
+    de: 'mitgesendet; es passt zu {count} gespeicherten Einwilligungsnachweis(en)',
+    note: '{cookie} in the notification when the browser sent the consent cookie.',
+  },
+  'subject_request.email.cookie_absent': {
+    en: 'not sent (no consent receipts can be tied to this request)',
+    de: 'nicht mitgesendet (dem Antrag lassen sich keine Einwilligungsnachweise zuordnen)',
+    note: '{cookie} in the notification when the browser sent no consent cookie.',
+  },
+  'subject_request.email.confirmed_pending': {
+    en: 'not yet (a confirmation link was emailed)',
+    de: 'noch nicht (ein Bestätigungslink wurde per E-Mail versandt)',
+    note: '{confirmed} in the notification when requester confirmation is enabled.',
+  },
+  'subject_request.email.confirmed_not_asked': {
+    en: 'not asked (no confirmation email is configured); check the identity of the requester yourself',
+    de: 'nicht angefragt (keine Bestätigungs-E-Mail eingerichtet); prüfen Sie die Identität der antragstellenden Person selbst',
+    note: '{confirmed} in the notification without `requesterEmail`.',
+  },
+  'subject_request.email.no_details': { en: '(none)', de: '(keine)', note: '{details} in the notification when the field was left empty.' },
+  'subject_request.email.confirmation.subject': {
+    en: 'Please confirm your data protection request',
+    de: 'Bitte bestätigen Sie Ihren Datenschutzantrag',
+    note: 'Subject of the confirmation email to the requester.',
+  },
+  'subject_request.email.confirmation.body': {
+    en: 'We received a data protection request ({type}) that gave this email address.\n\nTo confirm that you sent it, open this link within {days} days:\n{link}\n\nIf you did not send this request, ignore this email.\n\n{controller}',
+    de: 'Wir haben einen Datenschutzantrag ({type}) erhalten, in dem diese E-Mail-Adresse angegeben wurde.\n\nUm zu bestätigen, dass der Antrag von Ihnen stammt, öffnen Sie innerhalb von {days} Tagen diesen Link:\n{link}\n\nWenn Sie diesen Antrag nicht gestellt haben, ignorieren Sie diese E-Mail.\n\n{controller}',
+    note: 'Body of the confirmation email to the requester. {controller} is the controller\'s name. Addressed to the requester.',
+  },
+  'subject_request.email.reminder.subject': {
+    en: 'Data protection requests due: {count}',
+    de: 'Fällige Datenschutzanträge: {count}',
+    note: 'Subject of the reminder email to the controller.',
+  },
+  'subject_request.email.reminder.body': {
+    en: 'These data protection requests are still open and due within {days} days or overdue:\n\n{items}\n\nClose each request with its outcome once it is answered.',
+    de: 'Diese Datenschutzanträge sind noch offen und innerhalb von {days} Tagen fällig oder überfällig:\n\n{items}\n\nSchließen Sie jeden Antrag mit seinem Ergebnis ab, sobald er beantwortet ist.',
+    note: 'Body of the reminder email to the controller.',
+  },
+  'subject_request.email.reminder.item': {
+    en: '- {id} ({type}) from {email}, received {received}, due {due}',
+    de: '- {id} ({type}) von {email}, eingegangen {received}, fällig {due}',
+    note: 'One line of the reminder.',
+  },
+  'subject_request.email.reminder.overdue': { en: ' (OVERDUE)', de: ' (ÜBERFÄLLIG)', note: 'Appended to a reminder line whose due date has passed.' },
+
+  // The fulfilment checklist: addressed to the person who answers the request.
+  'checklist.title.access': {
+    en: 'Checklist for an access request (Art. 15 GDPR)',
+    de: 'Checkliste für einen Auskunftsantrag (Art. 15 DSGVO)',
+    note: 'Heading of the fulfilment checklist for `access`.',
+  },
+  'checklist.title.erasure': {
+    en: 'Checklist for an erasure request (Art. 17 GDPR)',
+    de: 'Checkliste für einen Löschantrag (Art. 17 DSGVO)',
+    note: 'Heading of the fulfilment checklist for `erasure`.',
+  },
+  'checklist.disclaimer': {
+    en: 'Generated from the privacy registry. It lists what the registry declares; data the registry does not know about is not on it. Not legal advice.',
+    de: 'Aus dem Datenschutz-Register erzeugt. Sie nennt, was das Register angibt; Daten, die das Register nicht kennt, fehlen. Keine Rechtsberatung.',
+    note: 'First line of every checklist.',
+  },
+  'checklist.identity': {
+    en: 'Make sure the request comes from the person the data is about: answer only to the address the request came from, and ask for more only if you have reasonable doubts (Art. 12(6) GDPR).',
+    de: 'Stellen Sie sicher, dass der Antrag von der betroffenen Person stammt: Antworten Sie nur an die Adresse, von der der Antrag kam, und verlangen Sie weitere Angaben nur bei begründeten Zweifeln (Art. 12 Abs. 6 DSGVO).',
+    note: 'Checklist step.',
+  },
+  'checklist.purposes.access': {
+    en: 'Gather the data of each purpose, with the information Art. 15(1) GDPR asks for (purpose, categories, recipients, retention):',
+    de: 'Stellen Sie die Daten jedes Zwecks zusammen, mit den Angaben nach Art. 15 Abs. 1 DSGVO (Zweck, Kategorien, Empfänger, Speicherdauer):',
+    note: 'Checklist step before the list of purposes, for `access`.',
+  },
+  'checklist.purposes.erasure': {
+    en: 'Delete the data of each purpose that is not exempt (see below):',
+    de: 'Löschen Sie die Daten jedes Zwecks, der nicht ausgenommen ist (siehe unten):',
+    note: 'Checklist step before the list of purposes, for `erasure`.',
+  },
+  'checklist.purpose': {
+    en: '- {purpose} ({basis}): {categories}. Kept: {retention}.',
+    de: '- {purpose} ({basis}): {categories}. Speicherdauer: {retention}.',
+    note: 'One purpose in the checklist.',
+  },
+  'checklist.where': { en: '  Where: {places}', de: '  Wo: {places}', note: 'Under a purpose: its artefacts and collection points.' },
+  'checklist.where_none': {
+    en: '  Where: nothing in the registry says (no artefact or form is bound to it); look in the systems that serve it.',
+    de: '  Wo: Das Register sagt es nicht (kein Artefakt oder Formular gehört dazu); sehen Sie in den Systemen nach, die ihm dienen.',
+    note: 'Under a purpose without artefacts or collection points.',
+  },
+  'checklist.artefact': { en: '{kind} {name}', de: '{kind} {name}', note: 'One artefact in "Where:", e.g. "Cookie `_ga`".' },
+  'checklist.form': { en: 'form {name}', de: 'Formular {name}', note: 'One collection point in "Where:".' },
+  'checklist.request_records': {
+    en: 'the request records of the request handler',
+    de: 'die Antragsaufzeichnungen des Antrags-Handlers',
+    note: '"Where:" of the built-in purpose.',
+  },
+  'checklist.recipients': { en: '  Recipients: {processors}', de: '  Empfänger: {processors}', note: 'Under a purpose: its processors.' },
+  'checklist.processors': {
+    en: 'Ask each processor for the data it holds, where it does not act on your instructions automatically:',
+    de: 'Fragen Sie jeden Auftragsverarbeiter nach den Daten, die er hält, soweit er nicht ohnehin auf Ihre Weisung handelt:',
+    note: 'Checklist step before the list of processors.',
+  },
+  'checklist.processor': { en: '- {processor}: {process}', de: '- {processor}: {process}', note: 'One processor in the checklist.' },
+  'checklist.processor_none': {
+    en: 'no process for data subject requests is recorded (add "subjectRequestProcess" to the processor in the registry)',
+    de: 'kein Verfahren für Betroffenenanträge hinterlegt (ergänzen Sie "subjectRequestProcess" beim Auftragsverarbeiter im Register)',
+    note: 'Instead of a link, when the processor has no `subjectRequestProcess`.',
+  },
+  'checklist.no_processors': {
+    en: '- The registry declares no third-party processor.',
+    de: '- Das Register nennt keinen externen Auftragsverarbeiter.',
+    note: 'Instead of the list of processors.',
+  },
+  'checklist.keep': {
+    en: 'Do not erase data you are legally obliged to keep (Art. 17(3)(b) GDPR); tell the requester what you keep and why:',
+    de: 'Löschen Sie keine Daten, die Sie aufgrund einer rechtlichen Verpflichtung aufbewahren müssen (Art. 17 Abs. 3 lit. b DSGVO); teilen Sie der antragstellenden Person mit, was Sie aufbewahren und warum:',
+    note: 'Erasure checklist step before the purposes under legal_obligation.',
+  },
+  'checklist.keep_item': { en: '- {purpose}', de: '- {purpose}', note: 'One purpose under legal_obligation.' },
+  'checklist.receipts.access': {
+    en: 'Consent receipts: if the browser sent its consent cookie, findReceipts(store, consentId) lists the stored proofs of its consent decisions (the notification says how many match). Include them in the answer.',
+    de: 'Einwilligungsnachweise: Hat der Browser sein Consent-Cookie mitgesendet, listet findReceipts(store, consentId) die gespeicherten Nachweise seiner Einwilligungsentscheidungen (die Benachrichtigung nennt ihre Anzahl). Nehmen Sie sie in die Antwort auf.',
+    note: 'Checklist step for `access` when the registry sends consent receipts.',
+  },
+  'checklist.receipts.erasure': {
+    en: 'Consent receipts: they are the proof of consent (Art. 7(1) GDPR). Decide whether you still need them; if not, eraseReceipts(store, consentId) deletes those of this browser.',
+    de: 'Einwilligungsnachweise: Sie belegen die Einwilligung (Art. 7 Abs. 1 DSGVO). Entscheiden Sie, ob Sie sie noch benötigen; wenn nicht, löscht eraseReceipts(store, consentId) die Nachweise dieses Browsers.',
+    note: 'Checklist step for `erasure` when the registry sends consent receipts.',
+  },
+  'checklist.answer': {
+    en: 'Answer the requester by the due date. If the request is complex or one of many, you may extend it by two further months, telling the requester why within the first month (Art. 12(3) GDPR). Then close the request with its outcome.',
+    de: 'Antworten Sie der antragstellenden Person bis zum Fälligkeitsdatum. Ist der Antrag komplex oder einer von vielen, können Sie die Frist um zwei weitere Monate verlängern und teilen dies innerhalb des ersten Monats mit Gründen mit (Art. 12 Abs. 3 DSGVO). Schließen Sie den Antrag danach mit seinem Ergebnis ab.',
+    note: 'Last checklist step.',
   },
 } as const satisfies Record<string, PhraseDefinition>;

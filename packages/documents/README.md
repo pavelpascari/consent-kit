@@ -1,6 +1,6 @@
 # @consent-kit/documents
 
-Generates privacy documents from a consent-kit registry: the privacy policy, the cookie table, the record of processing activities (Art. 30 GDPR), the processor list, field notices and a changelog entry, in English and German, from a phrase library.
+Generates privacy documents from a consent-kit registry: the privacy policy, the cookie table, the record of processing activities (Art. 30 GDPR), the processor list, field notices, an imprint (§ 5 DDG) and a changelog entry, in English and German, from a phrase library.
 
 **Every phrase is an unreviewed draft** until a lawyer's review of exactly that text is on record. As shipped, no phrase has a review on record, and every generated document says so visibly. This is tooling, not legal advice.
 

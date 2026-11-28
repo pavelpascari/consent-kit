@@ -395,6 +395,11 @@ export const PHRASES = {
     de: 'allgemeine Beschreibung der technischen und organisatorischen Maßnahmen (Art. 30 Abs. 1 lit. g DSGVO)',
     note: 'Inside the TODO marker printed when the registry does not state this (formerly the `security_measures` slot).',
   },
+  'slot.imprint_address': {
+    en: 'the postal address at which the provider is established (§ 5(1) no. 1 DDG)',
+    de: 'die Anschrift, unter der der Anbieter niedergelassen ist (§ 5 Abs. 1 Nr. 1 DDG)',
+    note: 'Inside the TODO marker printed in the imprint when the registry has no `controller.address` (only for a registry that was not validated).',
+  },
 
   // --- Transfers ----------------------------------------------------------------------------------
   'transfer.adequacy': {
@@ -1050,5 +1055,77 @@ export const PHRASES = {
     en: 'Answer the requester by the due date. If the request is complex or one of many, you may extend it by two further months, telling the requester why within the first month (Art. 12(3) GDPR). Then close the request with its outcome.',
     de: 'Antworten Sie der antragstellenden Person bis zum Fälligkeitsdatum. Ist der Antrag komplex oder einer von vielen, können Sie die Frist um zwei weitere Monate verlängern und teilen dies innerhalb des ersten Monats mit Gründen mit (Art. 12 Abs. 3 DSGVO). Schließen Sie den Antrag danach mit seinem Ergebnis ab.',
     note: 'Last checklist step.',
+  },
+
+  // --- Imprint (only with `imprint`) ------------------------------------------------------------------
+  // The provider identification under § 5 DDG and § 18 (2) MStV. The German text is the one that
+  // counts; the English one is a translation for visitors.
+  'imprint.title': { en: 'Imprint', de: 'Impressum', note: 'Document title of the imprint.' },
+  'imprint.provider.heading': {
+    en: 'Information pursuant to § 5 DDG',
+    de: 'Angaben gemäß § 5 DDG',
+    note: 'Imprint, first section heading, followed by the controller\'s name and address, its legal form and its representatives.',
+  },
+  'imprint.legal_form': {
+    en: 'Legal form: {legalForm}',
+    de: 'Rechtsform: {legalForm}',
+    note: 'Imprint, under the provider\'s name; only with `imprint.legalForm`.',
+  },
+  'imprint.represented_by': {
+    en: 'Represented by: {names}',
+    de: 'Vertreten durch: {names}',
+    note: 'Imprint, the persons authorised to represent a legal entity; only with `imprint.representedBy`.',
+  },
+  'imprint.contact.heading': { en: 'Contact', de: 'Kontakt', note: 'Imprint, section heading (§ 5(1) no. 2 DDG).' },
+  'imprint.contact.email': { en: 'Email: {email}', de: 'E-Mail: {email}', note: 'Imprint, contact section: `controller.contact`.' },
+  'imprint.contact.phone': { en: 'Phone: {phone}', de: 'Telefon: {phone}', note: 'Imprint, contact section; only with `imprint.phone`.' },
+  'imprint.contact.form': {
+    en: 'Contact form: {link}',
+    de: 'Kontaktformular: {link}',
+    note: 'Imprint, contact section; only with `imprint.contactForm`.',
+  },
+  'imprint.register.heading': { en: 'Register entry', de: 'Registereintrag', note: 'Imprint, section heading (§ 5(1) no. 4 DDG); only with `imprint.register`.' },
+  'imprint.register.commercial': {
+    en: 'Entered in the commercial register (Handelsregister).',
+    de: 'Eintragung im Handelsregister.',
+    note: 'Imprint, register section, for `register.type: commercial`.',
+  },
+  'imprint.register.association': {
+    en: 'Entered in the register of associations (Vereinsregister).',
+    de: 'Eintragung im Vereinsregister.',
+    note: 'Imprint, register section, for `register.type: association`.',
+  },
+  'imprint.register.partnership': {
+    en: 'Entered in the register of partnerships (Partnerschaftsregister).',
+    de: 'Eintragung im Partnerschaftsregister.',
+    note: 'Imprint, register section, for `register.type: partnership`.',
+  },
+  'imprint.register.cooperative': {
+    en: 'Entered in the register of cooperatives (Genossenschaftsregister).',
+    de: 'Eintragung im Genossenschaftsregister.',
+    note: 'Imprint, register section, for `register.type: cooperative`.',
+  },
+  'imprint.register.court': { en: 'Register court: {court}', de: 'Registergericht: {court}', note: 'Imprint, register section.' },
+  'imprint.register.number': { en: 'Registration number: {number}', de: 'Registernummer: {number}', note: 'Imprint, register section.' },
+  'imprint.vat.heading': { en: 'VAT ID', de: 'Umsatzsteuer-ID', note: 'Imprint, section heading (§ 5(1) no. 6 DDG); only with `imprint.vatId`.' },
+  'imprint.vat.body': {
+    en: 'VAT identification number pursuant to § 27a of the German VAT Act (Umsatzsteuergesetz): {vatId}',
+    de: 'Umsatzsteuer-Identifikationsnummer gemäß § 27a Umsatzsteuergesetz: {vatId}',
+    note: 'Imprint, VAT section.',
+  },
+  'imprint.business_id.heading': {
+    en: 'Business ID',
+    de: 'Wirtschafts-ID',
+    note: 'Imprint, section heading (§ 5(1) no. 6 DDG); only with `imprint.businessId`.',
+  },
+  'imprint.business_id.body': {
+    en: 'Business identification number pursuant to § 139c of the German Fiscal Code (Abgabenordnung): {businessId}',
+    de: 'Wirtschafts-Identifikationsnummer gemäß § 139c Abgabenordnung: {businessId}',
+    note: 'Imprint, business ID section.',
+  },
+  'imprint.editorial.heading': {
+    en: 'Responsible for the content pursuant to § 18(2) MStV',
+    de: 'Verantwortlich für den Inhalt nach § 18 Abs. 2 MStV',
+    note: 'Imprint, section heading for journalistic-editorial content (Medienstaatsvertrag); only with `imprint.editorialResponsible`, whose name and address follow.',
   },
 } as const satisfies Record<string, PhraseDefinition>;

@@ -62,6 +62,23 @@ describe('library completeness', () => {
   });
 });
 
+describe('imprint phrases', () => {
+  it('use the conventional German headings and cite the provisions they rest on', () => {
+    expect(PHRASES['imprint.title'].de).toBe('Impressum');
+    expect(PHRASES['imprint.provider.heading'].de).toBe('Angaben gemäß § 5 DDG');
+    expect(PHRASES['imprint.contact.heading'].de).toBe('Kontakt');
+    expect(PHRASES['imprint.editorial.heading'].de).toBe('Verantwortlich für den Inhalt nach § 18 Abs. 2 MStV');
+    expect(PHRASES['imprint.vat.body'].de).toContain('§ 27a Umsatzsteuergesetz');
+    expect(PHRASES['imprint.business_id.body'].de).toContain('§ 139c Abgabenordnung');
+  });
+
+  it('never cite the Telemediengesetz, which the DDG replaced in 2024', () => {
+    for (const id of PHRASE_IDS.filter((id) => id.startsWith('imprint.'))) {
+      for (const locale of PHRASE_LOCALES) expect(PHRASES[id][locale], `${id} ${locale}`).not.toMatch(/TMG|Telemediengesetz/);
+    }
+  });
+});
+
 describe('locales', () => {
   it('maps a registry locale to a phrase locale by base language', () => {
     expect(phraseLocaleFor('en')).toBe('en');

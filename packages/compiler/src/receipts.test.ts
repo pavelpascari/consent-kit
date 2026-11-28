@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url';
 import type { Registry } from '@consent-kit/schema';
 import { buildSync } from 'esbuild';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { compile, contentSecurityPolicy, describeReceipts, policySnapshot, receiptSettings, renderCookieConsentModule, cookieConsentConfig } from './index.ts';
+import { compile, contentSecurityPolicy, describeReceipts, policySnapshot, receiptManifest, receiptSettings, renderCookieConsentModule, cookieConsentConfig } from './index.ts';
 import { fixtureRegistry } from './testing/fixture.ts';
 
 const with_ = (edit: (registry: Registry) => void): Registry => {
@@ -138,5 +138,69 @@ describe('describeReceipts', () => {
     expect(line).toMatch(/^Consent receipts: NOT KEPT\./);
     expect(line).toContain('Reason given: Receipts are kept by the parent site, ticket PRIV-12.');
     expect(describeReceipts(with_((r) => delete r.receipts))).toBeUndefined();
+  });
+});
+
+describe('receiptManifest', () => {
+  const released = (edit: (registry: Registry) => void, revision = 1) => {
+    const registry = with_(edit);
+    return { registry, policyHash: policySnapshot(registry).hash, revision };
+  };
+
+  it('describes the policy of the build: hash, revision, consent purposes with versions and the other purpose ids', () => {
+    const registry = fixtureRegistry();
+    expect(receiptManifest(registry, { revision: 3 })).toEqual({
+      manifestVersion: 1,
+      endpoint: '/consent-receipts',
+      policies: [
+        {
+          policyHash: policySnapshot(registry).hash,
+          revision: 3,
+          consentPurposes: { analytics: 2, marketing: 1 },
+          otherPurposes: ['essential'],
+        },
+      ],
+    });
+  });
+
+  it('also accepts the released policy while the registry has unreleased changes, after the current one', () => {
+    const registry = fixtureRegistry();
+    const old = released((r) => ((r.purposes[1] as { version: number }).version = 1), 2);
+    const manifest = receiptManifest(registry, { revision: 3, released: old });
+    expect(manifest?.policies.map((policy) => [policy.policyHash, policy.revision, policy.consentPurposes])).toEqual([
+      [policySnapshot(registry).hash, 3, { analytics: 2, marketing: 1 }],
+      [old.policyHash, 2, { analytics: 1, marketing: 1 }],
+    ]);
+  });
+
+  it('lists a policy once when the registry is the released one', () => {
+    const registry = fixtureRegistry();
+    const same = { registry, policyHash: policySnapshot(registry).hash, revision: 3 };
+    expect(receiptManifest(registry, { revision: 3, released: same })?.policies).toHaveLength(1);
+  });
+
+  it('leaves out a released policy that sent no receipts', () => {
+    const old = released((r) => {
+      r.receipts = OPT_OUT;
+      (r.purposes[1] as { version: number }).version = 1;
+    });
+    expect(receiptManifest(fixtureRegistry(), { revision: 2, released: old })?.policies).toHaveLength(1);
+    const unstated = released((r) => {
+      delete r.receipts;
+      (r.purposes[1] as { version: number }).version = 1;
+    });
+    expect(receiptManifest(fixtureRegistry(), { revision: 2, released: unstated })?.policies).toHaveLength(1);
+  });
+
+  it('is undefined when the registry declares no endpoint', () => {
+    expect(receiptManifest(with_((r) => (r.receipts = OPT_OUT)), { revision: 1 })).toBeUndefined();
+    expect(receiptManifest(with_((r) => delete r.receipts), { revision: 1 })).toBeUndefined();
+  });
+
+  it('agrees with what the generated CookieConsent module sends', () => {
+    const registry = fixtureRegistry();
+    const settings = receiptSettings(registry, { revision: 5 });
+    const [policy] = receiptManifest(registry, { revision: 5 })?.policies ?? [];
+    expect(policy).toMatchObject({ policyHash: settings?.policyHash, revision: settings?.revision, consentPurposes: settings?.purposes });
   });
 });

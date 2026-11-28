@@ -274,7 +274,7 @@ export interface SubjectRequestTexts {
   confirmedNotAsked: string;
   noDetails: string;
   confirmation: { subject: string; body: string };
-  reminder: { subject: string; body: string; item: string; overdue: string };
+  reminder: { subject: string; body: string; item: string; overdue: string; notNotified: string };
 }
 
 /** `{name}` → itself: lets a phrase keep a placeholder for the server to fill. */
@@ -304,6 +304,7 @@ export function emailTexts(doc: Doc): SubjectRequestTexts {
       body: t('subject_request.email.reminder.body', kept('days', 'items')),
       item: t('subject_request.email.reminder.item', kept('id', 'type', 'email', 'received', 'due')),
       overdue: t('subject_request.email.reminder.overdue'),
+      notNotified: t('subject_request.email.reminder.not_notified'),
     },
   };
 }

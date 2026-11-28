@@ -946,6 +946,11 @@ export const PHRASES = {
     note: 'One line of the reminder.',
   },
   'subject_request.email.reminder.overdue': { en: ' (OVERDUE)', de: ' (ÜBERFÄLLIG)', note: 'Appended to a reminder line whose due date has passed.' },
+  'subject_request.email.reminder.not_notified': {
+    en: ' (the notification of this request could not be sent: it is not in your inbox)',
+    de: ' (die Benachrichtigung zu diesem Antrag konnte nicht versandt werden: sie ist nicht in Ihrem Posteingang)',
+    note: 'Appended to a reminder line whose notification email failed.',
+  },
 
   // The fulfilment checklist: addressed to the person who answers the request.
   'checklist.title.access': {

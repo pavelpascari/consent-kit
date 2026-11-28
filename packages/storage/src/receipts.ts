@@ -8,8 +8,8 @@
  * callbacks the site passes to `CookieConsent.run`. So a site that overrides `onChange`
  * still sends its receipts.
  *
- * Under Global Privacy Control CookieConsent records the refusal without a decision and
- * fires neither event, so no receipt is sent for such a visitor.
+ * Under Global Privacy Control CookieConsent treats the visitor as having refused and fires
+ * neither event, so no receipt is sent for such a visitor.
  */
 
 /** What the build knows, written into the generated module. */

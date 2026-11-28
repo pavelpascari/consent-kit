@@ -26,6 +26,7 @@ Besides purposes, processors, artefacts and collection points, the registry hold
 | `artefacts[].duration` on `kind: storage` | no | `persistent` or `<n>d`. A declaration for the cookie tables; your own code has to honour it. |
 | `dataCategories`, `dataSubjectCategories`, `retentionEvents` | no | Names for the ids used by purposes. Once a map exists, every id used must be declared in it. `dataCategories.<id>.special: true` marks an Art. 9 category. |
 | `securityMeasures` | no (advisory gap) | General description of the security measures, for the Art. 30 record. |
+| `receipts` | yes once a purpose has `basis: consent`: `{ endpoint }` or `{ optOut: { reason } }` | Where the proof of each consent decision goes. See [Consent receipts](#consent-receipts). |
 
 A processor that no artefact uses and no purpose lists is a validation error (`processor/unreferenced`). Every one of these fields has change kinds of its own in `consent-kit diff`; none is reported as an unclassified change. `privacy.documents.json` still carries the free-form `intro` and `outro` of the privacy policy, phrase overrides and the cookie-table links, and nothing else.
 
@@ -89,6 +90,57 @@ The audit's setup check "no Content-Security-Policy violations in the page itsel
 
 Declared URLs are located by parsing, never by their first characters: `//host/â€¦` is third-party, and a value with a backslash, whitespace or a control character is refused, because browsers read it differently from how it is written. A declared path covers whole path segments only: `/collect` covers `/collect/x`, not `/collector`.
 
+## Consent receipts
+
+The consent cookie CookieConsent writes is the working copy of a visitor's choice, and it lives in their browser. A receipt is the proof the site keeps: one record per decision. A registry that asks for consent has to say where receipts go, or that it keeps none; consent-kit refuses to build it otherwise (`receipts/not-stated`).
+
+```yaml
+receipts:
+  endpoint: /consent-receipts      # a site-relative path, or an https URL
+```
+
+```yaml
+receipts:
+  optOut:
+    reason: Decisions are recorded by the parent site's consent service (PRIV-12).
+```
+
+- The endpoint is a site-relative path or an `https:` URL, located by parsing like every other declared URL. A third-party endpoint must be covered, by whole path segments, by a declared `endpoint` artefact with its processor, and the entry that matches it (the longest prefix) must be bound to a purpose that is not based on consent: a rejection is recorded too, so the endpoint cannot wait for consent (`receipts/undeclared-endpoint`, `receipts/endpoint-needs-consent`). Its origin is added to `connect-src` automatically.
+- The opt-out needs a reason, and a stock non-reason ("n/a", "not needed", "TODO") is refused with the same normalising match as vague purpose texts (`receipts/vague-reason`). `consent-kit check` and `build` print it as the warning `receipts/opted-out` with the reason, `--json` carries the section as `receipts`, and the audit report states it, with the reason, before any check.
+- Diffed: declaring or moving the endpoint is not material (`receipts.endpoint_declared`, `receipts.endpoint_changed`). Switching to the opt-out or removing the section needs a confirmation in `privacy.review.json` (`receipts.opted_out`, `receipts.removed`). A reworded reason is not material. None of them asks visitors again.
+- Documents: with an endpoint, the privacy policy's section on withdrawing consent says that each choice is kept as proof and what the record holds. With the opt-out it says nothing about a record, and the reason, which is addressed to you, is never printed.
+
+**What is sent.** With an endpoint, the generated `cookieconsent.config.gen.ts` imports `installConsentReceipts` from `@consent-kit/storage` (so the site needs that package as a dependency, as it does for `storage.gen.ts`) and installs it when the module is imported. It listens for CookieConsent's own `cc:onFirstConsent` and `cc:onChange` window events, which fire for the same decisions as the `onFirstConsent` and `onChange` callbacks, so a site that passes its own `onChange` to `CookieConsent.run` still sends receipts. Each decision is one POST, with `navigator.sendBeacon` (it survives the reload a withdrawal often triggers), or `fetch` with `keepalive` where the beacon is missing or refused. No retries, and nothing ever throws into the page. The body is JSON, sent as `text/plain;charset=UTF-8` so that a third-party endpoint needs no CORS preflight; parse it as JSON whatever the `Content-Type`:
+
+```json
+{
+  "consentId": "6f1c2a5e-8b0d-4d6e-9f3a-2c7b1e0d4a91",
+  "event": "first",
+  "accepted": [{ "purpose": "analytics", "version": 1 }],
+  "rejected": [{ "purpose": "media", "version": 1 }],
+  "policyHash": "83918475460fd5695e91e9f178a4cd8a529ff1c26ee03856c9429305e9d0330d",
+  "revision": 1,
+  "timestamp": "2026-11-28T09:30:00.000Z"
+}
+```
+
+| Field | What it is |
+| --- | --- |
+| `consentId` | CookieConsent's random id of this browser's consent, from the consent cookie. |
+| `event` | `first` for the first decision (`onFirstConsent`), `change` for a later one (`onChange`). |
+| `accepted`, `rejected` | Every consent purpose of the build, with its `version`, sorted by id. |
+| `policyHash` | The registry's policy hash at build time: the version printed on the generated documents. |
+| `revision` | CookieConsent's revision of the build. |
+| `timestamp` | ISO 8601, from the visitor's clock, when the decision was made. |
+
+Nothing else is in the body: no user agent, no page URL, no other cookie content. The request itself still carries what every request carries, the visitor's IP address and the cookies the browser holds for the endpoint's origin.
+
+**The endpoint is yours.** consent-kit has no server package yet, so the handler that receives receipts is the site's to provide, until there is one. It must hash `consentId` before storing it (for example HMAC-SHA-256 with a secret of the site's), so that the stored record proves a decision without holding the identifier the browser keeps; store the rest as received, and keep the IP address out of it. `examples/static-site/src/server.ts` only collects the bodies, for the audit.
+
+**Global Privacy Control.** With the GPC signal set, CookieConsent treats the visitor as having refused and fires neither event, so no receipt is sent for such a visitor. That is expected: the visitor made no choice in the banner, and the audit's GPC check verifies that nothing consent-bound runs.
+
+**Audit.** The check "Consent receipts: one per decision" accepts everything and rejects everything, each in a fresh context, then withdraws what was accepted, and requires exactly one POST to the endpoint per decision, with exactly the fields above, the consent cookie's `consentId`, the right event and purposes, and the audited registry's policy hash. With the opt-out it is a warning that carries the reason.
+
 ## Packages
 
 | Package | Directory | What it provides |
@@ -97,12 +149,12 @@ Declared URLs are located by parsing, never by their first characters: `//host/â
 | `@consent-kit/compiler` | `packages/compiler` | `compile` and its parts: policy snapshot, CookieConsent config, guard manifest, the strict Content-Security-Policy (`contentSecurityPolicy`, with its deviations), registry module, and the consent-gated script tags (`consentScriptTag`) and iframe placeholders (`consentEmbed`). |
 | `@consent-kit/presets` | `packages/presets` | Provider presets: versioned, sourced declarations of third-party tools that a registry adopts with a `presets` entry instead of declaring the processor and artefacts by hand. See its README and CONTRIBUTING guide. |
 | `@consent-kit/guard` | `packages/guard` | The browser runtime guard: `installGuard` for bundled code and `renderInlineGuard` for the inline `<head>` script. |
-| `@consent-kit/storage` | `packages/storage` | `createStorage`, a typed, consent-aware facade over cookies and web storage with `clearUnconsented()` for cleanup after a withdrawal; `syncEmbeds`, which activates embed placeholders; and the generator for a project's storage module. |
+| `@consent-kit/storage` | `packages/storage` | `createStorage`, a typed, consent-aware facade over cookies and web storage with `clearUnconsented()` for cleanup after a withdrawal; `syncEmbeds`, which activates embed placeholders; `installConsentReceipts`, which the generated CookieConsent module calls to send consent receipts; and the generator for a project's storage module. |
 | `eslint-plugin-consent-kit` | `packages/eslint-plugin` | The `consent-kit/no-raw-storage` rule and a `recommended` flat config. |
 | `consent-kit` | `packages/cli` | The `consent-kit` command: `check`, `diff`, `build`, `docs`, `release`, `script-tag` and `audit`. Also re-exports the helpers a site's build script needs (`parseRegistry`, `consentScriptTag`, `consentEmbed`, `guardManifest`, `contentSecurityPolicy`, `renderInlineGuard`). |
 | `@consent-kit/documents` | `packages/documents` | Generates the privacy policy, cookie table, record of processing (Art. 30), processor list, field notices and changelog entry in English and German from a phrase library. Every phrase is an unreviewed draft until a lawyer's review is recorded; documents say so visibly. Run it as `consent-kit docs`. |
 | `@consent-kit/presets` | `packages/presets` | Provider presets: versioned declarations of one third-party tool that a registry adopts in a few lines. Ships a draft Plausible preset and a synthetic one for the example site. |
-| `@consent-kit/audit` | `packages/audit` | The browser audit: drives a running site with Playwright and checks what it really does against the registry, including what its Content-Security-Policy blocks. Run it as `consent-kit audit <url>` or `consent-kit-audit`. An optional peer of `consent-kit`, installed separately because it brings Playwright. |
+| `@consent-kit/audit` | `packages/audit` | The browser audit: drives a running site with Playwright and checks what it really does against the registry, including what its Content-Security-Policy blocks and whether every banner decision sends its consent receipt. Run it as `consent-kit audit <url>` or `consent-kit-audit`. An optional peer of `consent-kit`, installed separately because it brings Playwright. |
 
 ## Development
 

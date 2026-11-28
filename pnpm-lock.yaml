@@ -57,6 +57,9 @@ importers:
 
   examples/static-site:
     dependencies:
+      '@consent-kit/server':
+        specifier: workspace:*
+        version: link:../../packages/server
       '@consent-kit/storage':
         specifier: workspace:*
         version: link:../../packages/storage

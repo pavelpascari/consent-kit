@@ -5,7 +5,7 @@ import { startSiteServer, startVendorServer } from './server.ts';
 const guardMode = (process.env.GUARD_MODE as GuardMode | undefined) ?? 'record';
 const built = await buildSite({ guardMode });
 const vendor = await startVendorServer();
-const site = await startSiteServer({ root: built.outDir });
+const site = await startSiteServer({ root: built.outDir, genDir: built.genDir });
 
 process.stdout.write(
   [
@@ -14,6 +14,8 @@ process.stdout.write(
     '',
     'Audit it from the repo root with:',
     `  node --experimental-strip-types packages/cli/src/bin.ts audit ${site.origin} --registry examples/static-site/privacy.registry.yaml --page / --page /video.html --page /about.html --exercise examples/static-site/audit-exercise.mjs`,
+    '',
+    `Data subject requests (${site.origin}/privacy-request.html) are kept in memory; their emails are printed here.`,
     '',
   ].join('\n'),
 );

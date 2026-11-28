@@ -119,6 +119,18 @@ securityMeasures:
 receipts:
   endpoint: /consent-receipts
 
+# Data subject requests: the form on /privacy-request.html posts here, on the
+# site's own origin, so the browser sends its consent cookie with the request.
+# src/server.ts answers it with @consent-kit/server's handler and keeps every
+# request in memory; a real site stores them (see examples/cloudflare-receipts).
+# Adding `requesterEmail: { processor: <id> }` would also email the requester a
+# confirmation link, through a processor declared above.
+subjectRequests:
+  endpoint: /privacy/requests
+  notify: privacy@static-site.example
+  types: [access, erasure]
+  retention: 3y
+
 # Acme Analytics is adopted as a preset instead of being declared by hand: the
 # preset writes the processor "acme-analytics" and the artefacts acme_script,
 # acme_id, acme_last_page and acme_collect (see packages/presets). This site

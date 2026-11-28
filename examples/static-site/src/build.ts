@@ -14,6 +14,7 @@
  *  3. Each page gets the inline guard as the first script in <head>, the
  *     consent-gated analytics tag from `consentScriptTag`, the video placeholder
  *     from `consentEmbed`, and the footer link.
+ *     The request page gets the generated form (`subject-request-form.en.html`).
  *  4. The generated `_headers` (the Content-Security-Policy) is copied next to
  *     the pages; src/server.ts sends it as a real response header.
  *
@@ -24,7 +25,7 @@
  * deviation `consent-kit check` reports is automatic: `upgrade-insecure-requests`
  * is left out because the fake vendors are declared with http: URLs.
  */
-import { copyFileSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -105,6 +106,7 @@ function layout(parts: { title: string; body: string; guard: string; analyticsTa
         <a href="/">Home</a>
         <a href="/video.html">Video</a>
         <a href="/about.html">About</a>
+        <a href="/privacy-request.html">Privacy request</a>
       </nav>
       <button type="button" class="plain" id="theme-toggle">Dark theme</button>
     </header>
@@ -183,7 +185,14 @@ export async function buildSite(options: BuildSiteOptions = {}): Promise<BuildSi
   for (const name of pages) {
     const source = readFileSync(join(pagesDir, name), 'utf8');
     const title = /<!--\s*title:\s*(.*?)\s*-->/.exec(source)?.[1] ?? basename(name, '.html');
-    const body = source.replace(/<!--\s*title:.*?-->\n?/, '').replace('{{VIDEO_EMBED}}', videoEmbed);
+    const body = source
+      .replace(/<!--\s*title:.*?-->\n?/, '')
+      .replace('{{VIDEO_EMBED}}', videoEmbed)
+      // The request form as consent-kit build wrote it: a plain same-origin POST, no script.
+      .replace('{{SUBJECT_REQUEST_FORM}}', () => {
+        const form = join(genDir, 'subject-request-form.en.html');
+        return existsSync(form) ? readFileSync(form, 'utf8') : '<p>This site takes no data protection requests through a form.</p>';
+      });
     writeFileSync(join(outDir, name), layout({ title, body, guard, analyticsTag }));
   }
 

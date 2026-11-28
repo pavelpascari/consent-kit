@@ -1,6 +1,6 @@
 /**
  * Two tiny static servers on separate origins: the site (which also takes consent
- * receipts), and the fake vendors.
+ * receipts and data subject requests), and the fake vendors.
  * Used by `pnpm start` and by the audit's browser tests. node:http only.
  *
  * Both bind to 127.0.0.1. The site is addressed as http://localhost:<port> and
@@ -12,6 +12,12 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from 'node:net';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  createMemorySubjectRequestStore,
+  createSubjectRequestHandler,
+  type EmailMessage,
+  type SubjectRequestRecord,
+} from '@consent-kit/server';
 
 export const DEFAULT_SITE_PORT = 4173;
 export const DEFAULT_VENDOR_PORT = 4174;
@@ -21,6 +27,7 @@ export const SITE_HOST = 'localhost';
 const here = fileURLToPath(new URL('.', import.meta.url));
 export const DEFAULT_SITE_ROOT = resolve(here, '../dist');
 export const DEFAULT_VENDOR_ROOT = resolve(here, '../vendor');
+export const DEFAULT_GEN_DIR = resolve(here, 'consent.gen');
 
 const CONTENT_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -41,9 +48,22 @@ export interface RunningServer {
 /** Where the site answers consent receipts: `receipts.endpoint` in privacy.registry.yaml. */
 export const RECEIPTS_PATH = '/consent-receipts';
 
+/** Where the site answers data subject requests: `subjectRequests.endpoint` in privacy.registry.yaml. */
+export const REQUESTS_PATH = '/privacy/requests';
+
+/**
+ * The HMAC key of this example. Not a secret: a real site keeps its key in a secret and uses
+ * the same one as its consent receipts.
+ */
+const EXAMPLE_HMAC_KEY = 'the static-site example key, not a secret, 32+ bytes';
+
 export interface SiteServer extends RunningServer {
   /** The body of every consent receipt POSTed to `RECEIPTS_PATH`, in order. */
   receipts: string[];
+  /** Every data subject request received, as stored (in memory). */
+  requests: readonly SubjectRequestRecord[];
+  /** Every email the request handler sent (to privacy@…), in memory: nothing leaves the machine. */
+  emails: EmailMessage[];
 }
 
 export interface VendorServer extends RunningServer {
@@ -56,6 +76,8 @@ export interface SiteServerOptions {
   root?: string;
   /** 0 picks a free port. */
   port?: number;
+  /** Where `consent-kit build` wrote `subject-requests.manifest.gen.json`. Default `src/consent.gen/`. */
+  genDir?: string;
 }
 
 export interface VendorServerOptions {
@@ -143,9 +165,17 @@ function listen(server: Server, port: number, host: string): Promise<RunningServ
 export async function startSiteServer(options: SiteServerOptions = {}): Promise<SiteServer> {
   const root = resolve(options.root ?? DEFAULT_SITE_ROOT);
   const receipts: string[] = [];
+  const emails: EmailMessage[] = [];
+  const store = createMemorySubjectRequestStore();
+  const manifestFile = join(resolve(options.genDir ?? DEFAULT_GEN_DIR), 'subject-requests.manifest.gen.json');
+  let handleRequest: ((request: Request) => Promise<Response>) | undefined;
   const server = createServer((request: IncomingMessage, response: ServerResponse) => {
     const { pathname } = new URL(request.url ?? '/', 'http://site.invalid');
     const headers = headersFor(root, pathname);
+    if (pathname === REQUESTS_PATH && handleRequest !== undefined) {
+      void answerWithFetch(request, response, `http://${SITE_HOST}:${(server.address() as AddressInfo).port}`, handleRequest);
+      return;
+    }
     if (request.method === 'POST' && pathname === RECEIPTS_PATH) {
       let body = '';
       request.setEncoding('utf8');
@@ -162,7 +192,31 @@ export async function startSiteServer(options: SiteServerOptions = {}): Promise<
     else notFound(response, headers);
   });
   const running = await listen(server, options.port ?? DEFAULT_SITE_PORT, SITE_HOST);
-  return { ...running, receipts };
+  if (existsSync(manifestFile)) {
+    // The real handler of @consent-kit/server, with an in-memory store and outbox.
+    handleRequest = createSubjectRequestHandler({
+      store,
+      hmacKey: EXAMPLE_HMAC_KEY,
+      allowedOrigins: [running.origin],
+      manifest: JSON.parse(readFileSync(manifestFile, 'utf8')) as unknown,
+      notifySender: { send: async (message) => void emails.push(message) },
+      from: 'Static site example <requests@static-site.example>',
+      onEmailError: () => undefined,
+    });
+  }
+  return { ...running, receipts, requests: store.requests, emails };
+}
+
+/** Hands a node:http request to a Fetch API handler and writes its answer back. */
+async function answerWithFetch(request: IncomingMessage, response: ServerResponse, origin: string, handle: (request: Request) => Promise<Response>): Promise<void> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of request) chunks.push(chunk as Buffer);
+  const headers = new Headers();
+  for (const [name, value] of Object.entries(request.headers)) if (typeof value === 'string') headers.set(name, value);
+  const method = request.method ?? 'GET';
+  const answer = await handle(new Request(new URL(request.url ?? '/', origin), { method, headers, body: method === 'GET' || method === 'HEAD' ? undefined : Buffer.concat(chunks) }));
+  response.writeHead(answer.status, Object.fromEntries(answer.headers.entries()));
+  response.end(Buffer.from(await answer.arrayBuffer()));
 }
 
 /**

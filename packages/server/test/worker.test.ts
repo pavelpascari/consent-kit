@@ -82,7 +82,7 @@ beforeAll(async () => {
     port,
     persistTo: persist,
     // The page is served from the Worker's own origin below, as with a route on the site's zone.
-    vars: { RECEIPTS_HMAC_KEY: KEY, ALLOWED_ORIGINS: origin },
+    vars: { RECEIPTS_HMAC_KEY: KEY, ALLOWED_ORIGINS: origin, REQUESTS_FROM: 'requests@static-site.example' },
     logLevel: 'none',
     experimental: { disableExperimentalWarning: true, disableDevRegistry: true, watch: false },
   });
@@ -157,6 +157,24 @@ describe('the example Worker on D1', () => {
     expect(await send({ Origin: origin }, { ...body, ip: '203.0.113.7' })).toEqual([400, 'receipt/unexpected-fields']);
   });
 
+  it('takes a data subject request from the form, tied to the browser\'s consent cookie, and answers 303', async () => {
+    const response = await (worker as Unstable_DevWorker).fetch('/privacy/requests', {
+      method: 'POST',
+      redirect: 'manual',
+      headers: {
+        Origin: origin,
+        'Content-Type': 'application/x-www-form-urlencoded',
+        Cookie: `cc_cookie=${encodeURIComponent(JSON.stringify({ categories: ['necessary'], consentId }))}`,
+        'X-Forwarded-For': '203.0.113.7',
+      },
+      body: new URLSearchParams({ locale: 'en', email: 'ada@example.org', type: 'access', details: '', website: '' }).toString(),
+    });
+    expect(response.status).toBe(303);
+    expect(response.headers.get('Location')).toMatch(/^\/privacy\/requests\?request=[0-9a-f]{32}$/);
+    const form = await (worker as Unstable_DevWorker).fetch('/privacy/requests');
+    expect(await form.text()).toContain('<form class="ck-subject-request" method="post" action="/privacy/requests"');
+  });
+
   it('kept one append-only row per decision, with the hashed consent id and never the id itself', async () => {
     await worker?.stop();
     worker = undefined;
@@ -204,9 +222,35 @@ describe('the example Worker on D1', () => {
   });
 });
 
-describe('the example migration', () => {
-  it('is the one the package ships', () => {
-    const shipped = readFileSync(root('packages/server/migrations/0001_consent_receipts.sql'), 'utf8');
-    expect(readFileSync(join(EXAMPLE, 'migrations/0001_consent_receipts.sql'), 'utf8')).toBe(shipped);
+describe('the subject requests in D1', () => {
+  it('kept the request with the same subject hash as the receipts, and nothing about the browser', async () => {
+    const proxy = await getPlatformProxy<{ DB: { prepare(query: string): { all(): Promise<{ results: Row[] }>; run(): Promise<unknown> } } }>({
+      configPath: CONFIG,
+      persist: { path: join(persist, 'v3') },
+      remoteBindings: false,
+    });
+    try {
+      const { results } = await proxy.env.DB.prepare('SELECT * FROM subject_requests').all();
+      const subjectHash = createHmac('sha256', KEY).update('4f9d3c1a-8b2e-4d6f-9a1c-3e5b7d9f1a2c').digest('hex');
+      expect(results).toEqual([
+        expect.objectContaining({ type: 'access', email: 'ada@example.org', subject_hash: subjectHash, details: null, status: 'received', locale: 'en' }),
+      ]);
+      const { results: receipts } = await proxy.env.DB.prepare('SELECT DISTINCT subject_hash FROM consent_receipts').all();
+      expect(receipts).toEqual([{ subject_hash: subjectHash }]);
+      expect(JSON.stringify(results)).not.toContain('203.0.113.7');
+      // The triggers hold in D1 itself: a request's content is fixed, a closed one untouched.
+      await expect(proxy.env.DB.prepare("UPDATE subject_requests SET email = 'mallory@example.org'").run()).rejects.toThrow(/cannot be changed/);
+      await proxy.env.DB.prepare("UPDATE subject_requests SET status = 'closed', closed_at = '2026-12-01T00:00:00.000Z', outcome = 'data sent'").run();
+      await expect(proxy.env.DB.prepare("UPDATE subject_requests SET outcome = 'nothing'").run()).rejects.toThrow(/closed request cannot be changed/);
+    } finally {
+      await proxy.dispose();
+    }
+  });
+});
+
+describe('the example migrations', () => {
+  it.each(['0001_consent_receipts.sql', '0002_subject_requests.sql'])('%s is the one the package ships', (name) => {
+    const shipped = readFileSync(root(`packages/server/migrations/${name}`), 'utf8');
+    expect(readFileSync(join(EXAMPLE, `migrations/${name}`), 'utf8')).toBe(shipped);
   });
 });

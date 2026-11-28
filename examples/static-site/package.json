@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "consent-kit": "workspace:*",
+    "@consent-kit/server": "workspace:*",
     "@consent-kit/storage": "workspace:*",
     "vanilla-cookieconsent": "^3.3.0"
   }

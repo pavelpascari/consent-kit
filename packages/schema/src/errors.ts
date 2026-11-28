@@ -74,6 +74,12 @@ export const RULES = {
   'subject-requests/invalid-notify': '`subjectRequests.notify` is not an email address.',
   'subject-requests/purpose-id-taken': 'A purpose uses the id of the built-in purpose that `subjectRequests` adds.',
 
+  'imprint/missing-controller-address': '`imprint` is declared, but the controller has no postal address, which an imprint must state.',
+  'imprint/contact-not-email': '`imprint` is declared, but `controller.contact` is not an email address, which an imprint must state.',
+  'imprint/invalid-phone': '`imprint.phone` is not a telephone number.',
+  'imprint/invalid-contact-form': '`imprint.contactForm` is not an http(s) URL or a site-relative path, or is written in a way browsers read differently.',
+  'imprint/invalid-vat-id': '`imprint.vatId` is not a VAT identification number: a country prefix and 2 to 13 letters or digits, without spaces.',
+
   'locale/default-not-declared': '`defaultLocale` is not listed in `locales`.',
   'locale/missing-text': 'A localized text lacks a declared locale.',
   'locale/undeclared-text': 'A localized text uses a locale that is not declared.',

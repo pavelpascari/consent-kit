@@ -7,6 +7,7 @@ import {
   RETENTION_PATTERN,
   STORAGE_DURATION_PATTERN,
 } from './formats.ts';
+import { REGISTER_TYPES } from './imprint.ts';
 import { SUBJECT_REQUEST_TYPES } from './subject-requests.ts';
 
 /**
@@ -104,6 +105,7 @@ export const registrySchema = {
     csp: ref('csp'),
     receipts: ref('receipts'),
     subjectRequests: ref('subjectRequests'),
+    imprint: ref('imprint'),
     presets: {
       description: 'Adopted provider presets. Each expands into a processor and its artefacts.',
       type: 'array',
@@ -395,6 +397,44 @@ export const registrySchema = {
           additionalProperties: false,
           required: ['processor'],
           properties: { processor: { ...id, description: 'Processor id of the email provider.' } },
+        },
+      },
+    },
+    imprint: {
+      description:
+        'The provider identification ("Impressum", § 5 DDG, § 18 (2) MStV). Its presence generates imprint.<locale>.md. Name, address and email come from controller.',
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        legalForm: { ...nonEmptyString, description: 'Legal form, e.g. "GmbH". Leave it out for a sole trader.' },
+        representedBy: {
+          description: 'The persons authorised to represent a legal entity, e.g. its managing directors.',
+          type: 'array',
+          minItems: 1,
+          uniqueItems: true,
+          items: nonEmptyString,
+        },
+        phone: { ...nonEmptyString, description: 'A telephone number: the second channel for fast, direct contact next to the email address.' },
+        contactForm: { ...nonEmptyString, description: 'Or a contact form as that second channel: an http(s) URL or a site-relative path.' },
+        register: {
+          description: 'The register the provider is entered in (§ 5 (1) no. 4 DDG).',
+          type: 'object',
+          additionalProperties: false,
+          required: ['type', 'court', 'number'],
+          properties: {
+            type: { enum: [...REGISTER_TYPES] },
+            court: { ...nonEmptyString, description: 'The register court, e.g. "Amtsgericht Charlottenburg".' },
+            number: { ...nonEmptyString, description: 'The registration number, e.g. "HRB 123456 B".' },
+          },
+        },
+        vatId: { ...nonEmptyString, description: 'VAT identification number under § 27a UStG, e.g. "DE123456789".' },
+        businessId: { ...nonEmptyString, description: 'Business identification number (Wirtschafts-Identifikationsnummer) under § 139c AO.' },
+        editorialResponsible: {
+          description: 'The person responsible for journalistic-editorial content under § 18 (2) MStV, with their address.',
+          type: 'object',
+          additionalProperties: false,
+          required: ['name', 'address'],
+          properties: { name: nonEmptyString, address: nonEmptyString },
         },
       },
     },

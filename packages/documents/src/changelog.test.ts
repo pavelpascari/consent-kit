@@ -41,6 +41,15 @@ describe('changelogEntry', () => {
     expect(entries.de?.material).toContain('„Kontaktanfragen“: Plausible Insights OÜ erhält nun ebenfalls Daten.');
   });
 
+  it('lists an imprint change among the other changes, without asking anybody again', () => {
+    const { entries, diff } = entry((registry) => {
+      registry.imprint = { phone: '+49 30 1234567' };
+    });
+    expect(diff.reconsentRequired).toBe(false);
+    expect(entries.en).toMatchObject({ material: [], other: ['The information in our imprint changed.'] });
+    expect(entries.de?.other).toEqual(['Die Angaben in unserem Impressum wurden geändert.']);
+  });
+
   it('tells visitors about a material change to a consent purpose and that they are asked again', () => {
     const { files, entries, diff } = entry((registry) => {
       purpose(registry, 'analytics').retention = '365d';

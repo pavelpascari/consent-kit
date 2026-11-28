@@ -665,6 +665,11 @@ export const PHRASES = {
     de: 'Wir haben geändert, wie Sie uns über unser Antragsformular einen Datenschutzantrag senden können oder wie lange wir einen Antrag aufbewahren.',
     note: 'Changelog item for the registry\'s `subjectRequests` section.',
   },
+  'change.imprint_changed': {
+    en: 'The information in our imprint changed.',
+    de: 'Die Angaben in unserem Impressum wurden geändert.',
+    note: 'Changelog item for the registry\'s `imprint` section (provider identification under § 5 DDG). It concerns no purpose.',
+  },
   'change.contacts_changed': {
     en: 'The details of the data protection officer, the supervisory authority or our representative in the European Union changed.',
     de: 'Die Angaben zum Datenschutzbeauftragten, zur Aufsichtsbehörde oder zu unserem Vertreter in der Europäischen Union wurden geändert.',

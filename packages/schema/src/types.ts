@@ -315,6 +315,59 @@ export interface Registry {
    * the documents list like any other.
    */
   subjectRequests?: SubjectRequests;
+  /**
+   * The provider identification (German "Impressum") under § 5 DDG and § 18 (2) MStV. Its
+   * presence means: generate `imprint.<locale>.md`. Name, postal address and email come from
+   * `controller` (whose `address` the validator then requires); this block holds the rest.
+   */
+  imprint?: Imprint;
+}
+
+/** The register a provider is entered in (§ 5 (1) no. 4 DDG). */
+export type RegisterType = 'commercial' | 'association' | 'partnership' | 'cooperative';
+
+export interface RegisterEntry {
+  /** Handelsregister, Vereinsregister, Partnerschaftsregister or Genossenschaftsregister. */
+  type: RegisterType;
+  /** The register court, e.g. "Amtsgericht Charlottenburg". */
+  court: string;
+  /** The registration number, e.g. "HRB 123456 B". */
+  number: string;
+}
+
+/** A person named with their postal address. */
+export interface NamedAddress {
+  name: string;
+  address: string;
+}
+
+/**
+ * What an imprint needs beyond the controller's name, address and email. Every field is
+ * optional: which ones apply depends on the provider (a sole trader has no register entry and
+ * no representative; a company has both).
+ */
+export interface Imprint {
+  /** Legal form, e.g. "GmbH" or "UG (haftungsbeschränkt)". Leave it out for a sole trader. */
+  legalForm?: string;
+  /** The persons authorised to represent a legal entity, e.g. its managing directors. */
+  representedBy?: string[];
+  /**
+   * A telephone number: the second channel for fast, direct contact next to the email address
+   * (§ 5 (1) no. 2 DDG).
+   */
+  phone?: string;
+  /** Or a contact form as that second channel: an http(s) URL or a site-relative path. */
+  contactForm?: string;
+  register?: RegisterEntry;
+  /** VAT identification number under § 27a UStG, e.g. "DE123456789". */
+  vatId?: string;
+  /** Business identification number (Wirtschafts-Identifikationsnummer) under § 139c AO. */
+  businessId?: string;
+  /**
+   * The person responsible for journalistic-editorial content under § 18 (2) MStV, with their
+   * address. Only for sites with such content (a blog, a magazine, news).
+   */
+  editorialResponsible?: NamedAddress;
 }
 
 /** The kinds of data subject request the generated form and the handler accept. */

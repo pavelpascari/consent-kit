@@ -199,6 +199,8 @@ Runs the check; refuses like `build` when it fails. Then writes the privacy docu
 | `--require-reviewed` | | Exit 1, and write nothing, if any phrase text in use has no legal review on record. |
 | `--json` | | Print the documents report as JSON instead of text. The files are still written unless `--check` is given. |
 
+With `imprint` in the registry, `docs` also writes the imprint (`imprint.<locale>.md`), and `--check` checks it like the others.
+
 While the registry has unreleased changes, `docs` also writes the changelog entry (`changelog-entry.<locale>.md` and `.json`). After `release` there is no diff, so no changelog entry is generated; run `docs` before `release` to get one.
 
 The documents and the report are described in the [documents reference](documents.md).

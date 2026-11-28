@@ -23,6 +23,7 @@ One set per registry locale that the phrase library has a language for. The libr
 | Record of processing activities | `ropa.<locale>.md`, `.csv` | The controller, one entry per purpose (description, legal basis, data subjects, personal data, recipients, third-country transfers, erasure period), and the security measures. Art. 30 GDPR. |
 | Processor list | `processors.<locale>.md`, `.json` | One row per processor: legal entity, role, country, transfer safeguard, purposes, DPA link, privacy information, where to send subject requests. |
 | Field notices | `field-notices.<locale>.json` | For every field of every collection point: the text to show, or the label of a consent checkbox. |
+| Imprint | `imprint.<locale>.md` | The provider identification ("Impressum", § 5 DDG, § 18 (2) MStV). Written only when the registry declares `imprint`. See [imprint](#imprint). |
 | Changelog entry | `changelog-entry.<locale>.md`, `.json` | "What changed", in visitor-facing words. Written only while the registry has unreleased changes. |
 
 Generation is pure: the same registry, lock and `privacy.documents.json` always give the same files. The generator never reads the clock. A date appears only when `generatedAt` is set in `privacy.documents.json`.
@@ -47,6 +48,41 @@ Sections are numbered in order; a section that does not apply is left out.
 | Automated decision-making | `purposes[].automatedDecisionMaking` |
 | Whether you are required to provide data | `collectionPoints[].fields[].provision` and `.consequence`, when there are collection points |
 | (the `outro` slot) | `privacy.documents.json` |
+
+### Imprint
+
+Written only with `imprint` in the registry; without it there is no `imprint.<locale>.md`. Each section appears only when its data is there. The German text is the one that counts legally; the English one is a translation for visitors.
+
+| Section (de / en) | Source in the registry |
+| --- | --- |
+| Angaben gemäß § 5 DDG / Information pursuant to § 5 DDG | `controller.name`, `imprint.legalForm`, `controller.address`, then `imprint.representedBy` ("Vertreten durch") |
+| Kontakt / Contact | `controller.contact` as the email address, `imprint.phone`, `imprint.contactForm`. With neither of the last two: the advisory gap `imprint_second_contact_missing`. |
+| Registereintrag / Register entry | `imprint.register`: the register, the court and the number |
+| Umsatzsteuer-ID / VAT ID | `imprint.vatId` (§ 27a UStG) |
+| Wirtschafts-ID / Business ID | `imprint.businessId` (§ 139c AO) |
+| Verantwortlich für den Inhalt nach § 18 Abs. 2 MStV / Responsible for the content pursuant to § 18(2) MStV | `imprint.editorialResponsible`: name and address |
+
+For a one-person studio with a phone number and a VAT ID, the German imprint reads:
+
+```markdown
+# Impressum
+
+## Angaben gemäß § 5 DDG
+
+**Jane Doe**  
+Musterstraße 1, 10115 Berlin
+
+## Kontakt
+
+E-Mail: hello@studio.example  
+Telefon: +49 30 1234567
+
+## Umsatzsteuer-ID
+
+Umsatzsteuer-Identifikationsnummer gemäß § 27a Umsatzsteuergesetz: DE123456789
+```
+
+Like every Markdown document it starts with the stamp comment and, while a phrase in it is unreviewed, the "Unreviewed draft" banner, and it ends with the policy hash. Regulated professions, licensed activities, share capital and the consumer dispute resolution statement (§ 36 VSBG) are not covered; see the [registry reference](registry.md#imprint).
 
 ### The built-in purpose of subjectRequests
 
@@ -163,12 +199,13 @@ A gap is something a document needed that the registry does not state. `subject`
 | `processor_dpa_missing` | advisory | A third-party processor in the `processor` role has no `dpaUrl`. |
 | `security_measures_missing` | advisory | `securityMeasures` is not set. |
 | `storage_lifetime_undeclared` | advisory | A storage artefact has no `duration`. |
+| `imprint_second_contact_missing` | advisory | `imprint` has neither `phone` nor `contactForm`: the imprint names only an email address, and § 5 (1) no. 2 DDG is commonly read to ask for a second fast channel. |
 
 Gaps never fail `docs`. A required gap means a document is incomplete; an advisory gap means it reads worse or may be incomplete.
 
 ## Phrases
 
-Every sentence the generator can write is a phrase in `packages/documents/src/phrases/library.ts`: an id, an English text, a German text and a note that says where it appears. The shipped library has 187 phrases, 374 texts.
+Every sentence the generator can write is a phrase in `packages/documents/src/phrases/library.ts`: an id, an English text, a German text and a note that says where it appears. The shipped library has 284 phrases, 568 texts.
 
 | Property | Rule |
 | --- | --- |

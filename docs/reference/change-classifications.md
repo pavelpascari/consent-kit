@@ -157,6 +157,16 @@ Attributed to the built-in purpose `subject-requests` (basis `legal_obligation`)
 | `subject_requests.requester_email_removed` | `not_material` | No more confirmation emails. |
 | `subject_requests.unclassified_changed` | `material` | Any other difference in the section. |
 
+### Imprint
+
+Attributed to no purpose: the imprint describes no processing, so nobody is asked again and no version is bumped. The changelog entry lists the change among the other changes.
+
+| Kind | Classification | When |
+| --- | --- | --- |
+| `imprint.added` | `not_material` | The section was added. |
+| `imprint.removed` | `not_material` | The section is gone. |
+| `imprint.changed` | `not_material` | A field of the section changed, was added or was removed. The path names the field: `imprint.phone`. |
+
 ### Purposes
 
 | Kind | Consent purposes | Other purposes | When |

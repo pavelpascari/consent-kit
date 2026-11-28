@@ -123,6 +123,15 @@ A registry that does not validate fails `check`, `build`, `docs` and `release` w
 | `subject-requests/invalid-notify` | `subjectRequests.notify` is not an email address. | Write the mailbox, e.g. `privacy@example.com`. |
 | `subject-requests/purpose-id-taken` | A purpose uses the id `subject-requests`, which the section adds as a built-in purpose. | Rename the purpose, or remove it and let the built-in one describe the handling of requests. |
 
+## Imprint
+
+| Rule | Meaning | Fix |
+| --- | --- | --- |
+| `imprint/missing-controller-address` | `imprint` is declared, but `controller.address` is not set. An imprint must give the postal address at which the provider is established (§ 5 (1) no. 1 DDG). | Add `address` under `controller`: street and number, postcode, city. A P.O. box is not enough. |
+| `imprint/contact-not-email` | `imprint` is declared, but `controller.contact` is not an email address, which an imprint must give (§ 5 (1) no. 2 DDG). | Write the mailbox in `controller.contact`, e.g. `hello@example.com`. |
+| `imprint/invalid-phone` | `imprint.phone` has characters other than digits, spaces, `+`, `-`, `/`, `.` and parentheses, or fewer than 6 digits. | Write the number with its country code, e.g. `+49 30 1234567`. |
+| `imprint/invalid-contact-form` | `imprint.contactForm` is not an `http(s)` URL or a site-relative path starting with `/`, or contains a backslash, whitespace or a control character. | Write a path such as `/contact`, or an `https:` URL. |
+| `imprint/invalid-vat-id` | `imprint.vatId` is not a two-letter country prefix followed by 2 to 13 letters or digits. | Write the number without spaces, e.g. `DE123456789`. |
 ## Presets
 
 | Rule | Meaning | Fix |

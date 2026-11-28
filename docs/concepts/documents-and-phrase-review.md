@@ -19,6 +19,7 @@ sidebar:
 | Record of processing activities | The controller and, on request, the supervisory authority (Art. 30 GDPR) |
 | Processor list | The controller; visitors, where published |
 | Field notices | Visitors, at each form field |
+| Imprint (only with `imprint` in the registry) | Visitors: who provides the website (§ 5 DDG) |
 | Changelog entry | Visitors: what changed since the last release |
 
 Each is written in every registry locale the phrase library has a language for: English and German. The files are listed in [generated files](../reference/generated-files.md#from-consent-kit-docs).
@@ -29,7 +30,7 @@ A generated document has two ingredients.
 
 **Facts** come from the registry: who the controller is, which purposes exist on which basis, what data, how long, who receives it, which cookies. If the registry does not state a fact, the document does not state it either.
 
-**Sentences** come from the phrase library: a fixed set of 187 phrases, each with an id, an English text and a German text. A phrase may have placeholders that are filled with facts:
+**Sentences** come from the phrase library: a fixed set of 284 phrases, each with an id, an English text and a German text. A phrase may have placeholders that are filled with facts:
 
 ```
 retention.after_event    "{duration} after {event}"

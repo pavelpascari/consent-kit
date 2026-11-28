@@ -109,6 +109,10 @@
   font-weight: 700;
   color: var(--ck-ok);
 }
+.ck-hero__existing {
+  margin: 0;
+  font-size: 1rem;
+}
 .ck-hero__note {
   margin: 0;
   font-size: 0.9375rem;
@@ -405,6 +409,14 @@
 .ck-table td code {
   display: inline-block;
   margin-top: 0.25rem;
+}
+.ck-existing__compat {
+  max-width: var(--ck-measure);
+  margin: calc(var(--site-space) * 1.5) 0 0;
+  padding: 0.75rem 1rem;
+  border-left: 3px solid var(--site-accent, currentColor);
+  background: var(--site-surface, transparent);
+  line-height: 1.6;
 }
 .ck-existing__path {
   max-width: var(--ck-measure);

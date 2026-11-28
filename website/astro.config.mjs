@@ -14,7 +14,7 @@ export default defineConfig({
       // from --name
       name: 'consent-kit',
       // The page title of the home page and the default meta description. From README.md, shortened.
-      tagline: 'Keep your cookie banner, privacy policy and what your site really does in agreement.',
+      tagline: 'Generate your cookie banner and privacy-policy drafts from one registry, and audit what your site really does against it.',
       // Production, served by the Worker in wrangler.jsonc on its custom domain.
       url: 'https://consent-kit.com',
       // from git origin

@@ -89,6 +89,7 @@ const steps = [
             <a class="site-btn site-btn--primary" href={TUTORIAL}>Get started</a>
             <a class="site-btn" href={PLAYGROUND}>Explore the registry</a>
           </div>
+          <p class="ck-hero__existing">Already have an app? <a href={EXISTING_APP_GUIDE}>Follow the integration guide</a>.</p>
           <p class="ck-hero__note">Open source, MIT. No hosted service, no account, nothing sent to us.</p>
         </div>
         <div class="ck-hero__demo">
@@ -154,6 +155,11 @@ const steps = [
           </tbody>
         </table>
       </div>
+      <p class="ck-existing__compat">
+        <strong>Compatibility:</strong> the consent banner is CookieConsent v3, configured from the registry. It
+        replaces the banner you have now, and choices visitors made in that banner are not carried over. Everything
+        before the banner works without it.
+      </p>
       <p class="ck-existing__path">
         Each stage works without the ones after it: start with the registry and the generated documents, add the
         Content-Security-Policy header, then the banner, storage facade and guard where something needs consent, and

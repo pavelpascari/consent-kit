@@ -23,12 +23,14 @@ export interface EmailSender {
 
 /** An email that was not accepted, with the provider and its status or error code. Never the message. */
 export class EmailSendError extends Error {
-  constructor(
-    readonly provider: string,
-    readonly detail: string,
-  ) {
+  readonly provider: string;
+  readonly detail: string;
+  // No parameter properties: this package also runs under Node's type stripping.
+  constructor(provider: string, detail: string) {
     super(`consent-kit: ${provider} did not accept the email (${detail})`);
     this.name = 'EmailSendError';
+    this.provider = provider;
+    this.detail = detail;
   }
 }
 

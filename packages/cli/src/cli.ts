@@ -6,7 +6,7 @@ import { consentScriptTag } from '@consent-kit/compiler';
 // The preset-aware parser: `presets` entries are expanded with the built-in catalogue.
 import { parseRegistry } from '@consent-kit/presets';
 import { buildOutputs, DEFAULT_GUARD_MODE, DEFAULT_OUT_DIR, GUARD_MODES, planWrites } from './build.ts';
-import { DEFAULT_DOCS_DIR, DOCUMENTS_FILE, docs } from './docs.ts';
+import { DEFAULT_DOCS_DIR, DOCUMENTS_FILE, docs, parseDocumentsFile } from './docs.ts';
 import {
   consumedReview,
   DEFAULT_REGISTRY_FILE,
@@ -354,11 +354,15 @@ function build(ctx: Context, flags: Flags): number {
     return EXIT_FAILED;
   }
 
+  // The request form and emails use the project's phrase overrides, like the documents.
+  const documentsPath = join(dirname(flags.registry ?? DEFAULT_REGISTRY_FILE), DOCUMENTS_FILE);
+  const documentsText = registry.subjectRequests === undefined ? null : readIfExists(resolve(ctx.cwd, documentsPath));
   const outputs = buildOutputs(registry, {
     revision: report.revision.pending,
     guardMode: guardMode as GuardMode,
     reportUrl: flags['report-url'],
     history: lock?.history,
+    phraseOverrides: documentsText === null ? undefined : parseDocumentsFile(documentsText, documentsPath).phraseOverrides,
   });
   const target = (name: string) => resolve(ctx.cwd, outDir, name);
   const plan = planWrites(outputs, (name) => readIfExists(target(name)));

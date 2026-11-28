@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import { compile, contentSecurityPolicy, guardManifest, receiptManifest, type ContentSecurityPolicy, type ReceiptManifestOptions } from '@consent-kit/compiler';
+import { compile, contentSecurityPolicy, guardManifest, policySnapshot, receiptManifest, type ContentSecurityPolicy, type ReceiptManifestOptions } from '@consent-kit/compiler';
+import { subjectRequestOutputs, type PhraseOverrides } from '@consent-kit/documents';
 import { renderInlineGuard, type GuardMode } from '@consent-kit/guard';
 import type { Registry } from '@consent-kit/schema';
 import { renderStorageModule } from '@consent-kit/storage';
@@ -13,6 +14,12 @@ export const HEADERS_FILE = '_headers';
 export const STORAGE_MODULE_FILE = 'storage.gen.ts';
 /** What a receipt endpoint (@consent-kit/server) checks receipts against. Only with `receipts.endpoint`. */
 export const RECEIPTS_MANIFEST_FILE = 'receipts.manifest.gen.json';
+/**
+ * What the subject request handler (@consent-kit/server) is configured with. Only with
+ * `subjectRequests`, as are the `subject-request-form.<locale>.html` fragments and the
+ * `subject-request-page.<locale>.html` pages.
+ */
+export const SUBJECT_REQUESTS_MANIFEST_FILE = 'subject-requests.manifest.gen.json';
 
 export interface BuildOptions {
   /** The pending revision: what CookieConsent compares a visitor's stored consent against. */
@@ -21,6 +28,8 @@ export interface BuildOptions {
   reportUrl?: string;
   /** Every release so far (the lock's history): the receipt manifest keeps accepting their receipts. */
   history?: ReceiptManifestOptions['history'];
+  /** The project's wording for library phrases (`phrases` of privacy.documents.json), for the request form and emails. */
+  phraseOverrides?: PhraseOverrides;
 }
 
 /** Every generated file as filename → contents, in a stable order. Performs no I/O. */
@@ -46,6 +55,11 @@ export function buildOutputs(registry: Registry, options: BuildOptions): Record<
   };
   const manifest = receiptManifest(registry, { revision: options.revision, history: options.history });
   if (manifest !== undefined) files[RECEIPTS_MANIFEST_FILE] = `${JSON.stringify(manifest, null, 2)}\n`;
+  const requests = subjectRequestOutputs(registry, { policyHash: policySnapshot(registry).hash, phraseOverrides: options.phraseOverrides });
+  if (requests !== undefined) {
+    Object.assign(files, requests.files);
+    files[SUBJECT_REQUESTS_MANIFEST_FILE] = `${JSON.stringify(requests.manifest, null, 2)}\n`;
+  }
   return Object.fromEntries(Object.entries(files).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
 }
 

@@ -496,6 +496,60 @@ describe('build', () => {
   ];
   const generated = (name: string, out = OUT) => readFileSync(join(dir, out, name), 'utf8');
 
+  describe('with subjectRequests', () => {
+    const SECTION = [
+      'subjectRequests:',
+      '  endpoint: /privacy/requests',
+      '  notify: privacy@vacation-planner.example',
+      '  types: [access, erasure]',
+      '  retention: 3y',
+      '',
+    ].join('\n');
+    const REQUEST_FILES = [
+      'subject-request-form.de.html',
+      'subject-request-form.en.html',
+      'subject-request-page.de.html',
+      'subject-request-page.en.html',
+      'subject-requests.manifest.gen.json',
+    ];
+
+    it('writes nothing for requests without the section, and leaves the other outputs as they were', () => {
+      cli(['build']);
+      const before = Object.fromEntries(FILES.map((name) => [name, generated(name)]));
+      writeRegistry(`${FIXTURE}\n${SECTION}`);
+      expect(cli(['build']).code).toBe(0);
+      expect(readdirSync(join(dir, OUT)).sort()).toEqual([...FILES, ...REQUEST_FILES].sort());
+      // The policy hash covers the section, so the files that carry it change; nothing else does.
+      for (const name of FILES) {
+        if (['cookieconsent.config.gen.ts', 'policy.json', 'receipts.manifest.gen.json', 'registry.gen.ts'].includes(name)) continue;
+        expect(generated(name), name).toBe(before[name]);
+      }
+    });
+
+    it('writes the form per locale and the manifest the handler reads, with the policy of the build', () => {
+      writeRegistry(`${FIXTURE}\n${SECTION}`);
+      expect(cli(['build']).code).toBe(0);
+      expect(generated('subject-request-form.de.html')).toContain('<form class="ck-subject-request" method="post" action="/privacy/requests"');
+      const manifest = JSON.parse(generated('subject-requests.manifest.gen.json')) as { endpoint: string; policyHash: string; types: string[]; locales: Record<string, unknown> };
+      expect(manifest).toMatchObject({ endpoint: '/privacy/requests', types: ['access', 'erasure'], policyHash: jsonReport().policyHash });
+      expect(Object.keys(manifest.locales)).toEqual(['en', 'de']);
+    });
+
+    it('uses the project\'s phrase overrides from privacy.documents.json', () => {
+      writeRegistry(`${FIXTURE}\n${SECTION}`);
+      writeFileSync(join(dir, 'privacy.documents.json'), JSON.stringify({ phrases: { 'subject_request.form.submit': { en: 'Submit my request' } } }));
+      expect(cli(['build']).code).toBe(0);
+      expect(generated('subject-request-form.en.html')).toContain('<button type="submit">Submit my request</button>');
+    });
+
+    it('refuses an endpoint on another origin', () => {
+      writeRegistry(`${FIXTURE}\n${SECTION.replace('/privacy/requests', 'https://forms.example.org/requests')}`);
+      const { code, out } = cli(['build']);
+      expect(code).toBe(1);
+      expect(out).toContain('subject-requests/endpoint-not-same-origin');
+    });
+  });
+
   it('writes the compiler files, the inline guard and a _headers fragment to src/consent.gen', () => {
     const { code, out } = cli(['build']);
     expect(code).toBe(0);

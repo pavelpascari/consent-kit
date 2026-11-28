@@ -21,7 +21,7 @@ By the end you will have:
 You need Node.js 22 or newer and a terminal.
 
 > [!NOTE]
-> The commands below install the published packages from npm. To try changes that are not released yet, work inside a clone of the consent-kit repository instead: run `pnpm install` and `pnpm build` at its root, create the site as a folder under `examples/` with the four packages declared as `workspace:*` dependencies, run `pnpm install` again, and use `pnpm exec consent-kit` wherever this page says `npx consent-kit`. The repository itself needs Node.js 22.6 or newer and pnpm 10.
+> The commands below install the published packages from npm. To work on consent-kit itself, follow the [repository README](https://github.com/pavelpascari/consent-kit#readme).
 
 ## 1. Create the project
 
@@ -386,6 +386,7 @@ PASS  5. GPC honoured
 PASS  6. Undeclared drift
 PASS  7. Banner UX
 PASS  Consent receipts: one per decision
+PASS  Subject requests reachable (the registry declares no subject requests)
 PASS  Coverage: attribute drift
 PASS  Coverage: unexercised declarations
 PASS  Setup: runtime guard installed
@@ -395,7 +396,7 @@ Coverage: 2 of 2 declared artefacts observed; 0 undeclared; 0 used without conse
 
 Content-Security-Policy (as generated from the registry): strict.
 
-Audit passed: 12 checks passed (4.8s).
+Audit passed: 13 checks passed (4.2s).
 ```
 
 The audit drove Chromium through the site several times: without a decision, after rejecting, after accepting, after withdrawing, and with the Global Privacy Control signal. It compared every cookie, storage key and request with the registry. Each check is described in the [audit reference](reference/audit.md).
@@ -416,6 +417,14 @@ npx consent-kit audit http://localhost:4173 --page / --page /lisbon.html --check
 ```
 
 ```
+consent-kit audit of http://localhost:4173/
+Pages: /, /lisbon.html
+
+SKIP  1. Pre-consent silence
+SKIP  2. Reject means reject
+SKIP  3. Grant activates exactly what is declared
+SKIP  4. Withdrawal cleans up
+SKIP  5. GPC honoured
 FAIL  6. Undeclared drift
       error    localStorage key "visits" is not declared in the registry; it was written before any decision on /. Remove it, or add to privacy.registry.yaml:
                  - id: visits
@@ -423,6 +432,19 @@ FAIL  6. Undeclared drift
                    area: local
                    key: "visits"
                    purposes: [TODO]
+SKIP  7. Banner UX
+SKIP  Consent receipts: one per decision
+SKIP  Subject requests reachable
+SKIP  Coverage: attribute drift
+SKIP  Coverage: unexercised declarations
+SKIP  Setup: runtime guard installed
+SKIP  Setup: no Content-Security-Policy violations in the page itself
+
+Coverage: 2 of 2 declared artefacts observed; 1 undeclared; 0 used without consent; 0 with attribute drift.
+
+Content-Security-Policy (as generated from the registry): strict.
+
+Audit FAILED: 0 checks passed, 1 failed, 12 skipped (2.7s).
 ```
 
 `--check` runs one check and skips the others. The audit exits with code 1 and prints the registry entry to paste, with the one thing it cannot know left as `TODO`: the purpose. Remove the line and run `node build.mjs` again.

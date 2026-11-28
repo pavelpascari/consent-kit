@@ -2,7 +2,8 @@
  * Test support: builds examples/static-site into a temp directory outside the
  * repo, optionally breaks it, and serves it (site + fake vendors) on free ports.
  */
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -80,8 +81,10 @@ export async function startExample(options: ExampleOptions = {}): Promise<Runnin
       writeFileSync(edited, options.editRegistry(readFileSync(join(exampleDir, 'privacy.registry.yaml'), 'utf8')));
       registryArgs = ['--registry', edited];
     }
-    // The example's real build script, exactly as `pnpm build` runs it.
-    execFileSync(
+    // The example's real build script, exactly as `pnpm build` runs it. Asynchronously: a
+    // synchronous build blocks the test worker, and on a loaded machine vitest's worker RPC
+    // ("Timeout calling onTaskUpdate") gives up while it waits.
+    await promisify(execFile)(
       process.execPath,
       [
         '--experimental-strip-types',
@@ -93,7 +96,7 @@ export async function startExample(options: ExampleOptions = {}): Promise<Runnin
         '--guard-mode', options.guardMode ?? 'record',
         ...registryArgs,
       ],
-      { cwd: exampleDir, stdio: 'pipe' },
+      { cwd: exampleDir },
     );
     options.breakSite?.(siteDir, vendor.origin);
     const parsed = parseRegistry(readFileSync(join(genDir, 'privacy.registry.yaml'), 'utf8'));

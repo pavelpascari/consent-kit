@@ -7,7 +7,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { editPages } from './testing/example-site.ts';
-import { audit, errors, failed, findings, text, TIMEOUT, useBrowser } from './testing/harness.ts';
+import { audit, errors, failed, failures, findings, text, TIMEOUT, useBrowser } from './testing/harness.ts';
 
 useBrowser();
 
@@ -72,7 +72,7 @@ describe('the strict Content-Security-Policy in a browser', () => {
       breakSite: useBrand,
       editRegistry: (yaml) => yaml.replace('\ncollectionPoints: []', DECLARED),
     });
-    expect(failed(report)).toEqual([]);
+    expect(failures(report)).toEqual([]);
     expect(report.ok).toBe(true);
     expect(report.coverage.undeclared).toEqual([]);
     expect(report.coverage.exercised).toEqual(expect.arrayContaining(['brand_css', 'brand_font']));
@@ -105,7 +105,7 @@ describe('the strict Content-Security-Policy in a browser', () => {
       editRegistry: (yaml) =>
         `${yaml}\ncsp:\n  allow:\n    - directive: style-src\n      sources: ["'unsafe-inline'"]\n      reason: Test only. A legacy widget sets style attributes.\n`,
     });
-    expect(failed(report)).toEqual([]);
+    expect(failures(report)).toEqual([]);
     expect(report.csp.level).toBe('loosened');
     expect(text(report)).toContain("  style-src also allows 'unsafe-inline': Test only. A legacy widget sets style attributes.");
   }, TIMEOUT);

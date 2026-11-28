@@ -1,6 +1,6 @@
 /** End-to-end: real Chromium against examples/static-site, built and served as an adopter would. */
 import { describe, expect, it } from 'vitest';
-import { audit, errors, failed, text, TIMEOUT, useBrowser } from './testing/harness.ts';
+import { audit, errors, failed, failures, text, TIMEOUT, useBrowser } from './testing/harness.ts';
 
 useBrowser();
 
@@ -36,7 +36,7 @@ describe('the example site', () => {
 
   it('also passes with the guard in enforce mode', async () => {
     const report = await audit({ guardMode: 'enforce' });
-    expect(failed(report)).toEqual([]);
+    expect(failures(report)).toEqual([]);
     expect(report.coverage.unexercised).toEqual([]);
   }, TIMEOUT);
 

@@ -7,7 +7,7 @@ import type { AddressInfo } from 'node:net';
 import { parseRegistry } from '@consent-kit/presets';
 import { afterEach, describe, expect, it } from 'vitest';
 import { runAudit } from './audit.ts';
-import { findings, failed, text, TIMEOUT, useBrowser } from './testing/harness.ts';
+import { findings, failed, failures, text, TIMEOUT, useBrowser } from './testing/harness.ts';
 
 useBrowser();
 
@@ -76,7 +76,7 @@ function registry() {
 describe('a registry with no consent purpose', () => {
   it('passes without a banner, and says why the banner checks had nothing to do', async () => {
     const report = await runAudit({ url: await serve('<main>Hello</main>'), registry: registry(), pages: ['/'] });
-    expect(failed(report)).toEqual([]);
+    expect(failures(report)).toEqual([]);
     for (const id of ['reject-means-reject', 'banner-ux'] as const) {
       const check = report.checks.find((c) => c.id === id);
       expect(check?.status).toBe('pass');

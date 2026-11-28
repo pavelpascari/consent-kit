@@ -24,7 +24,16 @@ export default defineConfig({
       ],
       // Markdown from the repository, mounted under /docs/<route>/. Links between mounted files become site
       // links; other relative links point at the file in the repo. `include` picks files from a folder.
-      externalDocs: [{ dir: '..', route: 'project', label: 'Project', include: ['README.md'] }],
+      externalDocs: [
+        {
+          dir: '../docs',
+          route: 'manual',
+          label: 'Documentation',
+          order: ['index.md', 'getting-started.md', 'concepts', 'guides', 'reference', 'faq.md'],
+          exclude: ['_plan.md'],
+        },
+        { dir: '..', route: 'project', label: 'Project', include: ['README.md'] },
+      ],
       // No gallery: the examples need a build step and a vendor server, so mirroring their
       // source files would publish pages that do not work.
       gallery: false,

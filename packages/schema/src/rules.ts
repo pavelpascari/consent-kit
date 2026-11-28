@@ -1,7 +1,18 @@
 import type { ValidationError } from './errors.ts';
-import { CSP_DIRECTIVES, EEA_COUNTRIES, isAbsoluteUrl, isCspSource, locateUrl, pathCovers } from './formats.ts';
+import {
+  CSP_DIRECTIVES,
+  EEA_COUNTRIES,
+  EMAIL_PATTERN,
+  MAX_EMAIL_LENGTH,
+  SUBJECT_REQUEST_RETENTION_PATTERN,
+  isAbsoluteUrl,
+  isCspSource,
+  locateUrl,
+  pathCovers,
+} from './formats.ts';
+import { SUBJECT_REQUESTS_PURPOSE_ID, SUBJECT_REQUEST_TYPES } from './subject-requests.ts';
 import type { Artefact, LocalizedText, Registry } from './types.ts';
-import { parseDuration } from './diff/duration.ts';
+import { durationEvent, parseDuration } from './diff/duration.ts';
 import { matchVaguePhrase, matchVagueReason } from './vague.ts';
 
 /** CookieConsent's read-only category, which the compiler generates itself. */
@@ -191,12 +202,12 @@ export function checkSemanticRules(registry: Registry): ValidationError[] {
         );
       }
     });
-    const retention = parseDuration(purpose.retention);
-    if (retention?.form === 'after-event' && retentionEventIds !== undefined && !retentionEventIds.has(retention.event)) {
+    const retentionEvent = durationEvent(parseDuration(purpose.retention));
+    if (retentionEvent !== undefined && retentionEventIds !== undefined && !retentionEventIds.has(retentionEvent)) {
       report(
         'purpose/unknown-retention-event',
         `${path}/retention`,
-        `The retention of purpose "${purpose.id}" refers to the event "${retention.event}", which retentionEvents does not declare. ${declared('retentionEvents', retentionEventIds)}`,
+        `The retention of purpose "${purpose.id}" refers to the event "${retentionEvent}", which retentionEvents does not declare. ${declared('retentionEvents', retentionEventIds)}`,
       );
     }
     (purpose.processors ?? []).forEach((processorId, processorIndex) => {
@@ -450,6 +461,66 @@ export function checkSemanticRules(registry: Registry): ValidationError[] {
         }
       }
     }
+  }
+
+  // --- subject requests -------------------------------------------------------
+  const requests = registry.subjectRequests;
+  if (requests !== undefined) {
+    const location = locateUrl(requests.endpoint);
+    if (location.where !== 'site' || /[?#]/.test(requests.endpoint)) {
+      const problem =
+        location.where === 'invalid'
+          ? location.problem
+          : location.where === 'remote'
+            ? 'it points at another origin, so the browser would not send the consent cookie (cc_cookie) with the request and it could not be tied to that browser\'s consent receipts'
+            : 'it carries a query or a fragment, which the handler does not match on';
+      report(
+        'subject-requests/endpoint-not-same-origin',
+        '/subjectRequests/endpoint',
+        `subjectRequests.endpoint ${JSON.stringify(requests.endpoint)} cannot be used: ${problem}. Write a site-relative path such as "/privacy/requests" and route it to the handler on the site's own domain.`,
+      );
+    }
+    if (requests.notify.length > MAX_EMAIL_LENGTH || !EMAIL_PATTERN.test(requests.notify)) {
+      report(
+        'subject-requests/invalid-notify',
+        '/subjectRequests/notify',
+        `subjectRequests.notify ${JSON.stringify(requests.notify)} is not an email address. Write the mailbox every request is sent to, e.g. "privacy@example.com".`,
+      );
+    }
+    requests.types.forEach((type, index) => {
+      if ((SUBJECT_REQUEST_TYPES as readonly string[]).includes(type)) return;
+      report(
+        'subject-requests/unknown-type',
+        `/subjectRequests/types/${index}`,
+        `"${type}" is not a request type consent-kit handles. Use ${SUBJECT_REQUEST_TYPES.map((known) => `"${known}"`).join(' or ')}; other requests (rectification, objection, portability) still reach the controller's contact.`,
+      );
+    });
+    if (!SUBJECT_REQUEST_RETENTION_PATTERN.test(requests.retention)) {
+      report(
+        'subject-requests/retention-format',
+        '/subjectRequests/retention',
+        `subjectRequests.retention ${JSON.stringify(requests.retention)} is not a number of days or years. Write how long a closed request is kept, e.g. "3y" or "400d"; it counts from the day the request is closed.`,
+      );
+    }
+    const processor = requests.requesterEmail?.processor;
+    if (processor !== undefined) {
+      referencedProcessors.add(processor);
+      if (!processorIds.has(processor)) {
+        report(
+          'subject-requests/unknown-processor',
+          '/subjectRequests/requesterEmail/processor',
+          `subjectRequests.requesterEmail sends the requester's address to processor "${processor}", which is not declared. ${declared('processors', processorIds)}`,
+        );
+      }
+    }
+    registry.purposes.forEach((purpose, index) => {
+      if (purpose.id !== SUBJECT_REQUESTS_PURPOSE_ID) return;
+      report(
+        'subject-requests/purpose-id-taken',
+        `/purposes/${index}/id`,
+        `Purpose id "${SUBJECT_REQUESTS_PURPOSE_ID}" is the built-in purpose that subjectRequests adds to the documents. Rename this purpose, or remove it and let the built-in one describe the handling of requests.`,
+      );
+    });
   }
 
   // --- unreferenced processors ----------------------------------------------

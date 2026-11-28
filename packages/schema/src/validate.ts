@@ -269,7 +269,7 @@ function patternError(path: string, field: string, where: string, input?: unknow
     return make(
       'purpose/invalid-retention',
       path,
-      `${where} is not a valid retention. Use "session", "until-withdrawn", a number of days such as "30d", or days after a project event such as "30d-after-closed".`,
+      `${where} is not a valid retention. Use "session", "until-withdrawn", a number of days or years such as "30d" or "3y", or days or years after a project event such as "30d-after-closed".`,
     );
   }
   if (field === 'duration' && kindAt(input, parentPath(path)) === 'storage') {

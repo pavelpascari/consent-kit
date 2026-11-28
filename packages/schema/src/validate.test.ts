@@ -431,10 +431,10 @@ describe('semantic rules', () => {
   });
 
   describe('purpose/invalid-retention', () => {
-    it.each(['session', 'until-withdrawn', '1d', '30d', '30d-after-closed', '7d-after-account_deleted'])('accepts "%s"', (retention) => {
+    it.each(['session', 'until-withdrawn', '1d', '30d', '30d-after-closed', '7d-after-account_deleted', '3y', '1y-after-closed'])('accepts "%s"', (retention) => {
       expectValid(mutated((r) => (r.purposes[0].retention = retention)));
     });
-    it.each(['forever', '30', '30 days', '0d', '1y', '30d-after-', '30d-after', 'Session', ''])('rejects "%s"', (retention) => {
+    it.each(['forever', '30', '30 days', '0d', '0y', '2w', '1.5y', '30d-after-', '30d-after', 'Session', ''])('rejects "%s"', (retention) => {
       expectRule(mutated((r) => (r.purposes[0].retention = retention)), 'purpose/invalid-retention', '/purposes/0/retention');
     });
   });

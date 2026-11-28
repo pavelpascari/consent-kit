@@ -56,6 +56,7 @@ type Topic =
   | 'locales_changed'
   | 'security_policy_changed'
   | 'consent_records_changed'
+  | 'subject_requests_changed'
   | 'contacts_changed'
   | 'glossary_changed'
   | 'special_category_changed'
@@ -82,6 +83,20 @@ export const CHANGE_TOPICS: Readonly<Record<ChangeKind, Topic>> = {
   'receipts.opted_out': 'consent_records_changed',
   'receipts.removed': 'consent_records_changed',
   'receipts.opt_out_reason_changed': 'editorial',
+  'subject_requests.added': 'subject_requests_changed',
+  'subject_requests.removed': 'subject_requests_changed',
+  'subject_requests.type_added': 'subject_requests_changed',
+  'subject_requests.type_removed': 'subject_requests_changed',
+  'subject_requests.retention_shorter': 'subject_requests_changed',
+  'subject_requests.retention_longer': 'subject_requests_changed',
+  'subject_requests.retention_changed': 'subject_requests_changed',
+  'subject_requests.retention_reformatted': 'editorial',
+  'subject_requests.endpoint_changed': 'editorial',
+  'subject_requests.notify_changed': 'editorial',
+  'subject_requests.requester_email_added': 'subject_requests_changed',
+  'subject_requests.requester_email_removed': 'subject_requests_changed',
+  'subject_requests.requester_email_processor_changed': 'subject_requests_changed',
+  'subject_requests.unclassified_changed': 'subject_requests_changed',
   'controller.dpo_changed': 'contacts_changed',
   'controller.supervisory_authority_changed': 'contacts_changed',
   'controller.eu_representative_changed': 'contacts_changed',
@@ -240,6 +255,7 @@ const NO_SUFFIX: ReadonlySet<Topic> = new Set<Topic>([
   'locales_changed',
   'security_policy_changed',
   'consent_records_changed',
+  'subject_requests_changed',
   'contacts_changed',
   'glossary_changed',
   'special_category_changed',

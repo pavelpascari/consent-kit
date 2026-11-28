@@ -131,6 +131,30 @@ export const CHANGE_KINDS = {
   'receipts.removed': CONFIRM,
   'receipts.opt_out_reason_changed': NOT_MATERIAL,
 
+  // Data subject requests. Attributed to the built-in purpose `subject-requests`. Offering a way
+  // to exercise a right, or more of them, takes nothing from anyone; offering less of it, keeping
+  // the record longer, or sending the requester's address to another provider is presumed fine
+  // but a person confirms it.
+  /** The section where there was none: requests can now be sent through the form. */
+  'subject_requests.added': NOT_MATERIAL,
+  /** The section is gone: the form and the request records with it. */
+  'subject_requests.removed': CONFIRM,
+  'subject_requests.type_added': NOT_MATERIAL,
+  'subject_requests.type_removed': CONFIRM,
+  'subject_requests.retention_shorter': NOT_MATERIAL,
+  'subject_requests.retention_longer': CONFIRM,
+  /** Not provably shorter or longer, e.g. "365d" against "1y". */
+  'subject_requests.retention_changed': CONFIRM,
+  'subject_requests.retention_reformatted': NOT_MATERIAL,
+  'subject_requests.endpoint_changed': NOT_MATERIAL,
+  /** Where requests are emailed: a wrong mailbox loses them, so a person confirms. */
+  'subject_requests.notify_changed': CONFIRM,
+  /** A provider now receives the requester's address (it did not before). */
+  'subject_requests.requester_email_added': CONFIRM,
+  'subject_requests.requester_email_removed': NOT_MATERIAL,
+  'subject_requests.requester_email_processor_changed': CONFIRM,
+  'subject_requests.unclassified_changed': MATERIAL,
+
   'purpose.added': MATERIAL,
   'purpose.removed': NOT_MATERIAL,
   'purpose.basis_changed': REVIEW,

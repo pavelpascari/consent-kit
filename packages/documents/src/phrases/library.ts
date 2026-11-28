@@ -488,6 +488,8 @@ export const PHRASES = {
   },
   'duration.day_one': { en: '1 day', de: '1 Tag', note: 'A duration of one day.' },
   'duration.days': { en: '{count} days', de: '{count} Tage', note: 'A duration of several days.' },
+  'duration.year_one': { en: '1 year', de: '1 Jahr', note: 'A retention of one calendar year ("1y").' },
+  'duration.years': { en: '{count} years', de: '{count} Jahre', note: 'A retention of several calendar years ("3y").' },
   'duration.storage_persistent': {
     en: 'Until deleted (no automatic expiry)',
     de: 'Bis zur Löschung (kein automatischer Ablauf)',
@@ -651,6 +653,11 @@ export const PHRASES = {
     en: 'We changed whether and how we keep a record of the choices you make in the privacy settings.',
     de: 'Wir haben geändert, ob und wie wir die Auswahl festhalten, die Sie in den Datenschutz-Einstellungen treffen.',
     note: 'Changelog item for the registry\'s `receipts` section: receipts are now sent to an endpoint, the site opts out of them, or the section is gone.',
+  },
+  'change.subject_requests_changed': {
+    en: 'We changed how you can send us a data protection request through our request form, or how long we keep the record of a request.',
+    de: 'Wir haben geändert, wie Sie uns über unser Antragsformular einen Datenschutzantrag senden können oder wie lange wir einen Antrag aufbewahren.',
+    note: 'Changelog item for the registry\'s `subjectRequests` section.',
   },
   'change.contacts_changed': {
     en: 'The details of the data protection officer, the supervisory authority or our representative in the European Union changed.',

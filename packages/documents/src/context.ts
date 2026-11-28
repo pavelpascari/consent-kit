@@ -287,6 +287,7 @@ export function createDoc(shared: Shared, id: DocumentId, locale: string, phrase
   const text: Doc['text'] = (value) => value?.[locale];
 
   const days = (count: number) => (count === 1 ? t('duration.day_one') : t('duration.days', { count }));
+  const years = (count: number) => (count === 1 ? t('duration.year_one') : t('duration.years', { count }));
 
   const unreviewed = () => phraser.used().filter((use) => use.status === 'draft' && use.id !== 'common.unreviewed_stamp');
   const stamp = () => {
@@ -375,15 +376,17 @@ export function createDoc(shared: Shared, id: DocumentId, locale: string, phrase
       if (parsed.form === 'until-withdrawn') return t('retention.until_withdrawn');
       if (parsed.form === 'persistent') return t('duration.storage_persistent');
       if (parsed.form === 'fixed') return days(parsed.days);
+      if (parsed.form === 'years') return years(parsed.years);
+      const duration = parsed.form === 'after-event' ? days(parsed.days) : years(parsed.years);
       const label = registry.retentionEvents?.[parsed.event]?.[locale];
-      if (label !== undefined) return t('retention.after_event', { duration: days(parsed.days), event: label });
+      if (label !== undefined) return t('retention.after_event', { duration, event: label });
       gap({
         code: 'retention_event_label_missing',
         severity: 'advisory',
         subject: `retentionEvents.${parsed.event}`,
         message: `The retention event "${parsed.event}" has no description; documents print the registry identifier. Add "${parsed.event}: { <locale>: <what happens> }" under the top-level retentionEvents.`,
       });
-      return t('retention.after_event_unlabelled', { duration: days(parsed.days), event: parsed.event });
+      return t('retention.after_event_unlabelled', { duration, event: parsed.event });
     },
     days,
     slotBlock(slotId) {

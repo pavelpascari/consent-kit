@@ -305,6 +305,42 @@ export interface Registry {
    * still read from the lock file, and a registry without consent purposes needs none.)
    */
   receipts?: Receipts;
+  /**
+   * Receiving data subject requests (access, Art. 15, and erasure, Art. 17 GDPR) through a form
+   * on the site's own domain. consent-kit receives, records, notifies and reminds; a person
+   * gathers or deletes the data and answers. Absent means: the site has no such form, and the
+   * privacy policy only names the controller's contact.
+   *
+   * Enabling it adds the built-in purpose `subject-requests` (`subjectRequestPurpose`), which
+   * the documents list like any other.
+   */
+  subjectRequests?: SubjectRequests;
+}
+
+/** The kinds of data subject request the generated form and the handler accept. */
+export type SubjectRequestType = 'access' | 'erasure';
+
+export interface SubjectRequests {
+  /**
+   * Site-relative path the form posts to and the handler answers, e.g. "/privacy/requests".
+   * Never another origin: the browser has to send the consent cookie with the request, so that
+   * the request can be tied to that browser's consent receipts.
+   */
+  endpoint: string;
+  /** The mailbox every request is emailed to, e.g. "privacy@example.com". */
+  notify: string;
+  /** Which requests the form offers. At least one; v1 knows `access` and `erasure`. */
+  types: SubjectRequestType[];
+  /**
+   * How long a request record is kept after the request is closed: "<n>d" or "<n>y". Required,
+   * with no default: the controller decides it (it is the proof that a request was answered).
+   */
+  retention: string;
+  /**
+   * Email the requester a confirmation link, through this provider. Optional; the processor
+   * must be declared under `processors`, since it receives the requester's address.
+   */
+  requesterEmail?: { processor: string };
 }
 
 /**

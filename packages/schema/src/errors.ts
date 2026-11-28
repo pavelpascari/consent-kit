@@ -67,6 +67,13 @@ export const RULES = {
   'receipts/endpoint-needs-consent': 'The endpoint artefact that declares `receipts.endpoint` is bound to a consent purpose, so a rejection could not be recorded.',
   'receipts/vague-reason': 'The reason given for `receipts.optOut` is a stock phrase that says nothing.',
 
+  'subject-requests/endpoint-not-same-origin': '`subjectRequests.endpoint` is not a site-relative path, so the browser would not send the consent cookie with a request.',
+  'subject-requests/unknown-type': '`subjectRequests.types` lists a request type consent-kit does not know.',
+  'subject-requests/retention-format': '`subjectRequests.retention` is not a number of days or years ("<n>d" or "<n>y").',
+  'subject-requests/unknown-processor': '`subjectRequests.requesterEmail.processor` is not a declared processor.',
+  'subject-requests/invalid-notify': '`subjectRequests.notify` is not an email address.',
+  'subject-requests/purpose-id-taken': 'A purpose uses the id of the built-in purpose that `subjectRequests` adds.',
+
   'locale/default-not-declared': '`defaultLocale` is not listed in `locales`.',
   'locale/missing-text': 'A localized text lacks a declared locale.',
   'locale/undeclared-text': 'A localized text uses a locale that is not declared.',

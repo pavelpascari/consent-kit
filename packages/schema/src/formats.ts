@@ -11,8 +11,23 @@ export const LOCALE_PATTERN = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;
 /** ISO 3166-1 alpha-2, upper case. */
 export const COUNTRY_PATTERN = /^[A-Z]{2}$/;
 
-/** "session", "until-withdrawn", "<n>d" or "<n>d-after-<event>". */
-export const RETENTION_PATTERN = /^(session|until-withdrawn|[1-9][0-9]*d(-after-[a-z][a-z0-9_-]*)?)$/;
+/** "session", "until-withdrawn", "<n>d", "<n>y", or either of the last two followed by "-after-<event>". */
+export const RETENTION_PATTERN = /^(session|until-withdrawn|[1-9][0-9]*[dy](-after-[a-z][a-z0-9_-]*)?)$/;
+
+/** How long a closed subject request is kept: "<n>d" or "<n>y", counted from its closing. */
+export const SUBJECT_REQUEST_RETENTION_PATTERN = /^[1-9][0-9]*[dy]$/;
+
+/**
+ * An email address as consent-kit accepts it in the registry and in a subject request: one
+ * "@", a local part of printable ASCII without spaces, quotes, angle brackets or commas, and a
+ * domain of at least two dot-separated labels. Deliberately narrower than RFC 5322: an address
+ * that needs quoting is not one a request form should take, and nothing here may smuggle a
+ * second header or recipient into an email.
+ */
+export const EMAIL_PATTERN = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
+
+/** The longest email address accepted (RFC 5321's path limit, less the angle brackets). */
+export const MAX_EMAIL_LENGTH = 254;
 
 /** "session" or "<n>d". */
 export const COOKIE_DURATION_PATTERN = /^(session|[1-9][0-9]*d)$/;

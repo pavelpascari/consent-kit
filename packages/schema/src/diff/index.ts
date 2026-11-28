@@ -1,5 +1,5 @@
 export { changeKey, diffRegistry, nextRevision } from './diff.ts';
-export { compareDurations, parseDuration } from './duration.ts';
+export { compareDurations, durationEvent, parseDuration } from './duration.ts';
 export type { DurationComparison, ParsedDuration } from './duration.ts';
 export {
   CHANGE_KINDS,

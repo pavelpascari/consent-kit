@@ -7,6 +7,7 @@ import {
   RETENTION_PATTERN,
   STORAGE_DURATION_PATTERN,
 } from './formats.ts';
+import { SUBJECT_REQUEST_TYPES } from './subject-requests.ts';
 
 /**
  * JSON Schema (draft-07) for `privacy.registry.yaml`, i.e. the `Registry` type.
@@ -102,6 +103,7 @@ export const registrySchema = {
     },
     csp: ref('csp'),
     receipts: ref('receipts'),
+    subjectRequests: ref('subjectRequests'),
     presets: {
       description: 'Adopted provider presets. Each expands into a processor and its artefacts.',
       type: 'array',
@@ -192,7 +194,7 @@ export const registrySchema = {
         description: ref('localizedText'),
         dataCategories: { type: 'array', uniqueItems: true, items: nonEmptyString },
         retention: {
-          description: '"session", "until-withdrawn", "<n>d" or "<n>d-after-<event>".',
+          description: '"session", "until-withdrawn", "<n>d", "<n>y", "<n>d-after-<event>" or "<n>y-after-<event>".',
           type: 'string',
           pattern: RETENTION_PATTERN.source,
         },
@@ -369,6 +371,32 @@ export const registrySchema = {
         },
       },
       ...exactlyOneOf('endpoint', 'optOut'),
+    },
+    subjectRequests: {
+      description:
+        'Receiving data subject requests through a form on the site. consent-kit receives, records, notifies and reminds; a person answers. Adds the built-in purpose "subject-requests".',
+      type: 'object',
+      additionalProperties: false,
+      required: ['endpoint', 'notify', 'types', 'retention'],
+      properties: {
+        endpoint: { ...nonEmptyString, description: 'Site-relative path the form posts to, e.g. "/privacy/requests". Never another origin.' },
+        notify: { ...nonEmptyString, description: 'The mailbox every request is emailed to, e.g. "privacy@example.com".' },
+        types: {
+          description: `Which requests the form offers: ${SUBJECT_REQUEST_TYPES.join(', ')}.`,
+          type: 'array',
+          minItems: 1,
+          uniqueItems: true,
+          items: nonEmptyString,
+        },
+        retention: { ...nonEmptyString, description: 'How long a closed request is kept: "<n>d" or "<n>y". Required, no default.' },
+        requesterEmail: {
+          description: 'Email the requester a confirmation link through this declared processor. Optional.',
+          type: 'object',
+          additionalProperties: false,
+          required: ['processor'],
+          properties: { processor: { ...id, description: 'Processor id of the email provider.' } },
+        },
+      },
     },
     collectionPoint: {
       type: 'object',

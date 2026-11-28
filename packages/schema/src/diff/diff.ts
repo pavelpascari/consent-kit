@@ -1,3 +1,4 @@
+import { subjectRequestPurpose, SUBJECT_REQUESTS_PURPOSE_ID } from '../subject-requests.ts';
 import type {
   Artefact,
   CollectionField,
@@ -7,7 +8,7 @@ import type {
   Purpose,
   Registry,
 } from '../types.ts';
-import { compareDurations, parseDuration } from './duration.ts';
+import { compareDurations, durationEvent, parseDuration } from './duration.ts';
 import {
   CHANGE_KINDS,
   isClassification,
@@ -45,7 +46,11 @@ export function changeKey(kind: ChangeKind, path: string): string {
  *   `processors`; only a processor referenced nowhere (which the validator rejects) cannot be
  *   attributed and is charged to every purpose. A glossary entry (data category, data subject
  *   category, retention event) affects the purposes that use its id. A `receipts` change affects
- *   the consent purposes, on either side. Controller and other registry-wide changes affect
+ *   the consent purposes, on either side. A `subjectRequests` change affects the built-in
+ *   purpose `subject-requests` (`subjectRequestPurpose`), which takes part in the diff as a
+ *   purpose of whichever side has the section, so a processor it names is attributed to it
+ *   too. Its own fields are never diffed as a purpose's: the section's rules classify them.
+ *   Controller and other registry-wide changes affect
  *   every purpose. References to undeclared purposes are skipped:
  *   the validator rejects those registries.
  * - **Columns.** Each affected purpose is classified by the table column for its basis. A purpose
@@ -82,8 +87,8 @@ export function diffRegistry(
   diffArtefacts(ctx);
   diffCollectionPoints(ctx);
 
-  const previousPurposes = byId(previous.purposes);
-  const nextPurposes = byId(next.purposes);
+  const previousPurposes = byId(withBuiltIn(previous));
+  const nextPurposes = byId(withBuiltIn(next));
   const rejectedOverrides: RejectedOverride[] = [];
   const seenKeys = new Set<string>();
   const changes = raw.map((change) => {
@@ -103,7 +108,8 @@ export function diffRegistry(
 
   return {
     changes,
-    ...summarise(changes, previousPurposes, nextPurposes),
+    // The built-in purpose has no version of its own to bump: it is checked as the section.
+    ...summarise(changes, byId(previous.purposes), byId(next.purposes)),
     rejectedOverrides,
   };
 }
@@ -162,6 +168,7 @@ const REGISTRY_KEYS = new Set([
   'securityMeasures',
   'csp',
   'receipts',
+  'subjectRequests',
 ]);
 
 const CONTROLLER_KINDS: Readonly<Record<string, ChangeKind>> = {
@@ -207,6 +214,7 @@ function diffTopLevel(ctx: Context): void {
   diffGlossaries(ctx);
   diffCsp(ctx);
   diffReceipts(ctx);
+  diffSubjectRequests(ctx);
 
   diffUnknownKeys(ctx, 'registry.unclassified_changed', '', allPurposes, previous, next, REGISTRY_KEYS);
 }
@@ -273,6 +281,45 @@ function diffReceipts(ctx: Context): void {
   }
 }
 
+const SUBJECT_REQUEST_KEYS = new Set(['endpoint', 'notify', 'types', 'retention', 'requesterEmail']);
+
+/** The `subjectRequests` section. Attributed to the built-in purpose it adds. */
+function diffSubjectRequests(ctx: Context): void {
+  const { emit } = ctx;
+  const before = ctx.previous.subjectRequests;
+  const after = ctx.next.subjectRequests;
+  if (deepEqual(before, after)) return;
+  const self = [SUBJECT_REQUESTS_PURPOSE_ID];
+  const path = 'subjectRequests';
+  if (before === undefined) return emit('subject_requests.added', path, self, undefined, after);
+  if (after === undefined) return emit('subject_requests.removed', path, self, before, undefined);
+
+  if (before.endpoint !== after.endpoint) emit('subject_requests.endpoint_changed', `${path}.endpoint`, self, before.endpoint, after.endpoint);
+  if (before.notify !== after.notify) emit('subject_requests.notify_changed', `${path}.notify`, self, before.notify, after.notify);
+  const types = setDiff(before.types, after.types);
+  for (const type of types.added) emit('subject_requests.type_added', `${path}.types.${type}`, self, undefined, type);
+  for (const type of types.removed) emit('subject_requests.type_removed', `${path}.types.${type}`, self, type, undefined);
+  if (before.retention !== after.retention) {
+    const suffix = ({ equal: 'reformatted', longer: 'longer', shorter: 'shorter', incomparable: 'changed' } as const)[compareDurations(before.retention, after.retention)];
+    emit(`subject_requests.retention_${suffix}`, `${path}.retention`, self, before.retention, after.retention);
+  }
+  const was = before.requesterEmail?.processor;
+  const is = after.requesterEmail?.processor;
+  if (was === undefined && is !== undefined) emit('subject_requests.requester_email_added', `${path}.requesterEmail`, self, before.requesterEmail, after.requesterEmail);
+  else if (was !== undefined && is === undefined) emit('subject_requests.requester_email_removed', `${path}.requesterEmail`, self, before.requesterEmail, after.requesterEmail);
+  else if (was !== is) emit('subject_requests.requester_email_processor_changed', `${path}.requesterEmail.processor`, self, was, is);
+  if (before.requesterEmail !== undefined && after.requesterEmail !== undefined) {
+    diffUnknownKeys(ctx, 'subject_requests.unclassified_changed', `${path}.requesterEmail`, self, before.requesterEmail, after.requesterEmail, new Set(['processor']));
+  }
+  diffUnknownKeys(ctx, 'subject_requests.unclassified_changed', path, self, before, after, SUBJECT_REQUEST_KEYS);
+}
+
+/** The registry's purposes plus the built-in one its `subjectRequests` section adds. */
+function withBuiltIn(registry: Registry): Purpose[] {
+  const builtIn = subjectRequestPurpose(registry);
+  return builtIn === undefined ? registry.purposes : [...registry.purposes, { ...builtIn, title: {}, description: {} }];
+}
+
 /**
  * The id-to-name maps. An entry is attributed to the purposes that use its id in `next`; an
  * entry nothing uses affects no purpose.
@@ -313,10 +360,7 @@ function diffGlossaries(ctx: Context): void {
 
   each(previous.retentionEvents, next.retentionEvents, (id, was, is) => {
     const path = `retentionEvents.${id}`;
-    const purposes = using((purpose) => {
-      const parsed = parseDuration(purpose.retention);
-      return parsed?.form === 'after-event' && parsed.event === id;
-    });
+    const purposes = using((purpose) => durationEvent(parseDuration(purpose.retention)) === id);
     if (!was) return emit('retention_event.added', path, purposes, undefined, is);
     if (!is) return emit('retention_event.removed', path, purposes, was, undefined);
     diffText(ctx, 'retention_event.description', path, purposes, was, is);
@@ -440,7 +484,7 @@ function diffProcessors(ctx: Context): void {
       ...registry.artefacts
         .filter((artefact) => artefact.processor === processorId)
         .flatMap((artefact) => artefact.purposes),
-      ...registry.purposes
+      ...withBuiltIn(registry)
         .filter((purpose) => (purpose.processors ?? []).includes(processorId))
         .map((purpose) => purpose.id),
     ]);

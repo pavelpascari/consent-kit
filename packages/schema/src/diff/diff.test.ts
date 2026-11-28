@@ -427,7 +427,8 @@ describe('table row: longer retention or cookie lifetime', () => {
     ['365d', 'cookie.duration_longer', 'material'],
     ['7d', 'cookie.duration_shorter', 'not_material'],
     ['session', 'cookie.duration_shorter', 'not_material'],
-    ['1y', 'cookie.duration_changed', 'material'],
+    // Not a cookie duration the schema accepts; whatever the diff cannot read is material.
+    ['2w', 'cookie.duration_changed', 'material'],
   ])('cookie 30d -> %s is %s (%s)', (after, kind, classification) => {
     expect(only(diffOf((r) => { cookie(r).duration = after; }))).toMatchObject({ kind, classification });
   });

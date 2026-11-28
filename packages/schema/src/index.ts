@@ -9,8 +9,11 @@ export {
   COOKIE_DURATION_PATTERN,
   CSP_DIRECTIVES,
   EEA_COUNTRIES,
+  EMAIL_PATTERN,
   ID_PATTERN,
+  MAX_EMAIL_LENGTH,
   RETENTION_PATTERN,
+  SUBJECT_REQUEST_RETENTION_PATTERN,
   isAbsoluteUrl,
   isCspSource,
   locateUrl,
@@ -18,3 +21,12 @@ export {
   type UrlLocation,
 } from './formats.ts';
 export * from './diff/index.ts';
+export {
+  SUBJECT_REQUESTS_PURPOSE_ID,
+  SUBJECT_REQUEST_CLOSED_EVENT,
+  SUBJECT_REQUEST_DATA_CATEGORIES,
+  SUBJECT_REQUEST_DATA_SUBJECT,
+  SUBJECT_REQUEST_TYPES,
+  subjectRequestPurpose,
+  type BuiltInPurpose,
+} from './subject-requests.ts';

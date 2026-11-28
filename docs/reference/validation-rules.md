@@ -127,7 +127,7 @@ A registry that does not validate fails `check`, `build`, `docs` and `release` w
 
 | Rule | Meaning | Fix |
 | --- | --- | --- |
-| `preset/unresolved` | The registry uses presets, but the validator was given no preset catalogue. The `consent-kit` CLI never reports this; a tool that calls `@consent-kit/schema` directly can. | Use `parseRegistry` / `validateRegistry` from `@consent-kit/presets` or `consent-kit`, or pass `{ presets: catalogue }`. |
+| `preset/unresolved` | The registry uses presets, but the validator was given no preset catalogue. The `consent-kit` CLI never reports this; a tool that calls `@consent-kit/schema` directly can. | Use `parseRegistry` / `validateRegistry` from `@consent-kit/presets` or `@consent-kit/cli`, or pass `{ presets: catalogue }`. |
 | `preset/unknown` | A `presets` entry names a preset or a version the catalogue does not have. | Use an id and version the message lists. |
 | `preset/purpose` | A purpose slot is not mapped, the slot does not exist, the purpose is not declared, or both `purpose` and `purposes` are set. | Map every slot to one of your purpose ids. |
 | `preset/parameter` | A parameter under `with` is missing, unknown, or of the wrong shape (for example an origin with a path). | Supply every parameter that has no default, in the documented shape. |

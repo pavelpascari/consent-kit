@@ -12,7 +12,7 @@
     "start": "node --experimental-strip-types --disable-warning=ExperimentalWarning src/start.ts"
   },
   "dependencies": {
-    "consent-kit": "workspace:*",
+    "@consent-kit/cli": "workspace:*",
     "@consent-kit/server": "workspace:*",
     "@consent-kit/storage": "workspace:*",
     "vanilla-cookieconsent": "^3.3.0"

@@ -48,7 +48,7 @@ jobs:
         with:
           node-version: '24'
 
-      # consent-kit is not on npm yet: the site imports the CLI built from this repository.
+      # The site imports @consent-kit/cli built from this commit, not the npm release.
       - name: Install the monorepo
         run: |
           corepack enable

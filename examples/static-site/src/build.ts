@@ -1,5 +1,5 @@
 /**
- * Builds the example into `dist/`. Node built-ins, the `consent-kit` package
+ * Builds the example into `dist/`. Node built-ins, the `@consent-kit/cli` package
  * (its CLI and the helpers it re-exports), and the repo root's esbuild for the
  * one browser bundle.
  *
@@ -30,7 +30,7 @@ import { createRequire } from 'node:module';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { consentEmbed, consentScriptTag, parseRegistry, run as consentKit } from 'consent-kit';
+import { consentEmbed, consentScriptTag, parseRegistry, run as consentKit } from '@consent-kit/cli';
 import { DEFAULT_VENDOR_PORT, VENDOR_HOST } from './server.ts';
 
 const projectDir = fileURLToPath(new URL('..', import.meta.url));

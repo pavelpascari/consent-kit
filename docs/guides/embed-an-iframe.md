@@ -68,7 +68,7 @@ Call `consentEmbed` in the script that writes your HTML. This is what `src/build
 
 ```ts
 import { readFileSync } from 'node:fs';
-import { consentEmbed, parseRegistry } from 'consent-kit';
+import { consentEmbed, parseRegistry } from '@consent-kit/cli';
 
 const parsed = parseRegistry(readFileSync('privacy.registry.yaml', 'utf8'));
 if (!parsed.ok) throw new Error(`invalid registry: ${parsed.errors.map((e) => e.message).join('; ')}`);

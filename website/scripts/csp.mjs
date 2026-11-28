@@ -2,7 +2,8 @@
 // Content-Security-Policy that consent-kit generates from privacy.registry.yaml into
 // dist/_headers, replacing the template's placeholder policy.
 //
-// consent-kit is not on npm yet, so this imports the CLI package from the monorepo.
+// This imports @consent-kit/cli built from the monorepo, not the npm release, so the site
+// always uses the CLI of the commit it is built from.
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

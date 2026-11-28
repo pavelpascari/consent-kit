@@ -64,7 +64,7 @@ flowchart LR
 
 | Package | What it provides |
 | --- | --- |
-| `consent-kit` | The command line tool. Also re-exports the helpers a site's build script needs. |
+| `@consent-kit/cli` | The command line tool (the `consent-kit` command). Also re-exports the helpers a site's build script needs. |
 | `@consent-kit/schema` | Registry types, JSON Schema, validation, and the diff between two registry versions. |
 | `@consent-kit/compiler` | Policy snapshot, CookieConsent config, guard manifest, Content-Security-Policy, consent-gated script tags and iframe placeholders. |
 | `@consent-kit/guard` | The browser runtime guard, as an inline script or an installable function. |

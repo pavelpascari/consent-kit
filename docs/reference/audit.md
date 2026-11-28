@@ -673,7 +673,7 @@ The types `AuditOptions`, `AuditReport`, `CheckId`, `CheckResult`, `Coverage`, `
 
 ```js
 import { readFileSync } from 'node:fs';
-import { parseRegistry } from 'consent-kit';
+import { parseRegistry } from '@consent-kit/cli';
 import { renderReport, runAudit } from '@consent-kit/audit';
 
 const parsed = parseRegistry(readFileSync('privacy.registry.yaml', 'utf8'));

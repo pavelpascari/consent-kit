@@ -12,7 +12,7 @@
     "@consent-kit/server": "workspace:*"
   },
   "devDependencies": {
-    "consent-kit": "workspace:*",
+    "@consent-kit/cli": "workspace:*",
     "wrangler": "^4.169.0"
   }
 }

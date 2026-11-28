@@ -1,6 +1,6 @@
 export { run, EXIT_FAILED, EXIT_OK, EXIT_USAGE, type AuditModule, type Output, type RunOptions } from './cli.ts';
 
-// What a site's build script needs, so that installing `consent-kit` alone is enough:
+// What a site's build script needs, so that installing `@consent-kit/cli` alone is enough:
 // parse the registry, write the consent-gated tags, and (for setups that do not use
 // `consent-kit build`) produce the guard and the Content-Security-Policy directly.
 // `parseRegistry` here resolves presets against the built-in catalogue, as the CLI does.

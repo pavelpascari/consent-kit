@@ -99,7 +99,7 @@ npx consent-kit script-tag plausible_script
 <script type="text/plain" data-category="analytics" data-service="plausible" data-src="https://plausible.io/js/pa-XXXXX.js"></script>
 ```
 
-Paste the tag into your HTML, or call `consentScriptTag(registry, 'plausible_script')` from the `consent-kit` package in your build script, as `examples/static-site/src/build.ts` does for its analytics tag. Add whatever initialisation the vendor's snippet needs in your own bundle, not inline: the policy refuses inline scripts.
+Paste the tag into your HTML, or call `consentScriptTag(registry, 'plausible_script')` from the `@consent-kit/cli` package in your build script, as `examples/static-site/src/build.ts` does for its analytics tag. Add whatever initialisation the vendor's snippet needs in your own bundle, not inline: the policy refuses inline scripts.
 
 Then run `npx consent-kit build`. The policy now admits `https://plausible.io` in `script-src` and `connect-src`.
 

@@ -1,5 +1,5 @@
 {
-  "name": "consent-kit",
+  "name": "@consent-kit/cli",
   "version": "0.0.0",
   "description": "Command-line tool for consent-kit: validate, diff, check, build and audit a privacy registry.",
   "type": "module",

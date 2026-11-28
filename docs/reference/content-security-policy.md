@@ -118,7 +118,7 @@ Prefer the header. Only the header protects against framing.
 
 ## Using nonces instead of the guard hash
 
-`consent-kit build` allows the inline guard by hash and offers no nonce option. A setup that sets a nonce per response calls `contentSecurityPolicy(registry, options)` from the `consent-kit` package itself:
+`consent-kit build` allows the inline guard by hash and offers no nonce option. A setup that sets a nonce per response calls `contentSecurityPolicy(registry, options)` from the `@consent-kit/cli` package itself:
 
 | Option | Meaning |
 | --- | --- |

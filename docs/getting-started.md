@@ -21,7 +21,7 @@ By the end you will have:
 You need Node.js 20 or newer and a terminal.
 
 > [!NOTE]
-> The commands below install the packages by name. If they are not yet available from your registry, work inside a clone of the consent-kit repository instead: run `pnpm install` and `pnpm build` at its root, create the site as a folder under `examples/` with the four packages declared as `workspace:*` dependencies, run `pnpm install` again, and use `pnpm exec consent-kit` wherever this page says `npx consent-kit`. The repository itself needs Node.js 22.6 or newer and pnpm 10.
+> The commands below install the published packages from npm. To try changes that are not released yet, work inside a clone of the consent-kit repository instead: run `pnpm install` and `pnpm build` at its root, create the site as a folder under `examples/` with the four packages declared as `workspace:*` dependencies, run `pnpm install` again, and use `pnpm exec consent-kit` wherever this page says `npx consent-kit`. The repository itself needs Node.js 22.6 or newer and pnpm 10.
 
 ## 1. Create the project
 
@@ -30,13 +30,13 @@ mkdir trip-notes && cd trip-notes
 npm init -y
 npm pkg set type=module
 npm install vanilla-cookieconsent @consent-kit/storage
-npm install --save-dev consent-kit @consent-kit/audit esbuild
+npm install --save-dev @consent-kit/cli @consent-kit/audit esbuild
 npx playwright install chromium
 ```
 
 | Package | Why |
 | --- | --- |
-| `consent-kit` | The command line tool. |
+| `@consent-kit/cli` | The command line tool (the `consent-kit` command). |
 | `vanilla-cookieconsent` | The banner. consent-kit generates its configuration. |
 | `@consent-kit/storage` | The storage facade that the generated modules import. It ends up in your browser bundle. |
 | `@consent-kit/audit` | The browser audit. It brings Playwright, so it is a separate, optional package. |

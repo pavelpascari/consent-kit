@@ -73,7 +73,7 @@ function loadAuditPackage(): Promise<AuditModule> {
 }
 
 const AUDIT_INSTALL_HINT = `"consent-kit audit" needs the optional package ${AUDIT_PACKAGE} (and its browser, Playwright's Chromium), which is not installed.
-Install it next to consent-kit, then run the command again:
+Install it next to @consent-kit/cli, then run the command again:
 
   npm install --save-dev ${AUDIT_PACKAGE}
   npx playwright install chromium

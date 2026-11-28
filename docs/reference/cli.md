@@ -247,7 +247,7 @@ $ consent-kit script-tag turnstile_script
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js"></script>
 ```
 
-It takes exactly one artefact id. An unknown id, or an artefact that is not a script, is a usage error (exit 2). The registry only has to validate; the change check is not run. A build script can call the same function, `consentScriptTag`, from the `consent-kit` package.
+It takes exactly one artefact id. An unknown id, or an artefact that is not a script, is a usage error (exit 2). The registry only has to validate; the change check is not run. A build script can call the same function, `consentScriptTag`, from the `@consent-kit/cli` package.
 
 ## audit
 
@@ -294,6 +294,6 @@ The flags, the checks and the report are in the [audit reference](audit.md).
 
 ## Programmatic use
 
-The `consent-kit` package exports `run(argv, options)`, which runs the CLI in-process and returns the exit code (a promise of one for `audit`). It never calls `process.exit`. `examples/static-site/src/build.ts` uses it to run `build` from a build script.
+The `@consent-kit/cli` package exports `run(argv, options)`, which runs the CLI in-process and returns the exit code (a promise of one for `audit`). It never calls `process.exit`. `examples/static-site/src/build.ts` uses it to run `build` from a build script.
 
 The package also re-exports what a site's build script needs: `parseRegistry` (bound to the built-in preset catalogue), `consentScriptTag`, `consentEmbed`, `guardManifest`, `contentSecurityPolicy`, `describeCspDeviations` and `renderInlineGuard`, plus `analyse`, `makeLock`, `buildOutputs`, `headersFile` and `planWrites` for tools that want the CLI's logic without its I/O.

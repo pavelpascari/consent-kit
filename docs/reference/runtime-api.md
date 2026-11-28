@@ -11,7 +11,7 @@ The APIs that run in the browser (the guard, the storage facade, embeds, consent
 | `@consent-kit/guard` | browser (and the build, for `renderInlineGuard`) | `installGuard`, `renderInlineGuard`, `isGuardViolation` |
 | `@consent-kit/storage` | browser (and the build, for the code generator) | `createStorage`, `cookieConsentAccepted`, `syncEmbeds`, `installConsentReceipts`, `consentReceipt`, `sendConsentReceipt`, `renderStorageModule`, `storageDeclarations` |
 | `@consent-kit/compiler` | build | `consentScriptTag`, `consentEmbed`, `guardManifest`, `contentSecurityPolicy`, `compile` and more |
-| `consent-kit` | build | The CLI, plus re-exports for build scripts: `parseRegistry`, `consentScriptTag`, `consentEmbed`, `guardManifest`, `contentSecurityPolicy`, `describeCspDeviations`, `renderInlineGuard`, `buildOutputs` |
+| `@consent-kit/cli` | build | The CLI, plus re-exports for build scripts: `parseRegistry`, `consentScriptTag`, `consentEmbed`, `guardManifest`, `contentSecurityPolicy`, `describeCspDeviations`, `renderInlineGuard`, `buildOutputs` |
 
 ## The guard
 
@@ -85,7 +85,7 @@ Options: `manifest`, `mode`, `reportUrl`, `sampleRate`, `consentCookieName`, `ob
 
 ```ts
 import { createHash } from 'node:crypto';
-import { contentSecurityPolicy, guardManifest, renderInlineGuard } from 'consent-kit';
+import { contentSecurityPolicy, guardManifest, renderInlineGuard } from '@consent-kit/cli';
 
 const guard = renderInlineGuard({
   manifest: guardManifest(registry),
@@ -516,18 +516,18 @@ Builds the receipt object for one decision, or returns `null` when `cookie` has 
 
 ## Build-script helpers
 
-These run in Node, in the script that writes your HTML. `consent-kit` re-exports them, so a build script needs one dependency:
+These run in Node, in the script that writes your HTML. `@consent-kit/cli` re-exports them, so a build script needs one dependency:
 
 ```ts
 import { readFileSync } from 'node:fs';
-import { consentEmbed, consentScriptTag, parseRegistry } from 'consent-kit';
+import { consentEmbed, consentScriptTag, parseRegistry } from '@consent-kit/cli';
 
 const parsed = parseRegistry(readFileSync('privacy.registry.yaml', 'utf8'));
 if (!parsed.ok) throw new Error(parsed.errors.map((e) => e.message).join('; '));
 const registry = parsed.registry;
 ```
 
-`parseRegistry` from `consent-kit` resolves presets against the built-in catalogue, as the CLI does.
+`parseRegistry` from `@consent-kit/cli` resolves presets against the built-in catalogue, as the CLI does.
 
 ### `consentScriptTag(registry, artefactId)`
 
@@ -624,6 +624,6 @@ Exported by `@consent-kit/compiler` only. Returns five build outputs as a map fr
 
 ### `buildOutputs(registry, options)`
 
-Exported by `consent-kit`. Returns every file `consent-kit build` writes, as a map from file name to content: the `compile` outputs with the guard's hash in the policy, plus `guard.inline.js`, `storage.gen.ts`, `_headers` and, when the registry declares a receipt endpoint, `receipts.manifest.gen.json`.
+Exported by `@consent-kit/cli`. Returns every file `consent-kit build` writes, as a map from file name to content: the `compile` outputs with the guard's hash in the policy, plus `guard.inline.js`, `storage.gen.ts`, `_headers` and, when the registry declares a receipt endpoint, `receipts.manifest.gen.json`.
 
 `options`: `revision`, `guardMode`, and optionally `reportUrl` and `history`. The files are listed in [Generated files](generated-files.md).

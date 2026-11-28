@@ -1,7 +1,7 @@
 {
   "name": "@consent-kit/server",
   "version": "0.0.0",
-  "description": "The receiving end of consent-kit's consent receipts: a Fetch API handler that validates each receipt and appends it to storage, with a Cloudflare D1 adapter.",
+  "description": "The receiving end of consent-kit: consent receipts and data subject requests, as Fetch API handlers with Cloudflare D1 adapters and email adapters.",
   "type": "module",
   "license": "MIT",
   "sideEffects": false,
@@ -14,7 +14,8 @@
   ],
   "exports": {
     ".": "./src/index.ts",
-    "./migrations/0001_consent_receipts.sql": "./migrations/0001_consent_receipts.sql"
+    "./migrations/0001_consent_receipts.sql": "./migrations/0001_consent_receipts.sql",
+    "./migrations/0002_subject_requests.sql": "./migrations/0002_subject_requests.sql"
   },
   "publishConfig": {
     "access": "public",
@@ -26,6 +27,7 @@
         "import": "./dist/index.js"
       },
       "./migrations/0001_consent_receipts.sql": "./migrations/0001_consent_receipts.sql",
+      "./migrations/0002_subject_requests.sql": "./migrations/0002_subject_requests.sql",
       "./package.json": "./package.json"
     }
   },

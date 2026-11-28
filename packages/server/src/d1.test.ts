@@ -12,6 +12,7 @@ function d1(db: DatabaseSync): D1DatabaseLike {
     prepare: (query) => ({
       bind: (...values) => ({
         run: async () => db.prepare(query).run(...(values as (string | number)[])),
+        all: async <T,>() => ({ results: db.prepare(query).all(...(values as (string | number)[])) as T[] }),
       }),
     }),
   };

@@ -61,6 +61,12 @@ export const RULES = {
   'csp/invalid-report-uri': '`csp.reportUri` is not an http(s) URL or a site-relative path, or is written in a way browsers read differently.',
   'csp/undeclared-report-endpoint': '`csp.reportUri` points at a third party that no endpoint artefact declares.',
 
+  'receipts/not-stated': 'A purpose is based on consent, but the registry does not say where consent receipts go or that it keeps none.',
+  'receipts/invalid-endpoint': '`receipts.endpoint` is not an https URL or a site-relative path, or is written in a way browsers read differently.',
+  'receipts/undeclared-endpoint': '`receipts.endpoint` points at a third party that no endpoint artefact declares.',
+  'receipts/endpoint-needs-consent': 'The endpoint artefact that declares `receipts.endpoint` is bound to a consent purpose, so a rejection could not be recorded.',
+  'receipts/vague-reason': 'The reason given for `receipts.optOut` is a stock phrase that says nothing.',
+
   'locale/default-not-declared': '`defaultLocale` is not listed in `locales`.',
   'locale/missing-text': 'A localized text lacks a declared locale.',
   'locale/undeclared-text': 'A localized text uses a locale that is not declared.',

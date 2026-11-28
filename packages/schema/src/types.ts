@@ -298,7 +298,30 @@ export interface Registry {
    * Absent means: the strict policy, enforced.
    */
   csp?: CspConfig;
+  /**
+   * Where proof of each consent decision goes. Required by the validator as soon as one
+   * purpose is based on consent: either an endpoint, or an explicit opt-out with a reason.
+   * (Optional in this type only because a registry released before the field existed is
+   * still read from the lock file, and a registry without consent purposes needs none.)
+   */
+  receipts?: Receipts;
 }
+
+/**
+ * A consent receipt is the proof of one decision: CookieConsent's `consentId`, the accepted
+ * and rejected consent purposes with their versions, the policy hash and revision of the
+ * build, the event (`first` or `change`) and the time. The consent cookie is the working
+ * copy in the browser; receipts are the record the site keeps.
+ *
+ * Exactly one of the two forms:
+ *  - `{ endpoint }`: the generated CookieConsent module POSTs every receipt there. A
+ *    site-relative path ("/consent-receipts") or an https URL; a third-party URL must be
+ *    covered by a declared endpoint artefact whose purposes need no consent. The endpoint
+ *    is the site's to provide, and must hash `consentId` before storing it.
+ *  - `{ optOut: { reason } }`: no receipts are sent. Reported as a warning by
+ *    `consent-kit check` and stated in the audit report, with the reason.
+ */
+export type Receipts = { endpoint: string } | { optOut: { reason: string } };
 
 /** One loosening of one directive of the generated Content-Security-Policy. */
 export interface CspAllowance {

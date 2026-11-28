@@ -229,6 +229,13 @@ function translate(error: ErrorObject, input: unknown): ValidationError | undefi
           `${where} must be false (no automated decision-making or profiling) or an object with "logic" and "consequences", each a text per locale. "true" alone is not enough: Art. 13(2)(f) GDPR asks for both.`,
         );
       }
+      if (path === '/receipts') {
+        return make(
+          'schema/exactly-one-of',
+          path,
+          `${where} must set exactly one of "endpoint" (where receipts are sent) or "optOut" (no receipts, with a reason), not both and not neither.`,
+        );
+      }
       const [a, b] = /^\/artefacts\/\d+$/.test(path) && kindAt(input, path) === 'storage'
         ? ['key', 'pattern']
         : ['name', 'pattern'];

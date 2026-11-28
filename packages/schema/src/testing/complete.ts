@@ -3,7 +3,8 @@ import type { LocalizedText, Registry } from '../types.ts';
 /**
  * Test helper: fills in the statements the validator requires of every registry
  * (data protection officer, supervisory authority, automated decision-making, data
- * subjects, the legitimate interest, whether a field must be provided) wherever a
+ * subjects, the legitimate interest, whether a field must be provided, and, when a
+ * purpose is based on consent, where receipts go) wherever a
  * fixture leaves them out, with example values. Mutates and returns the registry.
  * Values a fixture sets itself are kept.
  */
@@ -22,5 +23,6 @@ export function withRequiredStatements<T extends Registry>(registry: T): T {
   for (const point of registry.collectionPoints) {
     for (const field of point.fields) field.provision ??= 'voluntary';
   }
+  if (registry.purposes.some((purpose) => purpose.basis === 'consent')) registry.receipts ??= { endpoint: '/consent-receipts' };
   return registry;
 }

@@ -101,6 +101,7 @@ export const registrySchema = {
       description: 'General description of the technical and organisational security measures (Art. 30(1)(g) GDPR).',
     },
     csp: ref('csp'),
+    receipts: ref('receipts'),
     presets: {
       description: 'Adopted provider presets. Each expands into a processor and its artefacts.',
       type: 'array',
@@ -348,6 +349,26 @@ export const registrySchema = {
         reportTo: { description: 'report-to group name.', type: 'string', pattern: '^[A-Za-z0-9_-]+$' },
         upgradeInsecureRequests: { description: 'false leaves out upgrade-insecure-requests.', type: 'boolean' },
       },
+    },
+    receipts: {
+      description:
+        'Where proof of each consent decision goes: an endpoint, or an opt-out with a reason. Required once a purpose is based on consent.',
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        endpoint: {
+          ...nonEmptyString,
+          description: 'Site-relative path or https URL that receives one JSON receipt per decision. A third-party URL must be a declared endpoint artefact.',
+        },
+        optOut: {
+          description: 'No receipts are sent. Reported by consent-kit check and the audit.',
+          type: 'object',
+          additionalProperties: false,
+          required: ['reason'],
+          properties: { reason: { ...nonEmptyString, description: 'Why this site keeps no receipts.' } },
+        },
+      },
+      ...exactlyOneOf('endpoint', 'optOut'),
     },
     collectionPoint: {
       type: 'object',

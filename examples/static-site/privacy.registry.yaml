@@ -113,6 +113,12 @@ dataSubjectCategories:
 securityMeasures:
   en: Example text. The site is static; no personal data is stored on the server.
 
+# Proof of each consent decision: the generated CookieConsent module POSTs one
+# JSON receipt per decision (first choice and every change) to this path, which
+# src/server.ts answers. A real site stores the receipt, with consentId hashed.
+receipts:
+  endpoint: /consent-receipts
+
 # Acme Analytics is adopted as a preset instead of being declared by hand: the
 # preset writes the processor "acme-analytics" and the artefacts acme_script,
 # acme_id, acme_last_page and acme_collect (see packages/presets). This site

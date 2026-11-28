@@ -4,7 +4,7 @@ export { RULES } from './errors.ts';
 export { registrySchema } from './schema.ts';
 export { parseRegistry, validateRegistry, type ValidateOptions } from './validate.ts';
 export * from './presets/index.ts';
-export { VAGUE_PURPOSE_PHRASES, matchVaguePhrase } from './vague.ts';
+export { VAGUE_PURPOSE_PHRASES, VAGUE_REASON_PHRASES, matchVaguePhrase, matchVagueReason } from './vague.ts';
 export {
   COOKIE_DURATION_PATTERN,
   CSP_DIRECTIVES,

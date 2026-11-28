@@ -70,3 +70,45 @@ const NORMALISED_PHRASES = new Map(VAGUE_PURPOSE_PHRASES.map((phrase) => [normal
 export function matchVaguePhrase(text: string): string | undefined {
   return NORMALISED_PHRASES.get(normalise(text));
 }
+
+/**
+ * Stock non-reasons, for fields that require a reason (`receipts.optOut.reason`).
+ * Same rule as the purpose phrases: the reason fails only when it amounts to
+ * nothing more than one of these, after normalising. Keep this list short too.
+ */
+export const VAGUE_REASON_PHRASES: readonly string[] = [
+  // English
+  'n/a',
+  'na',
+  'none',
+  'no reason',
+  'not needed',
+  'not required',
+  'not necessary',
+  'not applicable',
+  'unnecessary',
+  'todo',
+  'tbd',
+  'later',
+  'skip',
+  // German
+  'keine',
+  'kein Grund',
+  'nicht nötig',
+  'nicht notwendig',
+  'nicht erforderlich',
+  'nicht benötigt',
+  'entfällt',
+  'später',
+];
+
+const NORMALISED_REASONS = new Map(VAGUE_REASON_PHRASES.map((phrase) => [normalise(phrase), phrase]));
+
+/**
+ * Returns the stock phrase a reason amounts to ("" for a reason of punctuation and
+ * filler words only), or `undefined` when it says something.
+ */
+export function matchVagueReason(text: string): string | undefined {
+  const normalised = normalise(text);
+  return normalised === '' ? '' : NORMALISED_REASONS.get(normalised);
+}

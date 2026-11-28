@@ -39,6 +39,8 @@ export function adoptPreset(preset: PresetDefinition, options: AdoptOptions = {}
     processors: [],
     artefacts: [],
     collectionPoints: [],
+    // A host that asks for consent has to say where receipts go; the preset's declarations do not depend on it.
+    ...(Object.values(preset.purposes).some((spec) => (spec.expectedBasis ?? 'consent') === 'consent') ? { receipts: { endpoint: '/consent-receipts' } } : {}),
     presets: [
       {
         use: preset.id,

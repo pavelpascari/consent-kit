@@ -2,7 +2,7 @@ import type { ValidationError } from './errors.ts';
 import { CSP_DIRECTIVES, EEA_COUNTRIES, isAbsoluteUrl, isCspSource, locateUrl, pathCovers } from './formats.ts';
 import type { Artefact, LocalizedText, Registry } from './types.ts';
 import { parseDuration } from './diff/duration.ts';
-import { matchVaguePhrase } from './vague.ts';
+import { matchVaguePhrase, matchVagueReason } from './vague.ts';
 
 /** CookieConsent's read-only category, which the compiler generates itself. */
 export const RESERVED_PURPOSE_ID = 'necessary';
@@ -392,6 +392,63 @@ export function checkSemanticRules(registry: Registry): ValidationError[] {
         '/csp/reportUri',
         `csp.reportUri sends every violation report, with the visitor's IP address and the page URL, to ${uri}, which no endpoint artefact declares. Add an artefact with "kind: endpoint", "url: ${uri}", its processor and a purpose.`,
       );
+    }
+  }
+
+  // --- consent receipts --------------------------------------------------------
+  const receipts = registry.receipts;
+  if (receipts === undefined) {
+    if (consentPurposeIds.size > 0) {
+      report(
+        'receipts/not-stated',
+        '',
+        `The registry asks for consent (${[...consentPurposeIds].join(', ')}) but does not say where the proof of each decision goes. Add "receipts: { endpoint: /consent-receipts }" (a path or https URL your site answers with a POST handler), or, if this site keeps no receipts, "receipts: { optOut: { reason: <why> } }", which is reported on every check and audit.`,
+      );
+    }
+  } else if ('optOut' in receipts) {
+    const phrase = matchVagueReason(receipts.optOut.reason);
+    if (phrase !== undefined) {
+      report(
+        'receipts/vague-reason',
+        '/receipts/optOut/reason',
+        `${phrase === '' ? 'The reason for keeping no consent receipts says nothing' : `The reason for keeping no consent receipts is just "${phrase}"`}. Say why this site can do without proof of its visitors' decisions, e.g. where else they are recorded, or the ticket that tracks adding an endpoint.`,
+      );
+    }
+  } else {
+    const { endpoint } = receipts;
+    const location = locateUrl(endpoint);
+    const problem =
+      location.where === 'invalid' ? location.problem : location.where === 'remote' && location.url.protocol !== 'https:' ? 'it is not an https URL' : undefined;
+    if (problem !== undefined) {
+      report(
+        'receipts/invalid-endpoint',
+        '/receipts/endpoint',
+        `receipts.endpoint ${JSON.stringify(endpoint)} cannot be used: ${problem}. Write a site-relative path such as "/consent-receipts", or an https URL.`,
+      );
+    } else if (location.where === 'remote') {
+      // The entry the guard and the audit would match: the longest covering prefix.
+      let best: { artefact: Artefact; length: number } | undefined;
+      for (const artefact of registry.artefacts) {
+        if (artefact.kind !== 'endpoint' || !covers(artefact.url, location.url)) continue;
+        const length = (locateUrl(artefact.url) as { url: URL }).url.pathname.length;
+        if (best === undefined || length > best.length) best = { artefact, length };
+      }
+      if (best === undefined) {
+        report(
+          'receipts/undeclared-endpoint',
+          '/receipts/endpoint',
+          `receipts.endpoint sends every consent receipt, with the visitor's IP address, to ${endpoint}, which no endpoint artefact declares. Add an artefact with "kind: endpoint", "url: ${endpoint}", its processor and a purpose that is not based on consent.`,
+        );
+      } else {
+        const consentPurposes = best.artefact.purposes.filter((id) => consentPurposeIds.has(id));
+        if (consentPurposes.length > 0) {
+          report(
+            'receipts/endpoint-needs-consent',
+            '/receipts/endpoint',
+            `receipts.endpoint is declared by endpoint artefact "${best.artefact.id}", which is bound to the consent purpose${consentPurposes.length === 1 ? '' : 's'} ${consentPurposes.join(', ')}. A receipt is sent for a rejection too, so its endpoint cannot wait for consent. Bind "${best.artefact.id}" to a purpose with another lawful basis (e.g. the one that keeps your visitors' privacy choices), or declare a separate endpoint artefact for the receipts.`,
+          );
+        }
+      }
     }
   }
 

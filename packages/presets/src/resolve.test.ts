@@ -109,6 +109,7 @@ presets:
     version: 1
     purpose: stats
     with: { script: pa-abc123.js }
+receipts: { endpoint: /consent-receipts }
 `;
     const ok = parseRegistry(yaml);
     expect(ok.ok && ok.registry.artefacts.map((artefact) => artefact.id)).toEqual(['plausible_script', 'plausible_event']);

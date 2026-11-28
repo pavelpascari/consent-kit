@@ -207,3 +207,9 @@ retentionEvents:
 securityMeasures:
   en: Example text. Transport encryption (TLS) for all connections, access to the correction inbox limited to two named editors, and deletion routines that run daily.
   de: Beispieltext. Transportverschlüsselung (TLS) für alle Verbindungen, Zugriff auf das Korrektur-Postfach nur für zwei namentlich benannte Redakteure sowie täglich laufende Löschroutinen.
+
+# Proof of each consent decision: the generated CookieConsent module POSTs one
+# JSON receipt per decision here. The site provides this handler; it must hash
+# the consentId before storing it.
+receipts:
+  endpoint: /api/consent-receipts

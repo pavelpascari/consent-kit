@@ -24,6 +24,7 @@ purposes:
 processors: []
 artefacts: []
 collectionPoints: []
+receipts: { endpoint: /consent-receipts }
 presets:
   - use: acme-analytics
     version: 1

@@ -35,6 +35,7 @@ processors: []
 artefacts:
   - { id: cc_cookie, kind: cookie, name: cc_cookie, duration: 182d, purposes: [essential] }
 collectionPoints: []
+receipts: { endpoint: /consent-receipts }
 `;
 
 const PLAUSIBLE = `presets:
@@ -121,7 +122,7 @@ describe('check', () => {
   it('reports a preset conflict as a validation error at the presets entry', () => {
     const { code, out } = cli(['check'], HEAD.replace('processors: []', 'processors:\n  - { id: plausible, name: Plausible, country: EE }') + PLAUSIBLE);
     expect(code).toBe(1);
-    expect(out).toContain('privacy.registry.yaml:31:5  preset/id-collision  Preset "plausible@1.0.0" declares the processor "plausible", but /processors/0 already uses that id.');
+    expect(out).toContain('privacy.registry.yaml:32:5  preset/id-collision  Preset "plausible@1.0.0" declares the processor "plausible", but /processors/0 already uses that id.');
     expect(out).toContain('check failed: 1 validation error');
   });
 });

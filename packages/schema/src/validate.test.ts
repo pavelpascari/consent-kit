@@ -713,6 +713,100 @@ describe('semantic rules', () => {
     });
   });
 
+  describe('receipts', () => {
+    const thirdParty = (url: string, purposes = ['essential']) => ({ id: 'receipt_api', kind: 'endpoint', url, processor: 'cloudflare', purposes });
+    it('requires a receipts section once a purpose asks for consent, and says what to write', () => {
+      const errors = errorsOf(validateRegistry(mutated((r) => delete r.receipts)));
+      expect(errors.map((error) => [error.rule, error.path])).toEqual([['receipts/not-stated', '']]);
+      expect(errors[0]?.message).toContain('receipts: { endpoint: /consent-receipts }');
+      expect(errors[0]?.message).toContain('optOut: { reason:');
+    });
+    it('does not ask for receipts when no purpose is based on consent', () => {
+      expectValid(
+        mutated((r) => {
+          delete r.receipts;
+          r.purposes = r.purposes.filter((purpose: { basis: string }) => purpose.basis !== 'consent');
+          r.artefacts = r.artefacts.filter((artefact: { id: string }) => artefact.id !== 'plausible_script');
+          r.processors = r.processors.filter((processor: { id: string }) => processor.id !== 'plausible');
+        }),
+      );
+    });
+    it('accepts a site-relative endpoint, and an https one that a non-consent endpoint artefact declares', () => {
+      expectValid(mutated((r) => (r.receipts = { endpoint: '/consent-receipts' })));
+      expectValid(
+        mutated((r) => {
+          r.receipts = { endpoint: 'https://receipts.example/v1/consent' };
+          r.artefacts.push(thirdParty('https://receipts.example/v1'));
+        }),
+      );
+    });
+    it('accepts an opt-out that gives a reason', () => {
+      expectValid(mutated((r) => (r.receipts = { optOut: { reason: 'Receipts are kept by the CMS of the parent site (ticket PRIV-12).' } })));
+    });
+    it('requires exactly one of endpoint and optOut', () => {
+      const both = errorsOf(validateRegistry(mutated((r) => (r.receipts = { endpoint: '/r', optOut: { reason: 'Kept elsewhere, see PRIV-12.' } }))));
+      expect(both.map((error) => [error.rule, error.path])).toEqual([['schema/exactly-one-of', '/receipts']]);
+      expect(both[0]?.message).toContain('"endpoint"');
+      expect(both[0]?.message).toContain('"optOut"');
+      expectRule(mutated((r) => (r.receipts = {})), 'schema/exactly-one-of', '/receipts');
+      expectRule(mutated((r) => (r.receipts = false)), 'schema/type', '/receipts');
+      expectRule(mutated((r) => (r.receipts = { endpoint: '/r', retries: 3 })), 'schema/unknown-property', '/receipts/retries');
+    });
+    it('requires a reason that says something', () => {
+      expectRule(mutated((r) => (r.receipts = { optOut: {} })), 'schema/required', '/receipts/optOut/reason');
+      expectRule(mutated((r) => (r.receipts = { optOut: { reason: '' } })), 'schema/format', '/receipts/optOut/reason');
+      for (const reason of ['n/a', 'Not needed.', 'TODO', 'none', 'Nicht erforderlich', '-']) {
+        const errors = errorsOf(validateRegistry(mutated((r) => (r.receipts = { optOut: { reason } }))));
+        expect(errors.map((error) => [error.rule, error.path])).toEqual([['receipts/vague-reason', '/receipts/optOut/reason']]);
+      }
+    });
+    it.each([
+      ['http://receipts.example/consent', 'plain http'],
+      ['ftp://receipts.example/consent', 'another scheme'],
+      ['consent-receipts', 'a path relative to the page'],
+      ['/\\evil.example/r', 'a backslash, which browsers read as "/"'],
+      ['/receipts\n//evil.example', 'an embedded newline'],
+    ])('rejects the endpoint %j (%s)', (endpoint) => {
+      const errors = errorsOf(validateRegistry(mutated((r) => (r.receipts = { endpoint }))));
+      expect(errors.map((error) => [error.rule, error.path])).toEqual([['receipts/invalid-endpoint', '/receipts/endpoint']]);
+    });
+    it('requires a third-party endpoint to be a declared endpoint artefact, matched by whole path segments', () => {
+      const errors = errorsOf(validateRegistry(mutated((r) => (r.receipts = { endpoint: 'https://receipts.example/consent' }))));
+      expect(errors.map((error) => [error.rule, error.path])).toEqual([['receipts/undeclared-endpoint', '/receipts/endpoint']]);
+      expect(errors[0]?.message).toContain('kind: endpoint');
+      const withEndpoint = (url: string, endpoint: string) =>
+        mutated((r) => {
+          r.receipts = { endpoint };
+          r.artefacts.push(thirdParty(url));
+        });
+      expectValid(withEndpoint('https://receipts.example', 'https://receipts.example/consent'));
+      expectValid(withEndpoint('https://receipts.example/consent', 'https://receipts.example/consent/v1'));
+      expectRule(withEndpoint('https://receipts.example/consent', 'https://receipts.example/consenter'), 'receipts/undeclared-endpoint', '/receipts/endpoint');
+      expectRule(withEndpoint('https://receipts.example/consent/', 'https://receipts.example/consent'), 'receipts/undeclared-endpoint', '/receipts/endpoint');
+      expectRule(withEndpoint('https://other.example', 'https://receipts.example/consent'), 'receipts/undeclared-endpoint', '/receipts/endpoint');
+      // Protocol-relative is a third party too, decided by parsing.
+      expectRule(mutated((r) => (r.receipts = { endpoint: '//receipts.example/consent' })), 'receipts/undeclared-endpoint', '/receipts/endpoint');
+    });
+    it('requires the declaring endpoint artefact to need no consent: a rejection is recorded too', () => {
+      const errors = errorsOf(
+        validateRegistry(
+          mutated((r) => {
+            r.receipts = { endpoint: 'https://receipts.example/consent' };
+            r.artefacts.push(thirdParty('https://receipts.example', ['analytics']));
+          }),
+        ),
+      );
+      expect(errors.map((error) => [error.rule, error.path])).toEqual([['receipts/endpoint-needs-consent', '/receipts/endpoint']]);
+      expect(errors[0]?.message).toContain('receipt_api');
+      expectValid(
+        mutated((r) => {
+          r.receipts = { endpoint: 'https://receipts.example/consent' };
+          r.artefacts.push(thirdParty('https://receipts.example', ['analytics']), { ...thirdParty('https://receipts.example/consent'), id: 'receipt_api_2' });
+        }),
+      );
+    });
+  });
+
   it('reports every semantic problem in one pass', () => {
     const errors = errorsOf(
       validateRegistry(

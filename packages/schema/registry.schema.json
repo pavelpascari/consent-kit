@@ -95,6 +95,9 @@
     "csp": {
       "$ref": "#/definitions/csp"
     },
+    "receipts": {
+      "$ref": "#/definitions/receipts"
+    },
     "presets": {
       "description": "Adopted provider presets. Each expands into a processor and its artefacts.",
       "type": "array",
@@ -1063,6 +1066,45 @@
           "type": "boolean"
         }
       }
+    },
+    "receipts": {
+      "description": "Where proof of each consent decision goes: an endpoint, or an opt-out with a reason. Required once a purpose is based on consent.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "endpoint": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Site-relative path or https URL that receives one JSON receipt per decision. A third-party URL must be a declared endpoint artefact."
+        },
+        "optOut": {
+          "description": "No receipts are sent. Reported by consent-kit check and the audit.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "reason"
+          ],
+          "properties": {
+            "reason": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Why this site keeps no receipts."
+            }
+          }
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "endpoint"
+          ]
+        },
+        {
+          "required": [
+            "optOut"
+          ]
+        }
+      ]
     },
     "collectionPoint": {
       "type": "object",

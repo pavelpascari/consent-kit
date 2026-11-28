@@ -121,7 +121,8 @@ export function renderDocumentsReport(report: DocumentsReport, paint: Painter): 
 
 /**
  * `consent-kit docs`: writes the privacy policy, cookie table, record of processing activities,
- * processor list and field notices, plus the changelog entry when there are unreleased changes.
+ * processor list and field notices, the imprint when the registry declares `imprint`, plus the
+ * changelog entry when there are unreleased changes.
  */
 export function docs(ctx: DocsContext, flags: DocsFlags, loaded: DocsInput): number {
   const { report, registry } = loaded;

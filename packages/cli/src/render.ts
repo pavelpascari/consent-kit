@@ -56,7 +56,9 @@ export function renderDiff(report: CheckReport, paint: Painter = plain): string[
   if (report.firstRelease) {
     return [
       `No ${report.lock.path}: nothing has been released yet.`,
-      `The first release will be revision ${report.revision.pending}; every visitor is asked for the first time.`,
+      report.consentPurposes.length === 0
+        ? `The first release will be revision ${report.revision.pending}. No purpose asks for consent, so no visitor is asked anything.`
+        : `The first release will be revision ${report.revision.pending}; every visitor is asked for the first time.`,
     ];
   }
   const since = `revision ${report.lock.revision} (released ${report.lock.releasedAt})`;
@@ -103,6 +105,7 @@ function formatValue(value: unknown): string {
 /** Whether visitors are re-asked, and what happens to the revision. */
 export function revisionSentence(report: CheckReport): string {
   const { released, pending } = report.revision;
+  if (report.consentPurposes.length === 0) return `Revision ${pending}: no purpose asks for consent, so no visitor is asked anything.`;
   if (report.firstRelease) return `Revision ${pending}: every visitor is asked for the first time.`;
   return report.reconsentRequired
     ? `Visitors will be asked to consent again: revision ${released} -> ${pending}.`

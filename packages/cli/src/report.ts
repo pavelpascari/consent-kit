@@ -109,6 +109,8 @@ export interface CheckReport {
    * registry does not validate or has no section (it then has no consent purpose).
    */
   receipts: Receipts | null;
+  /** Ids of the purposes whose lawful basis is consent. Empty: the site has no banner and nobody is asked. */
+  consentPurposes: string[];
 }
 
 export interface AnalysisInput {
@@ -161,6 +163,7 @@ export function analyse(input: AnalysisInput): Analysis {
     presets: { applied: [], overrides: [] },
     csp: null,
     receipts: null,
+    consentPurposes: [],
   };
 
   if (!input.parsed.ok) {
@@ -174,6 +177,7 @@ export function analyse(input: AnalysisInput): Analysis {
   const { level, deviations } = contentSecurityPolicy(registry);
   report.csp = { level, deviations };
   report.receipts = registry.receipts ?? null;
+  report.consentPurposes = registry.purposes.filter((purpose) => purpose.basis === 'consent').map((purpose) => purpose.id);
   if (registry.receipts !== undefined && 'optOut' in registry.receipts) {
     report.warnings.push({
       code: 'receipts/opted-out',

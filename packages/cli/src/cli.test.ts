@@ -71,6 +71,32 @@ const ESSENTIAL_SHORTER: [string, string] = ['retention: 182d', 'retention: 90d'
 const UNKNOWN_PURPOSE: [string, string] = ['purposes: [analytics]', 'purposes: [nope]'];
 
 describe('check', () => {
+  it('says nobody is asked when no purpose needs consent', () => {
+    writeRegistry(
+      [
+        'version: 1',
+        'controller: { name: Docs Site, contact: privacy@docs.example, address: Example Street 1, dpo: false, supervisoryAuthority: { name: Example Authority, url: "https://dpa.example" } }',
+        'locales: [en]',
+        'defaultLocale: en',
+        'purposes:',
+        '  - { id: essential, version: 1, basis: legitimate_interest, title: { en: Essential }, description: { en: Remembers your colour theme. }, dataCategories: [display_preferences], retention: 30d, legitimateInterest: { en: Showing the site in the theme you picked. }, automatedDecisionMaking: false, dataSubjects: [visitors], processors: [] }',
+        'processors: []',
+        'artefacts:',
+        '  - { id: theme, kind: storage, area: local, key: theme, purposes: [essential], description: { en: Remembers the theme. } }',
+        'collectionPoints: []',
+        'dataCategories: { display_preferences: { title: { en: Display preferences } } }',
+        'dataSubjectCategories: { visitors: { title: { en: Visitors } } }',
+        'securityMeasures: { en: Static site. }',
+        '',
+      ].join('\n'),
+    );
+    const { code, out } = cli(['check']);
+    expect(code).toBe(0);
+    expect(out).toContain('The first release will be revision 1. No purpose asks for consent, so no visitor is asked anything.');
+    expect(out).not.toContain('every visitor is asked');
+    expect(jsonReport().consentPurposes).toEqual([]);
+  });
+
   it('passes a valid registry with no lock file and announces the first release', () => {
     const { code, out, err } = cli(['check']);
     expect(code).toBe(0);
@@ -248,6 +274,7 @@ describe('check', () => {
         'presets',
         'csp',
         'receipts',
+        'consentPurposes',
       ]);
       expect(report).toMatchObject({
         reportVersion: 1,

@@ -62,5 +62,7 @@ describe('renderRegistryModule', () => {
     expect(errors[0]).toMatch(/'"plausbile-script"' is not assignable to parameter of type 'ScriptId'/);
 
     expect(typeErrors(source, `${imports}gate('stats-cookie');`)).toHaveLength(1);
-  }, 30_000);
+    // Three full TypeScript programs, lib files included: about 4 s alone, but
+    // past 30 s when the whole suite runs on a heavily loaded machine.
+  }, 120_000);
 });

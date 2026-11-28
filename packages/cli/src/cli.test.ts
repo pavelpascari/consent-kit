@@ -247,6 +247,7 @@ describe('check', () => {
         'warnings',
         'presets',
         'csp',
+        'receipts',
       ]);
       expect(report).toMatchObject({
         reportVersion: 1,
@@ -334,6 +335,53 @@ describe('diff', () => {
     const { code, out } = cli(['diff']);
     expect(code).toBe(1);
     expect(out).toContain('artefact/unknown-purpose');
+  });
+});
+
+describe('consent receipts', () => {
+  const ENDPOINT = 'receipts:\n  endpoint: /api/consent-receipts\n';
+  const OPT_OUT: [string, string] = [ENDPOINT, 'receipts:\n  optOut:\n    reason: The parent site records every decision, ticket PRIV-12.\n'];
+
+  it('carries the endpoint in --json, and says nothing about it otherwise: that is the normal case', () => {
+    const { code, out } = cli(['check']);
+    expect(code).toBe(0);
+    expect(out).not.toContain('receipts');
+    expect(jsonReport().receipts).toEqual({ endpoint: '/api/consent-receipts' });
+    expect(jsonReport().warnings).toEqual([]);
+  });
+
+  it('warns loudly about an opt-out, with its reason, on check and on build', () => {
+    writeRegistry(fixtureWith(OPT_OUT));
+    const check = cli(['check']);
+    expect(check.code).toBe(0);
+    expect(check.out).toMatch(/^warning {2}receipts\/opted-out {2}No consent receipts are kept/m);
+    expect(check.out).toContain('Reason given: The parent site records every decision, ticket PRIV-12.');
+    expect(check.out).toContain('check passed, 1 warning');
+    const report = jsonReport();
+    expect(report.receipts).toEqual({ optOut: { reason: 'The parent site records every decision, ticket PRIV-12.' } });
+    expect(report.warnings.map((warning) => warning.code)).toEqual(['receipts/opted-out']);
+    expect(cli(['build']).out).toMatch(/^warning {2}receipts\/opted-out/m);
+  });
+
+  it('refuses to build a registry that asks for consent without saying where receipts go', () => {
+    writeRegistry(fixtureWith([ENDPOINT, '']));
+    const { code, out, err } = cli(['build']);
+    expect(code).toBe(1);
+    expect(out).toContain('receipts/not-stated');
+    expect(err).toContain('build refused');
+  });
+
+  it('needs a confirmation to switch from an endpoint to the opt-out', () => {
+    cli(['release']);
+    writeRegistry(fixtureWith(OPT_OUT));
+    const report = jsonReport();
+    expect(report.ok).toBe(false);
+    expect(report.changes.map((change) => [change.key, change.classification, change.acknowledgement])).toEqual([
+      ['receipts.opted_out@receipts.optOut', 'needs_confirmation', 'missing'],
+    ]);
+    writeReview({ acknowledged: ['receipts.opted_out@receipts.optOut'] });
+    expect(jsonReport().ok).toBe(true);
+    expect(jsonReport().reconsentRequired).toBe(false);
   });
 });
 

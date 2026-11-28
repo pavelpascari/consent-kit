@@ -5,6 +5,7 @@ import {
   type Change,
   type Overrides,
   type PresetReport,
+  type Receipts,
   type Registry,
   type RegistryDiff,
   type RejectedOverride,
@@ -93,6 +94,12 @@ export interface CheckReport {
    * one shows up in `changes` and needs a confirmation). Null when the registry does not validate.
    */
   csp: { level: 'strict' | 'loosened'; deviations: CspDeviation[] } | null;
+  /**
+   * The registry's `receipts` section: where proof of each consent decision goes, or the
+   * opt-out with its reason (which is also a `receipts/opted-out` warning). Null when the
+   * registry does not validate or has no section (it then has no consent purpose).
+   */
+  receipts: Receipts | null;
 }
 
 export interface AnalysisInput {
@@ -144,6 +151,7 @@ export function analyse(input: AnalysisInput): Analysis {
     warnings: [],
     presets: { applied: [], overrides: [] },
     csp: null,
+    receipts: null,
   };
 
   if (!input.parsed.ok) {
@@ -156,6 +164,13 @@ export function analyse(input: AnalysisInput): Analysis {
   report.policyHash = hash;
   const { level, deviations } = contentSecurityPolicy(registry);
   report.csp = { level, deviations };
+  report.receipts = registry.receipts ?? null;
+  if (registry.receipts !== undefined && 'optOut' in registry.receipts) {
+    report.warnings.push({
+      code: 'receipts/opted-out',
+      message: `No consent receipts are kept: the registry opts out, so nothing proves what a visitor decided beyond the consent cookie in their own browser. Reason given: ${registry.receipts.optOut.reason} Declare "receipts: { endpoint: <path or https URL> }" once the site can store them.`,
+    });
+  }
   if (input.parsed.presets) {
     const { applied, overrides, warnings } = input.parsed.presets;
     report.presets = { applied, overrides };

@@ -271,7 +271,8 @@ export function createSubjectRequestHandler(options: SubjectRequestHandlerOption
     } catch (error) {
       onEmailError(error, { requestId: record.id, email: 'notification' });
     }
-    if (!confirming || options.requesterSender === undefined) return;
+    // RFC 2606 reserves .invalid: no email to it can arrive (the audit submits from there).
+    if (!confirming || options.requesterSender === undefined || /\.invalid$/i.test(record.email)) return;
     try {
       const at = now();
       const slot = { at: at.toISOString(), windowStart: new Date(at.getTime() - CONFIRMATION_RATE_LIMIT_MS).toISOString() };

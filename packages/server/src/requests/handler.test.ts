@@ -430,6 +430,13 @@ describe('the confirmation link', () => {
     expect(requester.sent.map((email) => email.to)).toEqual(['first@example.org', 'second@example.org']);
   });
 
+  it('is not sent to a reserved .invalid domain, such as the audit\'s test address', async () => {
+    const { handler, requester, notify } = setup({}, confirmingRegistry());
+    await handler(post({ ...FORM, email: 'audit-x@consent-kit.invalid' }));
+    expect(requester.sent).toEqual([]);
+    expect(notify.sent).toHaveLength(1);
+  });
+
   it('is not sent when the manifest asks for none', async () => {
     const { handler, requester, notify } = setup();
     await handler(post(FORM));

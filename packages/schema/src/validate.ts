@@ -1,8 +1,8 @@
-import { Ajv, type ErrorObject } from 'ajv';
+import type { ErrorObject } from 'ajv';
 import { LineCounter, isNode, parseDocument } from 'yaml';
 import type { RuleCode, ValidationError, ValidationResult } from './errors.ts';
 import { checkSemanticRules } from './rules.ts';
-import { registrySchema } from './schema.ts';
+import { validate as compiledSchemaValidator } from './registry-validator.gen.ts';
 import { resolvePresets } from './presets/resolve.ts';
 import type { AppliedPreset, PresetCatalogue } from './presets/types.ts';
 import type { Registry, RegistrySource } from './types.ts';
@@ -16,8 +16,18 @@ export interface ValidateOptions {
   presets?: PresetCatalogue;
 }
 
-const ajv = new Ajv({ allErrors: true, strict: true, strictTypes: false, strictRequired: false });
-const validateSchema = ajv.compile<RegistrySource>(registrySchema);
+/** An Ajv validate function: true, or false with the problems in `errors`. */
+interface SchemaValidator {
+  (data: unknown): data is RegistrySource;
+  errors?: ErrorObject[] | null;
+}
+
+/**
+ * The registry schema (`schema.ts`), compiled ahead of time by
+ * `scripts/generate-validator.ts`. Compiling it here with Ajv would need
+ * `new Function`, which a strict Content-Security-Policy refuses.
+ */
+const validateSchema = compiledSchemaValidator as SchemaValidator;
 
 /**
  * Validates an already-parsed registry (e.g. the result of a YAML parse).

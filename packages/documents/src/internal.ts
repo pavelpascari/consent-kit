@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { sha256Hex } from '@consent-kit/schema';
 
 /** Locale-independent string ordering (UTF-16 code units), so output never depends on the build machine's ICU. */
 export function compareStrings(a: string, b: string): number {
@@ -34,7 +34,7 @@ function canonical(value: unknown): unknown {
 export function inputHash(value: unknown): string | null {
   if (value === undefined || value === null) return null;
   if (typeof value === 'object' && Object.keys(value).length === 0) return null;
-  return createHash('sha256').update(JSON.stringify(canonical(value)), 'utf8').digest('hex').slice(0, 12);
+  return sha256Hex(JSON.stringify(canonical(value))).slice(0, 12);
 }
 
 export function jsonFile(value: unknown): string {

@@ -21,6 +21,7 @@ export {
   type UrlLocation,
 } from './formats.ts';
 export * from './diff/index.ts';
+export { sha256Hex } from './sha256.ts';
 export {
   SUBJECT_REQUESTS_PURPOSE_ID,
   SUBJECT_REQUEST_CLOSED_EVENT,

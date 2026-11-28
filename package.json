@@ -14,7 +14,7 @@
     "test:browser": "vitest run --maxWorkers=3 --minWorkers=1 .browser.test packages/server/test",
     "typecheck": "pnpm --filter './examples/*' --if-present run generate && pnpm -r exec tsc --noEmit",
     "check": "pnpm typecheck && pnpm test && pnpm build",
-    "generate": "pnpm --filter @consent-kit/guard generate",
+    "generate": "pnpm --filter @consent-kit/schema --filter @consent-kit/guard generate",
     "changeset": "changeset",
     "release:dry": "pnpm build && pnpm -r --filter './packages/*' publish --dry-run --no-git-checks",
     "release": "pnpm build && pnpm -r --filter './packages/*' publish --access public",

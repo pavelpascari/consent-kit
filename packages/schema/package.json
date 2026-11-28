@@ -52,10 +52,13 @@
     }
   },
   "scripts": {
-    "build": "tsup"
+    "build": "tsup",
+    "generate": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/generate-validator.ts"
   },
   "dependencies": {
-    "ajv": "^8.20.0",
     "yaml": "^2.9.0"
+  },
+  "devDependencies": {
+    "ajv": "^8.20.0"
   }
 }

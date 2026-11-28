@@ -1,5 +1,4 @@
-import { createHash } from 'node:crypto';
-import type { Registry } from '@consent-kit/schema';
+import { sha256Hex, type Registry } from '@consent-kit/schema';
 import { compareStrings, sortById, sortedUnique } from './internal.ts';
 
 export interface PolicySnapshot {
@@ -61,6 +60,6 @@ export function policySnapshot(registry: Registry): PolicySnapshot {
   const json = canonicalJson(normalised);
   return {
     policy: JSON.parse(json) as Registry,
-    hash: createHash('sha256').update(json, 'utf8').digest('hex'),
+    hash: sha256Hex(json),
   };
 }

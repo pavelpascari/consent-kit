@@ -6,12 +6,13 @@
  * through D1 itself. Nothing here talks to Cloudflare: every binding is local.
  */
 import { createHmac } from 'node:crypto';
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import { buildSync } from 'esbuild';
 import { chromium, type Browser } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -21,6 +22,9 @@ const root = (path: string) => fileURLToPath(new URL(`../../../${path}`, import.
 const EXAMPLE = root('examples/cloudflare-receipts');
 const CONFIG = join(EXAMPLE, 'wrangler.toml');
 const KEY = 'an example key, at least 32 bytes long, for tests only';
+// Asynchronous on purpose: a synchronous child process blocks the test worker's event loop,
+// and under load vitest's own messages to the worker then time out.
+const run = promisify(execFile);
 const QUIET = { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false', NO_COLOR: '1' };
 
 interface Manifest {
@@ -64,11 +68,11 @@ async function storedRows(): Promise<Row[]> {
 
 beforeAll(async () => {
   // The manifest the Worker imports, built from the static site's registry.
-  execFileSync(join(EXAMPLE, 'node_modules/.bin/consent-kit'), ['build', '--registry', '../static-site/privacy.registry.yaml', '--out', 'consent.gen'], { cwd: EXAMPLE, env: QUIET, stdio: 'pipe' });
+  await run(join(EXAMPLE, 'node_modules/.bin/consent-kit'), ['build', '--registry', '../static-site/privacy.registry.yaml', '--out', 'consent.gen'], { cwd: EXAMPLE, env: QUIET });
   manifest = JSON.parse(readFileSync(join(EXAMPLE, 'consent.gen/receipts.manifest.gen.json'), 'utf8')) as Manifest;
 
   persist = mkdtempSync(join(tmpdir(), 'consent-kit-d1-'));
-  execFileSync(join(EXAMPLE, 'node_modules/.bin/wrangler'), ['d1', 'migrations', 'apply', 'DB', '--local', '--persist-to', persist], { cwd: EXAMPLE, env: QUIET, stdio: 'pipe' });
+  await run(join(EXAMPLE, 'node_modules/.bin/wrangler'), ['d1', 'migrations', 'apply', 'DB', '--local', '--persist-to', persist], { cwd: EXAMPLE, env: QUIET });
 
   const port = await freePort();
   origin = `http://127.0.0.1:${port}`;

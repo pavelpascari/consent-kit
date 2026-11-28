@@ -50,6 +50,7 @@ export function changeKey(kind: ChangeKind, path: string): string {
  *   purpose `subject-requests` (`subjectRequestPurpose`), which takes part in the diff as a
  *   purpose of whichever side has the section, so a processor it names is attributed to it
  *   too. Its own fields are never diffed as a purpose's: the section's rules classify them.
+ *   An `imprint` change affects no purpose: the imprint describes no processing.
  *   Controller and other registry-wide changes affect
  *   every purpose. References to undeclared purposes are skipped:
  *   the validator rejects those registries.
@@ -169,6 +170,7 @@ const REGISTRY_KEYS = new Set([
   'csp',
   'receipts',
   'subjectRequests',
+  'imprint',
 ]);
 
 const CONTROLLER_KINDS: Readonly<Record<string, ChangeKind>> = {
@@ -215,6 +217,7 @@ function diffTopLevel(ctx: Context): void {
   diffCsp(ctx);
   diffReceipts(ctx);
   diffSubjectRequests(ctx);
+  diffImprint(ctx);
 
   diffUnknownKeys(ctx, 'registry.unclassified_changed', '', allPurposes, previous, next, REGISTRY_KEYS);
 }
@@ -312,6 +315,21 @@ function diffSubjectRequests(ctx: Context): void {
     diffUnknownKeys(ctx, 'subject_requests.unclassified_changed', `${path}.requesterEmail`, self, before.requesterEmail, after.requesterEmail, new Set(['processor']));
   }
   diffUnknownKeys(ctx, 'subject_requests.unclassified_changed', path, self, before, after, SUBJECT_REQUEST_KEYS);
+}
+
+/** The `imprint` section, field by field. Attributed to no purpose: the imprint describes no processing. */
+function diffImprint(ctx: Context): void {
+  const { emit } = ctx;
+  const before = ctx.previous.imprint;
+  const after = ctx.next.imprint;
+  if (deepEqual(before, after)) return;
+  if (before === undefined) return emit('imprint.added', 'imprint', [], undefined, after);
+  if (after === undefined) return emit('imprint.removed', 'imprint', [], before, undefined);
+  for (const key of unionKeys(before, after)) {
+    const was = field(before, key);
+    const is = field(after, key);
+    if (!deepEqual(was, is)) emit('imprint.changed', `imprint.${key}`, [], was, is);
+  }
 }
 
 /** The registry's purposes plus the built-in one its `subjectRequests` section adds. */

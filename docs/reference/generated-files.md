@@ -144,6 +144,7 @@ Written to `privacy-docs/` unless `--out` says otherwise. One set per registry l
 | `ropa.<locale>.md`, `ropa.<locale>.csv` | The record of processing activities (Art. 30 GDPR), one row per purpose. |
 | `processors.<locale>.md`, `processors.<locale>.json` | The list of processors and other recipients. |
 | `field-notices.<locale>.json` | The notice or consent-checkbox label for every field of every collection point. |
+| `imprint.<locale>.md` | The imprint ("Impressum", § 5 DDG). Only with `imprint`. |
 | `changelog-entry.<locale>.md`, `changelog-entry.<locale>.json` | "What changed", written only while the registry has unreleased changes. |
 
 Every Markdown document starts with a comment that names the document, locale, policy hash, revision, the hash of the phrase library, and hashes of the overrides and slots in use. While any phrase in it is unreviewed, the document carries a visible "Unreviewed draft" banner. Every document ends with the policy hash and revision. See the [documents reference](documents.md).

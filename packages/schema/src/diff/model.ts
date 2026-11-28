@@ -155,6 +155,13 @@ export const CHANGE_KINDS = {
   'subject_requests.requester_email_processor_changed': CONFIRM,
   'subject_requests.unclassified_changed': MATERIAL,
 
+  // The imprint (provider identification under § 5 DDG). Attributed to no purpose: it is not
+  // information about processing, so no notice changes and nobody is asked again.
+  'imprint.added': NOT_MATERIAL,
+  'imprint.removed': NOT_MATERIAL,
+  /** Any field of the section, `imprint.<field>`. */
+  'imprint.changed': NOT_MATERIAL,
+
   'purpose.added': MATERIAL,
   'purpose.removed': NOT_MATERIAL,
   'purpose.basis_changed': REVIEW,

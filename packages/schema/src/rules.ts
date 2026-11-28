@@ -10,6 +10,7 @@ import {
   locateUrl,
   pathCovers,
 } from './formats.ts';
+import { MIN_PHONE_DIGITS, PHONE_PATTERN, VAT_ID_PATTERN } from './imprint.ts';
 import { SUBJECT_REQUESTS_PURPOSE_ID, SUBJECT_REQUEST_TYPES } from './subject-requests.ts';
 import type { Artefact, LocalizedText, Registry } from './types.ts';
 import { durationEvent, parseDuration } from './diff/duration.ts';
@@ -521,6 +522,52 @@ export function checkSemanticRules(registry: Registry): ValidationError[] {
         `Purpose id "${SUBJECT_REQUESTS_PURPOSE_ID}" is the built-in purpose that subjectRequests adds to the documents. Rename this purpose, or remove it and let the built-in one describe the handling of requests.`,
       );
     });
+  }
+
+  // --- imprint ----------------------------------------------------------------
+  const imprint = registry.imprint;
+  if (imprint !== undefined) {
+    // A P.O. box is not an address an imprint may give, but nothing here can tell one apart.
+    if (controller.address === undefined) {
+      report(
+        'imprint/missing-controller-address',
+        '/controller',
+        'An imprint must give the postal address at which the provider is established (§ 5 (1) no. 1 DDG), and it is taken from the controller. Add "address: <street and number, postcode, city>" under controller. A P.O. box is not enough.',
+      );
+    }
+    if (controller.contact.length > MAX_EMAIL_LENGTH || !EMAIL_PATTERN.test(controller.contact)) {
+      report(
+        'imprint/contact-not-email',
+        '/controller/contact',
+        `controller.contact ${JSON.stringify(controller.contact)} is not an email address. An imprint must give one (§ 5 (1) no. 2 DDG), and it is taken from controller.contact: write the mailbox there, e.g. "hello@example.com".`,
+      );
+    }
+    if (imprint.phone !== undefined && (!PHONE_PATTERN.test(imprint.phone) || imprint.phone.replace(/[^0-9]/g, '').length < MIN_PHONE_DIGITS)) {
+      report(
+        'imprint/invalid-phone',
+        '/imprint/phone',
+        `imprint.phone ${JSON.stringify(imprint.phone)} is not a telephone number. Write it with the country code, using only digits, spaces, "+", "-", "/", "." and parentheses, e.g. "+49 30 1234567".`,
+      );
+    }
+    if (imprint.contactForm !== undefined) {
+      const location = locateUrl(imprint.contactForm);
+      const problem =
+        location.where === 'invalid' ? location.problem : location.where === 'remote' && !/^https?:$/.test(location.url.protocol) ? 'it is not an http(s) URL' : undefined;
+      if (problem !== undefined) {
+        report(
+          'imprint/invalid-contact-form',
+          '/imprint/contactForm',
+          `imprint.contactForm ${JSON.stringify(imprint.contactForm)} cannot be used: ${problem}. Write a site-relative path such as "/contact" or an https URL.`,
+        );
+      }
+    }
+    if (imprint.vatId !== undefined && !VAT_ID_PATTERN.test(imprint.vatId)) {
+      report(
+        'imprint/invalid-vat-id',
+        '/imprint/vatId',
+        `imprint.vatId ${JSON.stringify(imprint.vatId)} is not a VAT identification number. Write the two-letter country prefix and the number without spaces, e.g. "DE123456789".`,
+      );
+    }
   }
 
   // --- unreferenced processors ----------------------------------------------

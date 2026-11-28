@@ -94,6 +94,30 @@ describe('docs', () => {
     expect(stale.err).toContain('1 document out of date');
   });
 
+  it('writes, checks and lists the imprint only when the registry declares one', () => {
+    writeFileSync(join(dir, 'privacy.registry.yaml'), `${FIXTURE}\nimprint:\n  phone: "+49 30 1234567"\n`);
+    const { code, out } = cli(['docs']);
+    expect(code).toBe(0);
+    expect(out).toContain(`created  ${join('privacy-docs', 'imprint.de.md')}`);
+    expect(out).toContain(`created  ${join('privacy-docs', 'imprint.en.md')}`);
+    expect(out).toContain('18 written, 0 unchanged');
+    expect(read('privacy-docs/imprint.de.md')).toContain('# Impressum\n\n## Angaben gemäß § 5 DDG\n\n**Vacation Planner**');
+    expect(cli(['docs', '--check']).out).toContain('18 documents in privacy-docs are up to date');
+
+    writeFileSync(join(dir, 'privacy-docs/imprint.de.md'), 'edited by hand\n');
+    const stale = cli(['docs', '--check']);
+    expect(stale.code).toBe(1);
+    expect(stale.out).toContain(`stale  ${join('privacy-docs', 'imprint.de.md')}`);
+  });
+
+  it('refuses an imprint without the postal address it needs', () => {
+    writeFileSync(join(dir, 'privacy.registry.yaml'), `${FIXTURE.replace('  address: Beispielweg 12, 10115 Berlin, Germany\n', '')}\nimprint:\n  phone: "+49 30 1234567"\n`);
+    const { code, out, err } = cli(['docs']);
+    expect(code).toBe(1);
+    expect(out).toContain('imprint/missing-controller-address');
+    expect(err).toContain('docs refused: the check failed');
+  });
+
   it('honours --out and --registry', () => {
     writeFileSync(join(dir, 'other.yaml'), FIXTURE);
     expect(cli(['docs', '--registry', 'other.yaml', '--out', 'public/legal']).code).toBe(0);

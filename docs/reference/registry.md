@@ -38,6 +38,7 @@ Unknown fields are rejected everywhere (`schema/unknown-property`). A complete, 
 | `csp` | object | No | Deviations from the strict Content-Security-Policy. Absent: the strict policy, enforced. See [csp](#csp). |
 | `receipts` | object | Yes, once any purpose has `basis: consent` | Where the proof of each consent decision goes. See [receipts](#receipts). |
 | `subjectRequests` | object | No | Receiving access and erasure requests through a form on the site. Adds the built-in purpose `subject-requests`. See [subjectRequests](#subjectrequests). |
+| `imprint` | object | No | The provider identification (German "Impressum", § 5 DDG, § 18 (2) MStV). Its presence makes `docs` write `imprint.<locale>.md`. See [imprint](#imprint). |
 | `presets` | [Preset use](#presets)[] | No | Adopted provider presets. Expanded into `processors` and `artefacts` when the file is loaded. |
 
 ## Controller
@@ -56,8 +57,8 @@ controller:
 | Field | Type | Required | What it is for |
 | --- | --- | --- | --- |
 | `controller.name` | string | Yes | Printed as the controller in the privacy policy, and as the provider of first-party cookies in the banner's cookie table. |
-| `controller.contact` | string | Yes | Printed with the name. |
-| `controller.address` | string | No | Printed with the name and contact. Absent: an advisory gap. |
+| `controller.contact` | string | Yes | Printed with the name. With `imprint` it must be an email address (`imprint/contact-not-email`). |
+| `controller.address` | string | No; yes with `imprint` | Printed with the name and contact. Absent: an advisory gap. With `imprint` it is required (`imprint/missing-controller-address`). |
 | `controller.dpo` | `false`, or `{ name?, contact }` | Yes | The data protection officer (Art. 13(1)(b) GDPR). `false` states that none is designated. Leaving the field out is an error (`controller/dpo-not-stated`), because silence cannot be told from an oversight. `contact` is an email address, URL or postal address. |
 | `controller.supervisoryAuthority` | `{ name, url?, address? }` | Yes | Where complaints go (Art. 13(2)(d), Art. 77 GDPR). Missing: `controller/missing-supervisory-authority`. |
 | `controller.euRepresentative` | `{ name, contact, address? }` | No | The Art. 27 representative of a controller not established in the Union. Absent means not needed; the registry does not record where the controller is established, so the validator cannot demand it. |
@@ -307,6 +308,50 @@ subjectRequests:
 | `requesterEmail.processor` | processor id | No | Also email the requester a confirmation link, through this declared processor (`subject-requests/unknown-processor`). The processor becomes the recipient of the built-in purpose and counts as referenced. |
 
 With the section, `build` writes the request form, its page and `subject-requests.manifest.gen.json` (see [generated files](generated-files.md#subject-requestsmanifestgenjson)). The documents list the built-in purpose `subject-requests` ("Handling your data protection requests"). Its basis is `legal_obligation`, its data categories are `requester_email` and `request_details`, its data subjects are `requesters`, and its retention is `<retention>-after-subject-request-closed`. Its recipients are the `requesterEmail` processor or none. It is derived, not written into `purposes`, and no purpose may use its id while the section exists (`subject-requests/purpose-id-taken`). The registry has no site origin, so the validator cannot check that `notify` is on the site's domain.
+
+## imprint
+
+Optional. The provider identification a German website owes its visitors: § 5 DDG (the Digitale-Dienste-Gesetz, which replaced § 5 TMG in May 2024) and, for journalistic-editorial content, § 18 (2) MStV. With the section, `docs` writes `imprint.<locale>.md`; see the [documents reference](documents.md#imprint).
+
+The name, the postal address and the email address are not repeated here: they come from `controller.name`, `controller.address` and `controller.contact`. With the section, `controller.address` is required and `controller.contact` must be an email address. The address must be one where the provider can be served documents; a P.O. box is not enough, which the validator cannot check. For a sole trader, `controller.name` should be the owner's first and last name (a business name may follow it, as in "Jane Doe – Doe Design").
+
+```yaml
+imprint:
+  phone: "+49 30 1234567"
+  vatId: DE123456789
+```
+
+A company:
+
+```yaml
+imprint:
+  legalForm: GmbH
+  representedBy: [Erika Mustermann]
+  phone: "+49 30 1234567"
+  register:
+    type: commercial
+    court: Amtsgericht Charlottenburg
+    number: HRB 123456 B
+  vatId: DE123456789
+  editorialResponsible:
+    name: Erika Mustermann
+    address: Hauptstr. 1, 10115 Berlin
+```
+
+| Field | Type | Required | What it changes |
+| --- | --- | --- | --- |
+| `legalForm` | string | No | Printed under the name ("Rechtsform: GmbH"). Leave it out for a sole trader. |
+| `representedBy` | string[], at least one, unique | No | The persons authorised to represent a legal entity, such as its managing directors ("Vertreten durch"). Needed for a company; the validator cannot tell a company from a sole trader, so it does not demand it. |
+| `phone` | string | No | A telephone number, printed under the email address. Digits, spaces, `+`, `-`, `/`, `.` and parentheses, with at least 6 digits (`imprint/invalid-phone`). |
+| `contactForm` | an `http(s)` URL or a site-relative path | No | A contact form, printed under the email address (`imprint/invalid-contact-form`). |
+| `register` | `{ type, court, number }` | No | The register entry (§ 5 (1) no. 4 DDG). `type` is `commercial` (Handelsregister), `association` (Vereinsregister), `partnership` (Partnerschaftsregister) or `cooperative` (Genossenschaftsregister); `court` the register court; `number` the registration number. All three are required. |
+| `vatId` | string | No | The VAT identification number under § 27a UStG: a country prefix and 2 to 13 letters or digits, without spaces (`imprint/invalid-vat-id`). |
+| `businessId` | string | No | The business identification number (Wirtschafts-Identifikationsnummer) under § 139c AO. |
+| `editorialResponsible` | `{ name, address }` | No | The person responsible for journalistic-editorial content under § 18 (2) MStV, with their postal address. Only for a site with such content, such as a blog or a magazine. |
+
+§ 5 (1) no. 2 DDG asks for a fast, direct way of getting in touch besides the email address; the common reading is a second channel. Without `phone` or `contactForm` the documents report an advisory gap. A change anywhere in the section is `not_material` and affects no purpose: the imprint describes no processing (see [change classifications](change-classifications.md#imprint)).
+
+Not covered: the details of regulated professions (chamber, professional title, professional rules), the supervisory authority of an activity that needs an official licence, share capital, companies in liquidation, and the consumer dispute resolution statement (§ 36 VSBG). A provider to whom one of those applies adds it by hand, or waits for a later version.
 
 ## presets
 

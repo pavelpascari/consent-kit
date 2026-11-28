@@ -12,6 +12,7 @@ import {
 import { writeChangelogEntries, type ChangelogSource } from './changelog.ts';
 import { cookieTable } from './cookies.ts';
 import { compareStrings, sortKeys } from './internal.ts';
+import { imprint } from './imprint.ts';
 import { fieldNotices } from './notices.ts';
 import { checkOverrides } from './phrases/phrases.ts';
 import { privacyPolicy } from './policy.ts';
@@ -52,7 +53,8 @@ const DOCUMENTS: readonly DocumentId[] = ['privacy-policy', 'cookies', 'ropa', '
 
 /**
  * Writes every registry-derived document in every locale: privacy policy, cookie and storage
- * table, record of processing activities, processor list and field notices.
+ * table, record of processing activities, processor list and field notices, and the imprint
+ * when the registry declares `imprint`.
  *
  * Pure: the same registry and options always give the same files. Nothing here is legal advice;
  * the report says which texts no lawyer has reviewed and which information is missing.
@@ -75,7 +77,10 @@ export function generateDocuments(registry: Registry, options: DocumentOptions):
     });
   }
 
-  const { written, skipped } = resolveLocales(registry, options.locales, collector, options.changelog ? [...DOCUMENTS, 'changelog-entry'] : DOCUMENTS);
+  const documents: DocumentId[] = [...DOCUMENTS];
+  if (registry.imprint !== undefined) documents.push('imprint');
+  if (options.changelog) documents.push('changelog-entry');
+  const { written, skipped } = resolveLocales(registry, options.locales, collector, documents);
   for (const { locale, phraseLocale } of written) {
     const doc = (id: DocumentId) => createDoc(shared, id, locale, phraseLocale);
     const emit = (document: ReturnType<typeof doc>, outputs: Record<string, string>) => {
@@ -101,6 +106,11 @@ export function generateDocuments(registry: Registry, options: DocumentOptions):
 
     const notices = doc('field-notices');
     emit(notices, { [`field-notices.${locale}.json`]: fieldNotices(notices) });
+
+    if (registry.imprint !== undefined) {
+      const provider = doc('imprint');
+      emit(provider, { [`imprint.${locale}.md`]: imprint(provider, registry.imprint) });
+    }
   }
   if (options.changelog) Object.assign(files, writeChangelogEntries(shared, written, options.changelog).files);
 

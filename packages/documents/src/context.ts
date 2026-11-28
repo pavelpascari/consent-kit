@@ -15,7 +15,7 @@ import {
   type RejectedPhraseOverride,
 } from './phrases/phrases.ts';
 
-export type DocumentId = 'privacy-policy' | 'cookies' | 'ropa' | 'processors' | 'field-notices' | 'changelog-entry' | 'subject-requests';
+export type DocumentId = 'privacy-policy' | 'cookies' | 'ropa' | 'processors' | 'field-notices' | 'imprint' | 'changelog-entry' | 'subject-requests';
 
 /** A hand-written text per registry locale, or `false`: leave it out. */
 export type SlotValue = LocalizedText | false;
@@ -60,7 +60,9 @@ export interface Gap {
     | 'purpose_recipients_unknown'
     | 'processor_dpa_missing'
     | 'security_measures_missing'
-    | 'storage_lifetime_undeclared';
+    | 'storage_lifetime_undeclared'
+    /** `imprint` names no second way of getting in touch besides the email address. */
+    | 'imprint_second_contact_missing';
   /** `required`: the document is incomplete without it. `advisory`: it reads worse or may be incomplete. */
   severity: GapSeverity;
   /** The registry field that would close the gap, as a path: `controller.address`, `dataCategories.email`, `purposes.contact.processors`. */

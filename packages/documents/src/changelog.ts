@@ -57,6 +57,7 @@ type Topic =
   | 'security_policy_changed'
   | 'consent_records_changed'
   | 'subject_requests_changed'
+  | 'imprint_changed'
   | 'contacts_changed'
   | 'glossary_changed'
   | 'special_category_changed'
@@ -97,6 +98,9 @@ export const CHANGE_TOPICS: Readonly<Record<ChangeKind, Topic>> = {
   'subject_requests.requester_email_removed': 'subject_requests_changed',
   'subject_requests.requester_email_processor_changed': 'subject_requests_changed',
   'subject_requests.unclassified_changed': 'subject_requests_changed',
+  'imprint.added': 'imprint_changed',
+  'imprint.removed': 'imprint_changed',
+  'imprint.changed': 'imprint_changed',
   'controller.dpo_changed': 'contacts_changed',
   'controller.supervisory_authority_changed': 'contacts_changed',
   'controller.eu_representative_changed': 'contacts_changed',
@@ -256,6 +260,7 @@ const NO_SUFFIX: ReadonlySet<Topic> = new Set<Topic>([
   'security_policy_changed',
   'consent_records_changed',
   'subject_requests_changed',
+  'imprint_changed',
   'contacts_changed',
   'glossary_changed',
   'special_category_changed',

@@ -30,3 +30,4 @@ export {
   subjectRequestPurpose,
   type BuiltInPurpose,
 } from './subject-requests.ts';
+export { MIN_PHONE_DIGITS, PHONE_PATTERN, REGISTER_TYPES, VAT_ID_PATTERN } from './imprint.ts';

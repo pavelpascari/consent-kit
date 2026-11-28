@@ -1,5 +1,6 @@
 import type { Artefact, Registry } from '@consent-kit/schema';
 import { compareStrings, originOf } from './internal.ts';
+import { receiptOrigin } from './receipts.ts';
 
 /** The fetch directives the policy spells out, in header order. */
 export const CSP_FETCH_DIRECTIVES = [
@@ -114,7 +115,8 @@ function targetOf(artefact: Artefact): string | undefined {
  *  - `default-src 'none'`: whatever no directive below admits is refused.
  *  - Every fetch directive is spelled out as `'self'` plus the sorted origins of the
  *    artefacts declared for it: `script-src` (scripts), `style-src` (stylesheets),
- *    `font-src` (fonts), `img-src` (pixels), `connect-src` (endpoints), `frame-src`
+ *    `font-src` (fonts), `img-src` (pixels), `connect-src` (endpoints and the consent-receipt
+ *    endpoint), `frame-src`
  *    (iframes), `media-src` (media), and `worker-src` and `manifest-src`, which no
  *    artefact kind feeds. `'self'` is the deliberate baseline for all of them, including
  *    those with nothing declared: first-party files are never declared in the registry,
@@ -151,6 +153,10 @@ export function contentSecurityPolicy(registry: Registry, options: ContentSecuri
     origins.get(directive)?.add(origin);
     if (origin.startsWith('http:')) insecure.push(origin);
   }
+  // Consent receipts are POSTed from the page, so their endpoint is admitted whether or not an
+  // artefact also declares it (the validator requires one for a third party).
+  const receiptsTo = receiptOrigin(registry);
+  if (receiptsTo !== null) origins.get('connect-src')?.add(receiptsTo);
 
   const { noncePlaceholder } = options;
   if (noncePlaceholder !== undefined && !/^[A-Za-z0-9{}_.-]+$/.test(noncePlaceholder)) {

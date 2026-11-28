@@ -3,6 +3,7 @@ import { cookieConsentConfig, renderCookieConsentModule, type CookieConsentOptio
 import { contentSecurityPolicy, type ContentSecurityPolicyOptions } from './csp.ts';
 import { guardManifest } from './guard.ts';
 import { policySnapshot } from './policy.ts';
+import { receiptSettings } from './receipts.ts';
 import { renderRegistryModule } from './registry-module.ts';
 
 export interface CompileOptions extends CookieConsentOptions, ContentSecurityPolicyOptions {}
@@ -24,7 +25,7 @@ export function compile(registry: Registry, options: CompileOptions): Record<Out
   return {
     [OUTPUT_FILES.registryModule]: renderRegistryModule(registry),
     [OUTPUT_FILES.policy]: json({ hash, policy }),
-    [OUTPUT_FILES.cookieConsentModule]: renderCookieConsentModule(cookieConsentConfig(registry, options)),
+    [OUTPUT_FILES.cookieConsentModule]: renderCookieConsentModule(cookieConsentConfig(registry, options), { receipts: receiptSettings(registry, options) }),
     [OUTPUT_FILES.guardManifest]: json(guardManifest(registry)),
     [OUTPUT_FILES.csp]: json(contentSecurityPolicy(registry, options)),
   } as Record<OutputFileName, string>;

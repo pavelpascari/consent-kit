@@ -21,6 +21,7 @@ export {
   type CspFetchDirective,
 } from './csp.ts';
 export { renderRegistryModule } from './registry-module.ts';
+export { describeReceipts, receiptOrigin, receiptSettings, RECEIPTS_RUNTIME_MODULE, type ReceiptSettings } from './receipts.ts';
 export { consentScriptTag } from './script-tag.ts';
 export { consentEmbed, type ConsentEmbedOptions } from './embed.ts';
 export { compile, OUTPUT_FILES, type CompileOptions, type OutputFileName } from './compile.ts';

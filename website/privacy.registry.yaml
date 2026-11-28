@@ -1,7 +1,8 @@
 # The documentation site's own privacy registry: consent-kit used on its own website.
 #
 # The site sets no cookies and loads nothing from third parties. It keeps the colour
-# theme in the browser, and the sidebar's state for the tab. (Starlight also stores the
+# theme in the browser, and the sidebar's state for the tab. The home page frames the
+# demo app, which is the maintainers' own site on demo.consent-kit.com. (Starlight also stores the
 # choice in tabbed code examples; these docs have none, so it is not declared. Add a
 # starlight-synced-tabs__ storage entry if a page starts using <Tabs syncKey>.) Nothing asks for consent, so there is no banner
 # and no receipts section.
@@ -62,6 +63,17 @@ artefacts:
     purposes: [site-operation]
     description:
       en: Keeps the sidebar's open groups and scroll position while you move between pages.
+
+  # The home page shows the demo app in a frame. The demo is our own site on its own
+  # subdomain, served by Cloudflare like this one. Whatever it stores, it stores for
+  # demo.consent-kit.com and declares in its own registry; nothing is set on consent-kit.com.
+  - id: demo-embed
+    kind: iframe
+    src: https://demo.consent-kit.com
+    processor: cloudflare
+    purposes: [site-operation]
+    description:
+      en: Shows the consent-kit demo app, our own site at demo.consent-kit.com, in a frame on the home page. Opening the page loads the demo from Cloudflare, which receives your IP address. The demo asks for its own consent and stores its own choices for demo.consent-kit.com; it sets nothing on consent-kit.com.
 
 collectionPoints: []
 

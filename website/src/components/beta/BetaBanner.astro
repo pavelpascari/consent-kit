@@ -1,0 +1,9 @@
+---
+// Replaces Starlight's Banner component, which Starlight renders on every docs page above the content.
+// Pages that set their own `banner` frontmatter still show it, after the beta notice.
+import Default from '@astrojs/starlight/components/Banner.astro';
+import { BETA_NOTICE_HTML } from './notice';
+---
+
+<Fragment set:html={BETA_NOTICE_HTML} />
+<Default />

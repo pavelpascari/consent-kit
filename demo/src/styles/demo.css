@@ -1,0 +1,786 @@
+/* The demo's stylesheet. Served from the demo's own origin: the policy has style-src 'self' and nothing inline. */
+
+:root {
+  color-scheme: light;
+  --bg: #fbf8f3;
+  --surface: #ffffff;
+  --surface-2: #f3eee6;
+  --text: #22201c;
+  --muted: #5d5850;
+  --border: #ddd5c8;
+  --accent: #9c3d12;
+  --accent-text: #ffffff;
+  --focus: #1b5fc1;
+  /* Status colours. Red is for real problems only: undeclared, or against the visitor's choice. */
+  --ok: #17663a;
+  --ok-bg: #e5f4ea;
+  --problem: #a6200f;
+  --problem-bg: #fbe8e5;
+  /* Neutral: no decision yet, or off because the visitor said no. */
+  --neutral: #6b655c;
+  --neutral-bg: #ece7df;
+  /* The "deliberate mistake" label of step 3: a warning, not a problem. */
+  --warn: #7a4d00;
+  --inspector-bg: #f4f1ec;
+  --radius: 8px;
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* CookieConsent's palette, matched to the notebook. */
+  --cc-font-family: var(--font);
+  --cc-btn-primary-bg: var(--accent);
+  --cc-btn-primary-border-color: var(--accent);
+  --cc-btn-primary-hover-bg: #7d2f0c;
+  --cc-btn-primary-hover-border-color: #7d2f0c;
+  --cc-btn-secondary-bg: var(--accent);
+  --cc-btn-secondary-color: var(--accent-text);
+  --cc-btn-secondary-border-color: var(--accent);
+  --cc-btn-secondary-hover-bg: #7d2f0c;
+  --cc-btn-secondary-hover-color: var(--accent-text);
+  --cc-btn-secondary-hover-border-color: #7d2f0c;
+  --cc-toggle-on-bg: var(--accent);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #181715;
+  --surface: #23211e;
+  --surface-2: #2c2925;
+  --text: #f1ede6;
+  --muted: #b9b2a7;
+  --border: #423d36;
+  --accent: #f0a372;
+  --accent-text: #1b1206;
+  --focus: #8cb8ff;
+  --ok: #7fd69c;
+  --ok-bg: #173523;
+  --problem: #ff9c8f;
+  --problem-bg: #3d1b16;
+  --neutral: #a8a197;
+  --neutral-bg: #2e2b27;
+  --warn: #f2c46b;
+  --inspector-bg: #1f1d1a;
+  --cc-btn-primary-hover-bg: #f6bd97;
+  --cc-btn-primary-hover-border-color: #f6bd97;
+  --cc-btn-primary-color: var(--accent-text);
+  --cc-btn-secondary-hover-bg: #f6bd97;
+  --cc-btn-secondary-hover-border-color: #f6bd97;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.45 var(--font);
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+a {
+  color: var(--accent);
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* syncEmbeds hides the placeholder with the hidden attribute: no display rule may win over it. */
+[hidden] {
+  display: none !important;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------------ layout */
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* The guided path spans the page above the app and the inspector. */
+.guide {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 640px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr) minmax(17rem, 22rem);
+    grid-template-rows: auto minmax(0, 1fr);
+    height: 100vh;
+  }
+
+  .app,
+  .inspector {
+    overflow-y: auto;
+  }
+
+  .inspector {
+    border-left: 1px solid var(--border);
+  }
+}
+
+@media (min-width: 1100px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr) 28rem;
+  }
+
+  .app-header,
+  .app-main,
+  .app-footer {
+    width: min(100%, 44rem);
+    margin-inline: auto;
+  }
+
+  .steps,
+  .guide-result {
+    width: min(100%, 72rem);
+    margin-inline: auto;
+  }
+}
+
+@media (max-width: 639px) {
+  .inspector {
+    border-top: 1px solid var(--border);
+  }
+}
+
+/* ------------------------------------------------------------ guided path */
+
+.guide {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  flex: 1 1 9rem;
+  min-width: 0;
+}
+
+.step button {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  width: 100%;
+  height: 100%;
+  min-height: 2.6rem;
+  padding: 0.3rem 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text);
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: left;
+}
+
+.step button:hover {
+  border-color: var(--accent);
+}
+
+.step-num {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.45rem;
+  height: 1.45rem;
+  border: 2px solid var(--neutral);
+  border-radius: 50%;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.step[data-state='current'] button {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.step[data-state='current'] .step-num {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+/* Done: a check in place of the number. */
+.step[data-state='done'] .step-num {
+  border-color: var(--ok);
+  background: var(--ok);
+  color: var(--surface);
+  font-size: 0;
+}
+
+.step[data-state='done'] .step-num::after {
+  content: '✓';
+  font-size: 0.8rem;
+}
+
+.step[data-state='done'] .step-label {
+  color: var(--muted);
+}
+
+.step-mistake button {
+  border-style: dashed;
+}
+
+.step-tag {
+  display: block;
+  color: var(--warn);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.step-reset {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+
+.guide-result {
+  padding: 0.3rem 0.6rem;
+  border-left: 3px solid var(--neutral);
+  border-radius: 6px;
+  background: var(--neutral-bg);
+  line-height: 1.35;
+}
+
+.guide-result[data-tone='pending'] {
+  border-left-style: dashed;
+}
+
+.guide-result[data-tone='ok'] {
+  border-left-color: var(--ok);
+  background: var(--ok-bg);
+}
+
+.guide-result[data-tone='problem'] {
+  border-left-color: var(--problem);
+  background: var(--problem-bg);
+}
+
+/* Something the demo did not do (an injected CDN snippet, an extension): noticeable, not alarming. */
+.guide-environment {
+  padding: 0.25rem 0.6rem;
+  border: 1px dashed var(--warn);
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.guide-environment::before {
+  content: 'Note ';
+  color: var(--warn);
+  font-weight: 700;
+}
+
+.guide-result[data-tone='ok'] strong {
+  color: var(--ok);
+}
+
+.guide-result[data-tone='problem'] strong {
+  color: var(--problem);
+}
+
+/* --------------------------------------------------------------------- app */
+
+.app {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.app {
+  font-size: 13px;
+}
+
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5rem 0.75rem 0.2rem;
+}
+
+.app-header h1 {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.95rem;
+}
+
+.logo {
+  width: 0.85rem;
+  height: 1rem;
+  border-radius: 2px 5px 5px 2px;
+  background: var(--accent);
+  box-shadow: inset 3px 0 0 rgb(0 0 0 / 0.25);
+}
+
+.app-main {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.3rem 0.75rem 0.75rem;
+  flex: 1;
+  align-content: start;
+}
+
+
+.recipes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-bottom: 0.35rem;
+}
+
+.recipe {
+  min-height: 1.9rem;
+  padding: 0.15rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.recipe[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.recipe-card {
+  padding: 0.3rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+
+.video h2 {
+  font-size: 0.85rem;
+  margin-bottom: 0.3rem;
+}
+
+.video [data-ck-embed] {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 6;
+  min-height: 6.5rem;
+  max-height: 12rem;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+/* Written by syncEmbeds (@consent-kit/storage) once "media" is accepted. */
+.video [data-ck-embed] iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.embed-placeholder {
+  display: grid;
+  gap: 0.45rem;
+  align-content: center;
+  justify-items: start;
+  height: 100%;
+  padding: 0.6rem 0.75rem;
+}
+
+.embed-placeholder .primary {
+  min-height: 2rem;
+  padding: 0.2rem 0.7rem;
+}
+
+.app-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.4rem 0.75rem;
+  border-top: 1px solid var(--border);
+}
+
+.muted {
+  color: var(--muted);
+}
+
+/* ----------------------------------------------------------------- buttons */
+
+.primary,
+.ghost {
+  min-height: 2.25rem;
+  padding: 0.35rem 0.85rem;
+  border-radius: 6px;
+  border: 1px solid var(--accent);
+}
+
+.primary {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.ghost {
+  background: transparent;
+  color: var(--text);
+  border-color: var(--border);
+}
+
+.ghost:hover,
+.recipe:hover {
+  border-color: var(--accent);
+}
+
+.small {
+  min-height: 2rem;
+  padding: 0.2rem 0.6rem;
+  font-size: 0.9em;
+}
+
+.link {
+  padding: 0.25rem 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* --------------------------------------------------------------- inspector */
+
+.inspector {
+  display: grid;
+  align-content: start;
+  gap: 0.55rem;
+  padding: 0.55rem 0.75rem 0.8rem;
+  background: var(--inspector-bg);
+  font-size: 13px;
+}
+
+.inspector-head h2 {
+  font-size: 1rem;
+}
+
+.inspector-intro {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.inspector-intro code {
+  font: 0.92em var(--mono);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.7rem;
+  font-size: 12px;
+}
+
+.tone {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-weight: 600;
+}
+
+.tone::before,
+.line .verdict::before {
+  content: '';
+  flex: none;
+  width: 0.55rem;
+  height: 0.55rem;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* No decision yet: an empty ring, not a filled dot. */
+.tone-pending::before,
+.line.tone-pending .verdict::before {
+  background: transparent;
+}
+
+.panel summary {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.panel summary::-webkit-details-marker {
+  display: none;
+}
+
+/* A disclosure triangle of our own, so it lines up with the uppercase heading. */
+.panel summary::before {
+  content: '▸';
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.panel[open] summary::before {
+  content: '▾';
+}
+
+.panel[open] summary {
+  margin-bottom: 0.25rem;
+}
+
+.panel summary h3 {
+  margin-bottom: 0;
+}
+
+.panel-count {
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.panel-problems {
+  padding: 0 0.3rem;
+  border-radius: 4px;
+  background: var(--problem-bg);
+  color: var(--problem);
+}
+
+.panel h3 {
+  margin-bottom: 0.25rem;
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.lines {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.line {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: 0.5rem;
+  padding: 0.25rem 0.45rem;
+  border-radius: 6px;
+  border-left: 3px solid transparent;
+  background: var(--surface);
+}
+
+.line .verdict {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.line .subject {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.line .detail {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* The verdict says it all for consent, and for what is allowed (its registry entry is on the
+   subject row); the detail stays for screen readers. Problems keep their explanation. */
+.lines.compact .detail,
+.line.tone-ok .detail {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.line .count {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.artefact {
+  padding: 0 0.3rem;
+  border-radius: 4px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: 0.92em var(--mono);
+}
+
+.line.empty {
+  display: block;
+  color: var(--muted);
+  background: transparent;
+  padding-left: 0;
+}
+
+.tone-ok,
+.line.tone-ok .verdict {
+  color: var(--ok);
+}
+
+.tone-problem,
+.line.tone-problem .verdict {
+  color: var(--problem);
+}
+
+.tone-off,
+.tone-pending,
+.line.tone-off .verdict,
+.line.tone-pending .verdict {
+  color: var(--muted);
+}
+
+.line.tone-ok {
+  border-left-color: var(--ok);
+  background: var(--ok-bg);
+}
+
+.line.tone-problem {
+  border-left-color: var(--problem);
+  background: var(--problem-bg);
+}
+
+.line.tone-off,
+.line.tone-pending {
+  border-left-color: var(--neutral);
+  background: var(--neutral-bg);
+}
+
+.line.tone-pending {
+  border-left-style: dashed;
+}
+
+.line.tone-ok .detail,
+.line.tone-problem .detail {
+  color: var(--text);
+}
+
+/* The line a click just added: outlined, so the change is obvious even without motion. */
+.line.is-new {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+/* New lines fade in; nothing moves for visitors who asked for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .line {
+    animation: line-in 240ms ease-out;
+  }
+
+  .line.is-new {
+    animation:
+      line-in 240ms ease-out,
+      new-line 1.2s ease-in 2.5s forwards;
+  }
+
+  @keyframes new-line {
+    to {
+      outline-color: transparent;
+    }
+  }
+
+  @keyframes line-in {
+    from {
+      opacity: 0;
+      transform: translateY(-2px);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* ------------------------------------------------------- CookieConsent box */
+
+/* At the size the landing page embeds the demo, a smaller box (layout "box inline", set in
+   main.ts) that covers less of the app. Only sizes change: every button keeps the same
+   style, so "Reject all" stays exactly as prominent as "Accept all". */
+@media (min-width: 640px) {
+  #cc-main {
+    font-size: 15px;
+  }
+
+  #cc-main .cm--box {
+    max-width: 21rem;
+  }
+
+  #cc-main .cm__texts {
+    padding-top: 0.75rem;
+  }
+
+  #cc-main .cm__title,
+  #cc-main .cm__desc {
+    padding-inline: 0.9rem;
+  }
+
+  #cc-main .cm__desc {
+    padding-bottom: 0.6em;
+  }
+
+  #cc-main .cm__btns {
+    padding: 0.6rem 0.9rem 0.75rem;
+  }
+
+  #cc-main .cm__btn {
+    min-height: 36px;
+  }
+}

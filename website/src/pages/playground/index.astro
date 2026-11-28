@@ -1,0 +1,114 @@
+---
+// /playground/: edit a privacy.registry.yaml and watch everything consent-kit derives from it.
+// The build renders the default example (so the page is complete before any script runs); the
+// client (src/playground/) re-runs the same @consent-kit packages in the browser on every edit.
+// No inline scripts and no eval: the page runs under the site's strict CSP like every other page.
+import { BaseLayout } from 'astro-project-site/components';
+import rulesDoc from '../../../../docs/reference/validation-rules.md?raw';
+import { EXAMPLES } from '../../playground/examples';
+import { runPipeline } from '../../playground/pipeline';
+import { RULES_PAGE, renderPanels, ruleAnchorsFrom } from '../../playground/render';
+import '../../playground/playground.css';
+
+const [initial] = EXAMPLES;
+if (!initial) throw new Error('playground: no examples');
+const result = runPipeline(initial.yaml);
+// The default example is the page's promise; a registry that stopped validating must fail the build.
+if (!result.ok) throw new Error(`playground: the default example does not validate: ${result.errors.map((error) => `${error.line}: ${error.message}`).join('; ')}`);
+const anchors = ruleAnchorsFrom(rulesDoc);
+const panels = renderPanels(result, anchors);
+const lines = initial.yaml.split('\n').length;
+
+const sections = [
+  { id: 'problems', title: 'Problems', intro: 'What the validator says, with the line it is about. The structure is checked first; the rules about meaning run once it is sound.' },
+  { id: 'banner', title: 'Banner configuration', intro: 'The CookieConsent configuration consent-kit generates: one category per consent purpose, one service per third party.' },
+  { id: 'csp', title: 'Content-Security-Policy', intro: 'The header for your pages. Every origin in it comes from a declared artefact; anything looser is listed as a deviation.' },
+  { id: 'policy', title: 'Privacy policy draft', intro: 'Written from the file with consent-kit\'s phrase library, in the default locale.' },
+  { id: 'cookies', title: 'Cookie table', intro: 'Every cookie, storage entry, script, frame and endpoint, with its purpose and whether it needs consent.' },
+] as const;
+---
+
+<BaseLayout
+  title="Registry playground"
+  description="Registry playground: edit a privacy.registry.yaml declaration in your browser and see the validation and the generated outputs: the banner configuration, the Content-Security-Policy, a privacy policy draft and the cookie table."
+>
+  <div class="pg site-container" data-playground data-rule-anchors={JSON.stringify(anchors)}>
+    <header class="pg-intro">
+      <h1>Registry playground</h1>
+      <p class="pg-lead">
+        Edit a declaration and see the generated outputs. Change the <code>privacy.registry.yaml</code> below and
+        consent-kit validates it and writes the banner configuration, the Content-Security-Policy, a privacy policy
+        draft and the cookie table from it. It all runs in your browser; nothing you type leaves this page.
+      </p>
+      <div class="pg-examples" role="group" aria-labelledby="pg-examples-label">
+        <span id="pg-examples-label" class="pg-examples__label">Start from</span>
+        {
+          EXAMPLES.filter((example) => !example.mistakes).map((example, index) => (
+            <button type="button" class="pg-example" data-example={example.id} aria-pressed={index === 0 ? 'true' : 'false'} title={example.summary}>
+              {example.label}
+            </button>
+          ))
+        }
+        {
+          EXAMPLES.filter((example) => example.mistakes).map((example) => (
+            <span class="pg-examples__mistakes">
+              <button type="button" class="pg-example pg-example--mistakes" data-example={example.id} aria-pressed="false" aria-describedby={`pg-example-${example.id}-summary`}>
+                {example.label}
+              </button>
+              <span id={`pg-example-${example.id}-summary`} class="pg-examples__summary">{example.summary}</span>
+            </span>
+          ))
+        }
+      </div>
+    </header>
+
+    <div class="pg-layout">
+      <div class="pg-editor-column">
+        <label for="pg-editor" class="pg-editor__label">privacy.registry.yaml</label>
+        <p id="pg-editor-hint" class="pg-editor__hint">
+          Results update as you type. <a href="/docs/manual/reference/registry/">Registry reference</a>
+        </p>
+        <div class="pg-editor">
+          <pre class="pg-gutter" data-gutter aria-hidden="true">{Array.from({ length: lines }, (_, index) => `${index + 1}\n`).join('')}</pre>
+          <textarea
+            id="pg-editor"
+            class="pg-textarea"
+            data-editor
+            spellcheck="false"
+            autocapitalize="off"
+            autocomplete="off"
+            wrap="off"
+            aria-describedby="pg-editor-hint pg-status">{initial.yaml}</textarea>
+        </div>
+        <noscript><p class="pg-note">The live update needs JavaScript. Below is what consent-kit derives from the example as shown.</p></noscript>
+      </div>
+
+      <div class="pg-results">
+        <div id="pg-status" role="status" aria-live="polite" data-panel="status" set:html={panels.status} />
+        <nav class="pg-toc" aria-label="Results">
+          <ul>
+            {sections.map((section) => <li><a href={`#pg-${section.id}`}>{section.title}</a></li>)}
+          </ul>
+        </nav>
+        {
+          sections.map((section) => (
+            <section class="pg-panel" id={`pg-${section.id}`} aria-labelledby={`pg-${section.id}-title`}>
+              <h2 id={`pg-${section.id}-title`}>{section.title}</h2>
+              <p class="pg-panel__intro">
+                {section.intro}
+                {section.id === 'problems' && (
+                  <>
+                    {' '}
+                    <a href={RULES_PAGE}>Every rule</a>
+                  </>
+                )}
+              </p>
+              <div class="pg-panel__body" data-panel={section.id} set:html={panels[section.id]} />
+            </section>
+          ))
+        }
+      </div>
+    </div>
+  </div>
+  <script src="../../playground/loader.ts"></script>
+</BaseLayout>

@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { sha256Hex } from '@consent-kit/schema';
 import { PHRASES, type PhraseDefinition } from './library.ts';
 import { PHRASE_REVIEWS } from './reviews.ts';
 
@@ -100,17 +100,17 @@ export function placeholdersOf(text: string): string[] {
 
 /** Lowercase hex SHA-256 of a phrase text (NFC-normalised). What a review is pinned to. */
 export function phraseContentHash(text: string): string {
-  return createHash('sha256').update(text.normalize('NFC'), 'utf8').digest('hex');
+  return sha256Hex(text.normalize('NFC'));
 }
 
 /** One hash over every id and text in the library: changes whenever any phrase changes. */
 export function phraseLibraryHash(): string {
-  const hash = createHash('sha256');
+  let text = '';
   for (const id of [...PHRASE_IDS].sort(compareStrings)) {
-    hash.update(id).update('\0');
-    for (const locale of PHRASE_LOCALES) hash.update(PHRASES[id][locale].normalize('NFC'), 'utf8').update('\0');
+    text += `${id}\0`;
+    for (const locale of PHRASE_LOCALES) text += `${PHRASES[id][locale].normalize('NFC')}\0`;
   }
-  return hash.digest('hex');
+  return sha256Hex(text);
 }
 
 /**

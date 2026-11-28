@@ -1,0 +1,33 @@
+{
+  "name": "consent-kit-demo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The live consent-kit demo on https://demo.consent-kit.com: a fake recipe notebook whose banner really controls what it loads, with an inspector.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.6"
+  },
+  "scripts": {
+    "check": "consent-kit check",
+    "build": "consent-kit check && node scripts/build.mjs",
+    "build:dev": "node scripts/build.mjs --target dev",
+    "dev": "node scripts/build.mjs --target dev && wrangler dev --env dev --port 8788",
+    "audit": "node scripts/audit.mjs",
+    "check:live": "node scripts/check-live.mjs",
+    "test": "node --test --experimental-strip-types --disable-warning=ExperimentalWarning \"test/*.test.ts\"",
+    "typecheck": "node scripts/build.mjs --target dev > /dev/null && tsc --noEmit",
+    "deploy": "npm run build && wrangler deploy --env=\"\""
+  },
+  "dependencies": {
+    "@consent-kit/storage": "^0.1.0",
+    "vanilla-cookieconsent": "^3.3.0"
+  },
+  "devDependencies": {
+    "@consent-kit/audit": "^0.1.0",
+    "@consent-kit/cli": "^0.1.0",
+    "esbuild": "^0.28.2",
+    "playwright": "^1.65.1",
+    "typescript": "^6.0.3",
+    "wrangler": "^4.169.0"
+  }
+}

@@ -1,0 +1,284 @@
+---
+// The home page. Replaces the template's built-in landing page (astro-project-site: "Your own pages").
+// Copy rules: plain, second person, only facts from docs/; never "compliant"; documents are drafts.
+// Order: hero (with the live demo), the audit's proof, how it works, adding it to an existing app, this site's
+// own evidence, additional capabilities, what the checks verify, getting started.
+import { BaseLayout, InstallCommand, Section } from 'astro-project-site/components';
+import config from 'astro-project-site/config';
+import DemoEmbed from '../components/landing/DemoEmbed.astro';
+import PipelineDiagram from '../components/landing/PipelineDiagram.astro';
+import AuditTerminal from '../components/landing/AuditTerminal.astro';
+import AuditFinding from '../components/landing/AuditFinding.astro';
+import '../components/landing/landing.css';
+
+const REPO = config.repo;
+const REGISTRY_URL = `${REPO}/blob/main/website/privacy.registry.yaml`;
+const AUDIT_SCRIPT_URL = `${REPO}/blob/main/website/package.json`;
+const CI_RUNS_URL = `${REPO}/actions/workflows/site.yml?query=branch%3Amain`;
+const TUTORIAL = '/docs/manual/getting-started/';
+const PLAYGROUND = '/playground/';
+const EXISTING_APP_GUIDE = '/docs/manual/guides/add-to-an-existing-app/';
+const install = config.install ?? 'npm install --save-dev @consent-kit/cli';
+
+const integration = [
+  { part: 'Build', what: 'Generate files from the registry.', code: 'consent-kit build && consent-kit docs' },
+  { part: 'Browser', what: 'Load the generated consent config, guard and storage facade.' },
+  { part: 'Hosting', what: 'Serve the generated policy and Content-Security-Policy header.' },
+  { part: 'CI', what: 'Run the browser audit against the app.', code: 'consent-kit audit <url>' },
+];
+
+const capabilities = [
+  {
+    title: 'Consent receipts',
+    body: 'Keep a record of each banner decision, naming the policy and the purpose versions it was made on.',
+    href: '/docs/manual/concepts/receipts/',
+    link: 'Consent receipts',
+  },
+  {
+    title: 'Generated records',
+    body: 'Get the record of processing activities and the processor list from the registry, as drafts.',
+    href: '/docs/manual/concepts/documents-and-phrase-review/',
+    link: 'Documents and phrase review',
+  },
+  {
+    title: 'Data subject requests',
+    body: 'Receive access and erasure requests on your own domain, with a record and a deadline reminder.',
+    href: '/docs/manual/concepts/subject-requests/',
+    link: 'Data subject requests',
+  },
+];
+
+const establishes = [
+  'The generated files share one registry, so they describe the same declarations.',
+  'On pages served with the generated policy, the browser blocks loads from origins the registry does not declare. Any loosening is listed as a deviation.',
+  'On the pages the audit ran, the site did nothing undeclared and nothing consent-bound before consent.',
+];
+const doesNot = [
+  'That your registry is complete or true. It knows what you declared.',
+  'That your lawful bases hold, or that your consent is valid in law.',
+  'That your documents are sufficient. They are drafts until someone qualified reviews them.',
+  'Anything about your servers, logs or what your processors do.',
+];
+
+const steps = [
+  { title: 'Install the CLI', body: 'Node.js 22 or newer.', code: install },
+  { title: 'Write privacy.registry.yaml', body: 'Every cookie, storage key, script, iframe and endpoint, with its purpose and lawful basis.', code: 'npx consent-kit check' },
+  { title: 'Generate the rest', body: 'Banner configuration, CSP, guard, storage module, then the documents.', code: 'npx consent-kit build && npx consent-kit docs' },
+  { title: 'Audit the running site', body: 'In Chromium, locally and in CI. Install @consent-kit/audit first: it brings Playwright.', code: 'npx consent-kit audit http://localhost:4173' },
+];
+---
+
+<BaseLayout description="Declare cookies, browser storage and third-party resources in one YAML file. consent-kit generates consent settings and privacy-policy drafts from it, then audits the running site in Chromium to catch unexpected behaviour.">
+  <div class="ck">
+    <section class="ck-hero" aria-labelledby="hero-title">
+      <div class="site-container ck-hero__inner">
+        <div class="ck-hero__heading">
+          <p class="ck-eyebrow">Open-source privacy tooling for web developers</p>
+          <h1 id="hero-title" class="ck-hero__title">
+            Your privacy policy says one thing. <span class="ck-hero__question">Does your app do the same?</span>
+          </h1>
+        </div>
+        <div class="ck-hero__copy">
+          <p class="ck-hero__lead">
+            Declare cookies, browser storage, and third-party resources in one YAML file. Generate consent settings and
+            privacy-policy drafts, then audit the running site in Chromium to catch unexpected behavior.
+          </p>
+          <p class="ck-hero__ci"><span class="ck-hero__ci-mark" aria-hidden="true">✓</span> Runs in CI on every deploy, and fails when the site does something the registry does not declare.</p>
+          <InstallCommand command={install} />
+          <div class="ck-actions">
+            <a class="site-btn site-btn--primary" href={TUTORIAL}>Get started</a>
+            <a class="site-btn" href={PLAYGROUND}>Explore the registry</a>
+          </div>
+          <p class="ck-hero__existing">Already have an app? <a href={EXISTING_APP_GUIDE}>Follow the integration guide</a>.</p>
+          <p class="ck-hero__note">Open source, MIT. No hosted service, no account, nothing sent to us.</p>
+        </div>
+        <div class="ck-hero__demo">
+          <DemoEmbed />
+        </div>
+      </div>
+    </section>
+
+    <Section
+      id="audit"
+      class="ck-proof"
+      title="What the audit catches"
+      intro="Privacy drifts in three places: a tag pasted into the page, a storage key a new feature writes, a policy written once at launch. Here is the first, as the audit reports it."
+    >
+      <AuditFinding />
+      <details class="ck-proof__details">
+        <summary>Show the full audit output</summary>
+        <AuditTerminal />
+      </details>
+      <p class="ck-proof__more"><a href="/docs/manual/guides/run-the-audit-in-ci/">Run the audit in CI</a></p>
+    </Section>
+
+    <Section
+      id="how-it-works"
+      title="How it works"
+      intro="You write privacy.registry.yaml: what the app stores and loads, why, and on what lawful basis. consent-kit build and consent-kit docs generate the rest from it, and consent-kit audit checks what the running site does against it."
+    >
+      <PipelineDiagram />
+      <p class="ck-more"><a href="/docs/manual/concepts/registry-model/">How the registry is built up</a></p>
+    </Section>
+
+    <Section
+      id="existing-app"
+      tone="surface"
+      title="Add it to an existing app"
+      intro="consent-kit does not take over your stack. Each part of the application gets one piece, and you can wire them in one at a time."
+    >
+      <div class="ck-table-wrap">
+        <table class="ck-table">
+          <thead>
+            <tr>
+              <th scope="col">Part of the application</th>
+              <th scope="col">What you integrate</th>
+            </tr>
+          </thead>
+          <tbody>
+            {
+              integration.map((row) => (
+                <tr>
+                  <th scope="row">{row.part}</th>
+                  <td>
+                    {row.what}
+                    {row.code && (
+                      <>
+                        {' '}
+                        <code>{row.code}</code>
+                      </>
+                    )}
+                  </td>
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+      </div>
+      <p class="ck-existing__compat">
+        <strong>Compatibility:</strong> the consent banner is CookieConsent v3, configured from the registry. It
+        replaces the banner you have now, and choices visitors made in that banner are not carried over. Everything
+        before the banner works without it.
+      </p>
+      <p class="ck-existing__path">
+        Each stage works without the ones after it: start with the registry and the generated documents, add the
+        Content-Security-Policy header, then the banner, storage facade and guard where something needs consent, and
+        the audit in CI.
+      </p>
+      <p class="ck-more"><a href={EXISTING_APP_GUIDE}>Read the guide</a></p>
+    </Section>
+
+    <Section id="this-site" title="You might not need a banner. This site has none.">
+      <div class="ck-split ck-split--even">
+        <div class="ck-split__text">
+          <p>
+            A banner is for things that need consent. If nothing in your registry is based on consent, consent-kit
+            generates no banner, and the audit fails if one appears anyway.
+          </p>
+          <p>
+            consent-kit.com is that case. It keeps your colour theme in localStorage and the sidebar's state for the tab,
+            and it frames the demo from our own subdomain. Its registry is public, and every deploy is audited against it.
+          </p>
+          <p>
+            Whether a purpose may go without consent is a legal question. consent-kit enforces the basis you choose; it
+            does not judge the choice.
+          </p>
+          <ul class="ck-links" role="list">
+            <li><a href={REGISTRY_URL}>Read this site's registry on GitHub</a></li>
+            <li><a href={CI_RUNS_URL}>See the CI runs that build and audit this site</a></li>
+          </ul>
+          <p class="ck-links__secondary">
+            The audit's configuration is the <code>audit</code> script in <a href={AUDIT_SCRIPT_URL}>website/package.json</a>.
+          </p>
+        </div>
+        <figure class="ck-file">
+          <figcaption class="ck-file__name">website/privacy.registry.yaml <span class="ck-file__cut">excerpt</span></figcaption>
+          <pre class="ck-file__body"><code><span class="ck-y-k">purposes:</span>
+  - <span class="ck-y-k">id:</span> site-operation
+    <span class="ck-y-k">basis:</span> <span class="ck-y-v">legitimate_interest</span>
+    <span class="ck-y-k">retention:</span> 30d
+
+<span class="ck-y-k">artefacts:</span>
+  - <span class="ck-y-k">id:</span> theme
+    <span class="ck-y-k">kind:</span> storage
+    <span class="ck-y-k">area:</span> local
+    <span class="ck-y-k">key:</span> <span class="ck-y-v">starlight-theme</span>
+    <span class="ck-y-k">purposes:</span> [site-operation]
+    <span class="ck-y-k">description:</span>
+      <span class="ck-y-k">en:</span> Remembers whether you chose the light,
+        the dark or the automatic theme.</code></pre>
+        </figure>
+      </div>
+    </Section>
+
+    <Section
+      id="capabilities"
+      tone="surface"
+      title="Additional capabilities"
+      intro="The core workflow is declare, generate, verify. These parts are optional: add them when your app needs them."
+    >
+      <ul class="ck-cards ck-cards--extra" role="list">
+        {
+          capabilities.map((c) => (
+            <li class="ck-card">
+              <h3>{c.title}</h3>
+              <p>{c.body}</p>
+              <a href={c.href}>{c.link}</a>
+            </li>
+          ))
+        }
+      </ul>
+    </Section>
+
+    <Section
+      id="scope"
+      title="What the checks verify"
+      intro="consent-kit is a tool. It does not make your app compliant with the GDPR, the ePrivacy Directive or any other law. Here is what its checks can show, and what they cannot."
+    >
+      <div class="ck-scope">
+        <p class="ck-scope__badge">Not legal advice</p>
+        <div class="ck-limits">
+          <div class="ck-limits__col">
+            <h3>What they establish</h3>
+            <ul role="list" class="ck-limits__list ck-limits__list--yes">
+              {establishes.map((e) => <li>{e}</li>)}
+            </ul>
+          </div>
+          <div class="ck-limits__col">
+            <h3>What they do not</h3>
+            <ul role="list" class="ck-limits__list ck-limits__list--no">
+              {doesNot.map((e) => <li>{e}</li>)}
+            </ul>
+          </div>
+        </div>
+      </div>
+      <p class="ck-more"><a href="/docs/manual/faq/">FAQ and compliance notes, with the condition each statement depends on</a></p>
+    </Section>
+
+    <Section
+      id="get-started"
+      tone="surface"
+      title="Get started"
+      intro="The tutorial takes about half an hour. It takes a small static site from an empty folder to a passing browser audit and a first release. Everything runs on your machine."
+    >
+      <ol class="ck-steps" role="list">
+        {
+          steps.map((s, i) => (
+            <li class="ck-step">
+              <span class="ck-step__n" aria-hidden="true">{i + 1}</span>
+              <div class="ck-step__text">
+                <h3>{s.title}</h3>
+                <p>{s.body}</p>
+                <pre class="ck-step__code"><code><span class="ck-t-prompt" aria-hidden="true">$ </span>{s.code}</code></pre>
+              </div>
+            </li>
+          ))
+        }
+      </ol>
+      <div class="ck-actions ck-actions--end">
+        <a class="site-btn site-btn--primary" href={TUTORIAL}>Start the tutorial</a>
+        <a class="site-btn" href="/docs/manual/">Browse the documentation</a>
+      </div>
+    </Section>
+  </div>
+</BaseLayout>

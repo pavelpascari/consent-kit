@@ -1,0 +1,36 @@
+---
+// A real `consent-kit audit` report (audit-stray-tag.txt), shown as a terminal. The report is the CLI's output
+// for this site's registry against a page with one stray analytics tag; only the lines marked "…" are cut.
+import transcript from './audit-stray-tag.txt?raw';
+
+type Part = { text: string; cls?: string };
+const STATUS = /^(PASS|FAIL|WARN|SKIP)(\s+)(.*)$/;
+
+function line(raw: string): Part[] {
+  if (raw.startsWith('$ ')) return [{ text: '$ ', cls: 'prompt' }, { text: raw.slice(2), cls: 'cmd' }];
+  if (raw.startsWith('…')) return [{ text: raw, cls: 'cut' }];
+  if (raw.startsWith('Audit FAILED')) return [{ text: raw, cls: 'fail' }];
+  const status = STATUS.exec(raw);
+  if (status) return [{ text: status[1], cls: status[1].toLowerCase() }, { text: status[2] + status[3] }];
+  const error = /^(\s+)(error)(\s.*)$/.exec(raw);
+  if (error) return [{ text: error[1] }, { text: error[2], cls: 'fail' }, { text: error[3] }];
+  if (/^\s{17}/.test(raw)) return [{ text: raw, cls: 'entry' }];
+  return [{ text: raw }];
+}
+const lines = transcript.trimEnd().split('\n').map(line);
+---
+
+<figure class="ck-term-figure">
+<div class="ck-term">
+  <div class="ck-term__bar" aria-hidden="true">
+    <span class="ck-demo__dots"><span></span><span></span><span></span></span>
+    <span class="ck-term__title">consent-kit audit</span>
+  </div>
+  <pre class="ck-term__body"><code>{
+    lines.map((parts, i) => (
+      <>{i > 0 && '\n'}{parts.map((p) => (p.cls ? <span class={`ck-t-${p.cls}`}>{p.text}</span> : p.text))}</>
+    ))
+  }</code></pre>
+</div>
+<figcaption class="ck-term__caption">Real output of <code>consent-kit audit</code> with this site's registry, against a page carrying one stray analytics tag. The line marked … stands for the lines cut.</figcaption>
+</figure>

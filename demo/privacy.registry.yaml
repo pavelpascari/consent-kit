@@ -1,0 +1,170 @@
+# The privacy registry of the live demo on https://demo.consent-kit.com, the only
+# hand-written privacy file of the demo. Everything the banner, the policy, the guard
+# and the storage facade do is generated from it.
+#
+# The demo is a fake recipe notebook. Nothing is collected: the two "vendors" below
+# are fictional and are served by this same Worker under a second hostname,
+# https://vendor.consent-kit.com, so that the browser, the Content-Security-Policy
+# and the guard treat them as a real third party. The beacon endpoint answers 204
+# and stores nothing.
+#
+# As committed, the file describes production. `npm run build` (scripts/build.mjs)
+# compiles a copy with the vendor origin and the frame-ancestors sources of local
+# development when it is run with `--target dev`; see README.md.
+version: 1
+
+# Fictional controller: the demo collects nothing. The values are example values.
+controller:
+  name: consent-kit demo (recipe notebook)
+  contact: demo@consent-kit.example
+  dpo: false
+  supervisoryAuthority:
+    name: Example Data Protection Authority
+    url: https://dpa.example/complaints
+
+locales: [en]
+defaultLocale: en
+
+purposes:
+  - id: essential
+    version: 1
+    basis: legitimate_interest
+    title:
+      en: Essential
+    description:
+      en: Remembers your privacy choices and your colour theme in this browser.
+    dataCategories: [consent_choices, display_preferences]
+    retention: 182d
+    legitimateInterest:
+      en: Honouring your privacy choices and showing the notebook in the theme you picked.
+    automatedDecisionMaking: false
+    dataSubjects: [visitors]
+    processors: []
+
+  - id: analytics
+    version: 1
+    basis: consent
+    default: denied
+    title:
+      en: Recipe statistics
+    description:
+      en: Loads the Acme Stats script, which sets a visitor id cookie, remembers the last recipe you opened and sends a beacon to Acme Stats for each recipe you open.
+    dataCategories: [usage_events, visitor_id]
+    retention: 30d
+    automatedDecisionMaking: false
+    dataSubjects: [visitors]
+
+  - id: media
+    version: 1
+    basis: consent
+    default: denied
+    title:
+      en: Embedded cooking video
+    description:
+      en: Loads the cooking video player from Acme Video, which then receives your IP address.
+    dataCategories: [ip_address]
+    retention: session
+    automatedDecisionMaking: false
+    dataSubjects: [visitors]
+
+processors:
+  - id: acme-stats
+    name: Acme Stats
+    legalEntity: Acme Stats (fictional vendor of the consent-kit demo)
+    country: DE
+  - id: acme-video
+    name: Acme Video
+    legalEntity: Acme Video (fictional vendor of the consent-kit demo)
+    country: DE
+
+artefacts:
+  - id: cc_cookie
+    kind: cookie
+    name: cc_cookie
+    duration: 182d
+    sameSite: Lax
+    purposes: [essential]
+    description:
+      en: Stores your privacy choices.
+
+  - id: theme
+    kind: storage
+    area: local
+    key: theme
+    duration: persistent
+    purposes: [essential]
+    description:
+      en: Remembers whether you chose the light or the dark theme.
+
+  # The demo's own files (CookieConsent, app.js, the stylesheets) are not declared:
+  # the guard allows same-origin scripts and the policy allows 'self'.
+
+  - id: stats_script
+    kind: script
+    src: https://vendor.consent-kit.com/stats.js
+    processor: acme-stats
+    purposes: [analytics]
+
+  - id: stats_id
+    kind: cookie
+    name: _stats_id
+    duration: 30d
+    sameSite: Lax
+    processor: acme-stats
+    purposes: [analytics]
+    description:
+      en: Random visitor id that Acme Stats uses to count returning visitors.
+
+  - id: stats_last_recipe
+    kind: storage
+    area: local
+    key: stats_last_recipe
+    duration: 30d
+    processor: acme-stats
+    purposes: [analytics]
+    description:
+      en: The last recipe you opened, kept by Acme Stats.
+
+  - id: stats_beacon
+    kind: endpoint
+    url: https://vendor.consent-kit.com/collect
+    processor: acme-stats
+    purposes: [analytics]
+
+  - id: video_player
+    kind: iframe
+    src: https://vendor.consent-kit.com/player
+    processor: acme-video
+    purposes: [media]
+
+collectionPoints: []
+
+dataCategories:
+  consent_choices: { title: { en: Your privacy choices } }
+  display_preferences: { title: { en: Display preferences } }
+  usage_events: { title: { en: Recipes opened } }
+  visitor_id: { title: { en: Visitor id } }
+  ip_address: { title: { en: IP address } }
+
+dataSubjectCategories:
+  visitors: { title: { en: Visitors of the demo } }
+
+securityMeasures:
+  en: The demo is static. Its fictional vendor endpoint answers without storing anything.
+
+# Nothing is kept on the server, so there is nowhere honest to send receipts to.
+receipts:
+  optOut:
+    reason: Demonstration site. Decisions are not kept; the fictional vendor stores nothing.
+
+csp:
+  allow:
+    # The landing page embeds the demo in an iframe. frame-ancestors is 'none' by
+    # default; this admits exactly the landing page's origin. A dev build
+    # (scripts/build.mjs --target dev) adds the local origins of the website.
+    - directive: frame-ancestors
+      # The site's preview deploys (pr-<n>-consent-kit.<subdomain>.workers.dev) frame it too.
+      # CSP wildcards cover only a whole leading label, so the account's workers.dev subdomain
+      # is admitted as a whole: those are all our own Workers, and the demo collects nothing.
+      sources: [https://consent-kit.com, "https://*.pascaripavel.workers.dev"]
+      reason: The landing page https://consent-kit.com, and its preview deploys on workers.dev, embed this demo in an iframe.

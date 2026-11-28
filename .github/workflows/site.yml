@@ -6,7 +6,8 @@
 #
 # Modelled on astro-project-site's reusable deploy.yml, which cannot be used as it is: it deploys production
 # only for tags, and builds with plain `astro build`, which skips consent-kit (the registry check and the
-# Content-Security-Policy that scripts/csp.mjs writes into dist/_headers).
+# Content-Security-Policy that scripts/csp.mjs writes into dist/_headers). The site uses the published
+# @consent-kit packages from npm, so it does not need the monorepo built.
 #
 # Security model (as in deploy.yml):
 #   - build runs the project's code with a read-only token and no secrets.
@@ -43,20 +44,12 @@ jobs:
         with:
           persist-credentials: false
 
-      # The site needs Node >= 22.23 (astro-project-site); the monorepo builds on it too.
+      # The site needs Node >= 22.23 (astro-project-site).
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24'
 
-      # The site imports @consent-kit/cli built from this commit, not the npm release.
-      - name: Install the monorepo
-        run: |
-          corepack enable
-          pnpm install --frozen-lockfile
-
-      - name: Build the packages
-        run: pnpm build
-
+      # The site uses the published @consent-kit/cli and @consent-kit/audit, pinned by its lockfile.
       - name: Install the site
         working-directory: website
         run: npm ci
@@ -70,12 +63,10 @@ jobs:
       - name: Audit the site
         working-directory: website
         run: |
-          pnpm --dir .. --filter @consent-kit/audit exec playwright install --with-deps chromium
+          npx --no-install playwright install --with-deps chromium
           npx --no-install wrangler dev --local --port 8787 > "$RUNNER_TEMP/wrangler.log" 2>&1 &
           for _ in $(seq 1 60); do curl -fsS -o /dev/null http://localhost:8787/ && break; sleep 2; done
-          node ../packages/cli/dist/bin.js audit http://localhost:8787 \
-            --page / --page /docs/ --page /docs/manual/ --page /docs/manual/getting-started/ \
-            --page /docs/manual/concepts/runtime-consent-flow/ --page /docs/manual/reference/registry/ --page /blog/
+          npm run audit
 
       - name: Decide the target
         id: target

@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <!-- consent-kit:guard -->
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Recipe notebook - consent-kit live demo</title>
+    <meta name="description" content="A fake recipe notebook whose cookie banner really controls what it loads, with an inspector that shows every cookie, request and block as it happens." />
+    <link rel="stylesheet" href="/assets/cookieconsent.css" />
+    <link rel="stylesheet" href="/assets/demo.css" />
+    <!-- consent-kit:stats-script -->
+    <script src="/assets/demo.js" defer></script>
+  </head>
+  <body>
+    <div class="layout">
+      <section class="guide" aria-labelledby="guide-title">
+        <h2 id="guide-title" class="visually-hidden">Try it in three steps</h2>
+        <ol class="steps">
+          <li class="step" data-step="reject" data-state="current">
+            <button type="button" id="step-reject" aria-current="step"><span class="step-num" aria-hidden="true">1</span><span class="step-label">Reject optional features <span class="step-status visually-hidden">(Next)</span></span></button>
+          </li>
+          <li class="step" data-step="allow" data-state="todo">
+            <button type="button" id="step-allow"><span class="step-num" aria-hidden="true">2</span><span class="step-label">Allow statistics <span class="step-status visually-hidden"></span></span></button>
+          </li>
+          <li class="step step-mistake" data-step="mistake" data-state="todo">
+            <button type="button" id="step-mistake"><span class="step-num" aria-hidden="true">3</span><span class="step-label">Add an undeclared script <span class="step-tag">Deliberate mistake</span> <span class="step-status visually-hidden"></span></span></button>
+          </li>
+          <li class="step-reset"><button type="button" class="ghost small" id="reset-demo">Start over</button></li>
+        </ol>
+        <p class="guide-result" id="guide-result" data-tone="pending" aria-live="polite"><strong>Result:</strong> <span id="guide-result-text">No decision yet, so optional features wait.</span></p>
+        <p class="guide-environment" id="guide-environment" aria-live="polite" hidden></p>
+      </section>
+
+      <div class="app">
+        <header class="app-header">
+          <h1><span class="logo" aria-hidden="true"></span>Recipe notebook</h1>
+          <button type="button" class="ghost" id="theme-toggle" aria-pressed="false">Dark theme</button>
+        </header>
+
+        <main class="app-main">
+          <section aria-labelledby="recipes-title">
+            <h2 id="recipes-title" class="visually-hidden">Recipes</h2>
+            <div class="recipes" role="group" aria-label="Recipes">
+              <button type="button" class="recipe" data-recipe="shakshuka" aria-pressed="true">Shakshuka</button>
+              <button type="button" class="recipe" data-recipe="miso-soup" aria-pressed="false">Miso soup</button>
+              <button type="button" class="recipe" data-recipe="lemon-tart" aria-pressed="false">Lemon tart</button>
+            </div>
+            <p class="recipe-card" id="recipe-card" aria-live="polite"><strong id="recipe-name">Shakshuka</strong> <span class="muted" id="recipe-text">25 min, one pan</span></p>
+          </section>
+
+          <section class="video" aria-labelledby="video-title">
+            <h2 id="video-title">Cooking video</h2>
+            <!-- consent-kit:video-embed -->
+          </section>
+        </main>
+
+        <footer class="app-footer">
+          <button type="button" class="link" data-cc="show-preferencesModal">Manage preferences</button>
+          <span class="muted">Nothing here is collected. <a href="https://consent-kit.com/" target="_blank" rel="noopener">consent-kit</a></span>
+        </footer>
+      </div>
+
+      <aside class="inspector" aria-labelledby="inspector-title">
+        <div class="inspector-head">
+          <h2 id="inspector-title">Inspector</h2>
+          <p class="inspector-intro">What the page really does, live, checked against <code>privacy.registry.yaml</code>.</p>
+        </div>
+        <p class="legend">
+          <span class="tone tone-ok">Allowed, declared</span>
+          <span class="tone tone-pending">No decision yet</span>
+          <span class="tone tone-off">Off — you said no</span>
+          <span class="tone tone-problem">Undeclared or against consent</span>
+        </p>
+
+        <section class="panel" aria-labelledby="panel-consent">
+          <h3 id="panel-consent">Consent</h3>
+          <ul class="lines compact" id="list-consent" aria-live="polite"></ul>
+        </section>
+        <details class="panel">
+          <summary><h3 id="panel-requests">Requests to third parties <span class="panel-count">(0)</span></h3></summary>
+          <ul class="lines" id="list-requests" aria-labelledby="panel-requests"></ul>
+        </details>
+        <details class="panel">
+          <summary><h3 id="panel-storage">Cookies and localStorage <span class="panel-count">(0)</span></h3></summary>
+          <ul class="lines" id="list-storage" aria-labelledby="panel-storage"></ul>
+        </details>
+        <details class="panel">
+          <summary><h3 id="panel-guard">Guard and policy decisions <span class="panel-count">(0)</span></h3></summary>
+          <ul class="lines" id="list-guard" aria-labelledby="panel-guard"></ul>
+        </details>
+      </aside>
+    </div>
+  </body>
+</html>

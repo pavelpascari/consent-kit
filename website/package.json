@@ -5,8 +5,9 @@
   "private": true,
   "scripts": {
     "dev": "astro dev",
-    "build": "node ../packages/cli/dist/bin.js check && astro check && astro build && node scripts/csp.mjs && project-site docs:check",
+    "build": "consent-kit check && astro check && astro build && node scripts/csp.mjs && project-site docs:check",
     "preview": "astro preview",
+    "audit": "consent-kit audit http://localhost:8787 --page / --page /docs/ --page /docs/manual/ --page /docs/manual/getting-started/ --page /docs/manual/concepts/runtime-consent-flow/ --page /docs/manual/reference/registry/ --page /blog/",
     "check": "astro check",
     "docs:gen": "project-site docs:gen",
     "docs:check": "project-site docs:check",
@@ -16,12 +17,18 @@
   },
   "dependencies": {
     "@astrojs/starlight": "^0.43.1",
+    "@consent-kit/compiler": "^0.2.0",
+    "@consent-kit/documents": "^0.2.0",
+    "@consent-kit/presets": "^0.2.0",
+    "@consent-kit/schema": "^0.2.0",
     "astro": "^7.4.13",
     "astro-project-site": "^0.1.0-beta.8",
     "mermaid": "^12.4.0"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
+    "@consent-kit/audit": "^0.1.0",
+    "@consent-kit/cli": "^0.1.0",
     "typescript": "^6.0.3",
     "wrangler": "^4.165.0"
   }

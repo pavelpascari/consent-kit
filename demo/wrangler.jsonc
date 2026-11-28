@@ -1,0 +1,44 @@
+// Cloudflare Workers config of the live demo: static assets plus a small Worker that answers the
+// fictional vendor on a second hostname (see src/worker.ts and README.md).
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "consent-kit-demo",
+  "main": "src/worker.ts",
+  // Bump deliberately (e.g. when upgrading wrangler); it pins the Workers runtime behaviour.
+  "compatibility_date": "2026-11-18",
+  "assets": {
+    // Written by `npm run build` (scripts/build.mjs), including _headers with the generated policy.
+    "directory": "./dist",
+    "binding": "ASSETS",
+    // Every request goes to the Worker first: it routes by hostname, so the vendor's hostname
+    // never serves the demo's pages, and the demo's never serves the vendor's files.
+    "run_worker_first": true,
+    "not_found_handling": "none",
+    "html_handling": "auto-trailing-slash"
+  },
+  "vars": {
+    // The hostname the fictional vendors answer on. The `dev` environment below sets 127.0.0.1.
+    "VENDOR_HOSTNAME": "vendor.consent-kit.com"
+  },
+  // Only the two custom domains: no workers.dev address and no preview URLs, whose hostnames the
+  // registry (and so the Content-Security-Policy) knows nothing about.
+  "workers_dev": false,
+  "preview_urls": false,
+  // The consent-kit.com zone is on the same Cloudflare account; wrangler creates both DNS records
+  // and certificates on the first deploy.
+  "routes": [
+    { "pattern": "demo.consent-kit.com", "custom_domain": true },
+    { "pattern": "vendor.consent-kit.com", "custom_domain": true }
+  ],
+  "env": {
+    // Local development only (`npm run dev`, `npm run audit`): http://localhost:8788 is the demo,
+    // http://127.0.0.1:8788 the vendor. No routes: with routes, `wrangler dev` rewrites every
+    // request's Host header to the first route, and the Worker could not tell the two apart.
+    // Never deployed.
+    "dev": {
+      "routes": [],
+      // DEV_SIMULATIONS enables http://localhost:8788/?simulate=injected-script (src/worker.ts).
+      "vars": { "VENDOR_HOSTNAME": "127.0.0.1", "DEV_SIMULATIONS": "on" }
+    }
+  }
+}

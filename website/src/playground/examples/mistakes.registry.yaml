@@ -1,0 +1,116 @@
+# The notes app with three mistakes in it. The structure is checked first, so two
+# are reported at once; the third appears when they are fixed. Fix them one by
+# one and watch the other panels come back.
+version: 1
+
+controller:
+  name: Tidy Notes (example)
+  contact: privacy@tidynotes.example
+  address: Example Street 1, 10115 Berlin, Germany
+  dpo: false
+  supervisoryAuthority:
+    name: Example Data Protection Authority
+    url: https://dpa.example
+
+locales: [en]
+defaultLocale: en
+
+purposes:
+  - id: essential
+    version: 1
+    basis: legitimate_interest
+    title:
+      en: Signing in and remembering your choices
+    description:
+      en: Keeps you signed in and remembers your privacy choices.
+    legitimateInterest:
+      en: Running the app you signed up for and respecting the choices you made.
+    dataCategories: [account_session, consent_choices]
+    retention: 182d
+    automatedDecisionMaking: false
+    dataSubjects: [users]
+    processors: []
+
+  - id: analytics
+    version: 1
+    basis: consent
+    default: denied
+    title:
+      en: Visitor statistics
+    description:
+      en: Counts page views with Plausible, without cookies, so I can see which features people use.
+    dataCategories: [page_views]
+    retention: forever
+    automatedDecisionMaking: false
+    dataSubjects: [users]
+
+  - id: video
+    version: 1
+    basis: consent
+    default: denied
+    title:
+      en: Tutorial video
+    description:
+      en: Loads the getting-started video from YouTube, which then receives your IP address.
+    dataCategories: [ip_address]
+    retention: session
+    automatedDecisionMaking: false
+    dataSubjects: [users]
+
+processors:
+  - id: youtube
+    name: YouTube
+    legalEntity: Google Ireland Limited
+    country: IE
+    privacyUrl: https://policies.google.com/privacy
+
+artefacts:
+  - id: session
+    kind: cookie
+    name: tn_session
+    duration: 30d
+    httponly: true
+    sameSite: Lax
+    purposes: [essential]
+    description:
+      en: Keeps you signed in.
+
+  - id: cc_cookie
+    kind: cookie
+    name: cc_cookie
+    duration: 182d
+    sameSite: Lax
+    purposes: [essential]
+    description:
+      en: Stores your privacy choices.
+
+  - id: tutorial_video
+    kind: iframe
+    src: https://www.youtube-nocookie.com/embed
+    purposes: [video]
+
+collectionPoints: []
+
+dataCategories:
+  account_session: { title: { en: Sign-in session } }
+  consent_choices: { title: { en: Your privacy choices } }
+  page_views: { title: { en: Pages viewed } }
+  ip_address: { title: { en: IP address } }
+
+dataSubjectCategories:
+  users: { title: { en: People who use Tidy Notes } }
+
+securityMeasures:
+  en: All traffic is encrypted with TLS. Passwords are stored only as hashes.
+
+receipts:
+  endpoint: /api/consent-receipts
+
+# Plausible comes from a preset: it writes the processor, the script and the
+# event endpoint. You only pick the purpose and your script's file name.
+presets:
+  - use: plausible
+    version: 1
+    purpose: analytics
+    with:
+      script: pa-XXXXX.js

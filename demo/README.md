@@ -38,6 +38,8 @@ It lives inside the demo page because the landing page embeds the demo in a cros
 - the guard's decisions (`window.__ck_observed`, which the guard fills in record mode);
 - what the Content-Security-Policy refused (`securitypolicyviolation` events).
 
+Consent stays open; the other three sections are collapsed, with a count (and the number of problems, if any) in their heading. A section that gets a new line opens, outlines the line and scrolls the inspector (never the page around it) to it, so each click shows one change. URLs are shown as host and first path segment (`tracker.example/collect.js`); the full URL is in the tooltip.
+
 Each line is judged against the guard manifest generated from the registry and names the registry artefact id when the thing is declared. Green: declared and allowed. Grey: no decision yet (an empty ring) or off because the visitor said no ("Off — you said no"). Red is kept for real problems: something undeclared, or something that ran or tried to run against the visitor's choice.
 
 ## The guided path
@@ -46,9 +48,17 @@ A bar of three steps above the app and the inspector, each a button that does th
 
 1. **Reject optional features**: the same decision as "Reject all" (`acceptCategory([])`). Nothing optional runs and nothing is sent to the vendor.
 2. **Allow statistics**: accepts "Recipe statistics" on top of what is accepted. The declared Acme Stats script, cookie, storage key and beacon appear, each matched to its registry entry.
-3. **Add an undeclared script**, a deliberate mistake: bypasses the banner and the facade, writes the stats cookie and key directly and loads a script from `tracker.example`, which the registry does not declare. The guard records it and the policy refuses it; `consent-kit audit` reports the same thing as undeclared drift.
+3. **Add an undeclared script**, a deliberate mistake: bypasses the banner and the facade, writes the stats cookie and key directly and loads `https://tracker.example/collect.js` (`MISTAKE_SCRIPT_URL`), which the registry does not declare. The guard records it and the policy refuses it; `consent-kit audit` reports the same thing as undeclared drift.
 
-"Start over" clears the demo's cookies and storage and reloads. The steps' state and the one-line result are not taken from the clicks: `summarizeGuide` (`src/app/model.ts`, unit-tested) reads them from the lines the inspector shows, so they stay right whichever way the visitor got there (a step, the banner, the preferences, the video). The DOM side is `src/app/guide.ts`.
+"Start over" clears the demo's cookies and storage and reloads. The steps' state and the one-line result are not taken from the clicks: `summarizeGuide` (`src/app/model.ts`, unit-tested) reads them from the lines the inspector shows, so they stay right whichever way the visitor got there (a step, the banner, the preferences, the video). Step 1 is done once there is a decision, step 2 once "Recipe statistics" is accepted, step 3 once the request to `MISTAKE_SCRIPT_URL` is caught, and nothing else. The result follows that progression only. The DOM side is `src/app/guide.ts`.
+
+Anything else undeclared (an analytics snippet a CDN injected, a browser extension), and anything against the visitor's choice before step 3, the demo did not do. It stays red in the inspector and gets a note of its own under the result ("Also seen: ... that this demo didn't make"); it completes no step and never replaces the result.
+
+The banner is CookieConsent's `box inline` layout in the bottom left corner, made smaller by `demo.css` at the embedded size; the generated config keeps all its buttons equally weighted.
+
+### Cloudflare Web Analytics
+
+If Web Analytics is on for the `consent-kit.com` zone, Cloudflare injects its beacon (`static.cloudflareinsights.com`) into HTML for some visitors. That script is undeclared: the guard and the policy would flag it on every page load. The Worker therefore serves the demo's HTML with `Cache-Control: public, max-age=0, must-revalidate, no-transform`, which Cloudflare honours by leaving the page alone. To see how the demo reports such an injection anyway, open `http://localhost:8788/?simulate=injected-script` under `npm run dev`: the `dev` environment's Worker (`DEV_SIMULATIONS`) adds the snippet the way Cloudflare does. Production never does.
 
 ## Run it locally
 
@@ -80,6 +90,7 @@ The dev build compiles a copy of the registry (`src/consent.gen/privacy.registry
 | `npm run build` | Check, then build `dist/` for production (`scripts/build.mjs`). |
 | `npm run dev` | Build for local development and serve it on port 8788. |
 | `npm run audit` | Build for local development, start `wrangler dev`, run `consent-kit audit` against it with the compiled registry and `audit-exercise.mjs`, stop the server. Extra arguments go to the audit (`npm run audit -- --check gpc-honoured`). With `AUDIT_URL` set it audits that URL instead and starts nothing. |
+| `npm run check:live` | Smoke check of a running demo in Chromium (`scripts/check-live.mjs`), by default https://demo.consent-kit.com, or the URL given (`npm run check:live -- http://localhost:8788`): HTML served with `no-transform`, nothing from cloudflareinsights, no problem after load, step 3 not done until clicked, then tracker.example reported. `--simulate-injection` checks a local dev server's simulated injection is kept apart instead. |
 | `npm test` | Unit tests of the inspector's judgement and the guided path's result (`test/model.test.ts`). |
 | `npm run typecheck` | `tsc` over the browser code and the Worker. |
 | `npm run deploy` | Build for production and `wrangler deploy` (the top-level environment, `--env=""`). |
@@ -101,6 +112,7 @@ After a deploy, check the policy is served and framing is limited to the landing
 
 ```sh
 curl -sI https://demo.consent-kit.com/ | grep -i content-security-policy
+npm run check:live
 ```
 
 ## Later: a preview page

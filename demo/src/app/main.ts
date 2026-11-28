@@ -13,7 +13,7 @@ import { createProjectStorage } from '../consent.gen/storage.gen.ts';
 import manifest from '../consent.gen/guard-manifest.json';
 import { startGuide } from './guide.ts';
 import { startInspector } from './inspector.ts';
-import { cookieNames, type Manifest } from './model.ts';
+import { cookieNames, MISTAKE_SCRIPT_URL, type Manifest } from './model.ts';
 
 type Theme = 'light' | 'dark';
 const isTheme = (value: unknown): value is Theme => value === 'light' || value === 'dark';
@@ -46,9 +46,9 @@ document.getElementById('theme-toggle')?.addEventListener('click', () => {
 // --- recipes: the fake app -------------------------------------------------------------
 
 const RECIPES: Record<string, { name: string; text: string }> = {
-  shakshuka: { name: 'Shakshuka', text: 'Eggs poached in a spiced tomato and pepper sauce. 25 minutes, one pan.' },
-  'miso-soup': { name: 'Miso soup', text: 'Dashi, white miso, silken tofu and spring onion. Ready in 10 minutes.' },
-  'lemon-tart': { name: 'Lemon tart', text: 'Sweet pastry, a sharp lemon curd, an hour in the fridge. Worth it.' },
+  shakshuka: { name: 'Shakshuka', text: '25 min, one pan' },
+  'miso-soup': { name: 'Miso soup', text: '10 min, no cooking skills' },
+  'lemon-tart': { name: 'Lemon tart', text: '1 h, mostly waiting' },
 };
 
 for (const button of document.querySelectorAll<HTMLButtonElement>('[data-recipe]')) {
@@ -105,7 +105,7 @@ function misbehave(): void {
     // storage unavailable
   }
   const script = document.createElement('script');
-  script.src = 'https://tracker.example/collect.js';
+  script.src = MISTAKE_SCRIPT_URL;
   document.head.append(script);
 }
 
@@ -126,8 +126,10 @@ void CookieConsent.run({
   ...config,
   guiOptions: {
     ...config.guiOptions,
-    // Bottom left, so the banner covers the app and leaves the inspector in view.
-    consentModal: { ...config.guiOptions?.consentModal, position: 'bottom left' },
+    // A compact box in the bottom left corner, buttons side by side: it covers part of the app
+    // and leaves the steps, the result and the inspector in view. The generated config keeps
+    // equalWeightButtons, so rejecting stays exactly as prominent as accepting.
+    consentModal: { ...config.guiOptions?.consentModal, layout: 'box inline', position: 'bottom left' },
   },
   onConsent: () => void syncEmbeds(isAccepted),
   onChange: ({ changedCategories }) => {

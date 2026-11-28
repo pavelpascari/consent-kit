@@ -37,7 +37,8 @@
     // Never deployed.
     "dev": {
       "routes": [],
-      "vars": { "VENDOR_HOSTNAME": "127.0.0.1" }
+      // DEV_SIMULATIONS enables http://localhost:8788/?simulate=injected-script (src/worker.ts).
+      "vars": { "VENDOR_HOSTNAME": "127.0.0.1", "DEV_SIMULATIONS": "on" }
     }
   }
 }

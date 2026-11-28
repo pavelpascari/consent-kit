@@ -11,6 +11,8 @@ import {
   describeViolation,
   matchUrl,
   pathCovers,
+  MISTAKE_SCRIPT_URL,
+  shortUrl,
   summarizeGuide,
   type Line,
   type Manifest,
@@ -194,11 +196,80 @@ test('guide, step 3: the undeclared host is named, as an audit finding', () => {
   assert.match(summary.text, /consent-kit flags in an audit/);
 });
 
-test('guide: something against the visitor\'s choice is a problem even when all is declared', () => {
+test('guide: something against the visitor\'s choice before step 3 is reported apart, not as the result', () => {
   const summary = guide(true, none, [describeStored('cookie', '_stats_id', manifest, none, titles)]);
-  assert.equal(summary.tone, 'problem');
-  assert.match(summary.text, /Against your choice: Cookie _stats_id/);
+  assert.equal(summary.tone, 'off');
+  assert.equal(summary.text, 'Optional features stay off. Nothing was sent to vendor.consent-kit.com.');
+  assert.match(summary.environment ?? '', /^Also seen: cookie _stats_id that this demo didn't make/);
   assert.equal(summary.steps.allow, 'current');
+});
+
+// What Cloudflare's zone-level Web Analytics injects into HTML for some visitors: the guard
+// records the module script, and the policy refuses it.
+const INJECTED = 'https://static.cloudflareinsights.com/beacon.min.js/vcd15cbe7772f49c399c6a5babf22c1241717689176015';
+const injected = (): Line[] =>
+  [
+    describeGuard({ kind: 'script', key: INJECTED, artefact: null, reason: 'undeclared', outcome: 'allowed', missing: [] }, manifest),
+    describeViolation({ blockedURI: INJECTED, effectiveDirective: 'script-src-elem' }),
+  ].filter((line): line is Line => line !== null);
+const mistake = (): Line[] =>
+  [
+    describeViolation({ blockedURI: MISTAKE_SCRIPT_URL, effectiveDirective: 'script-src-elem' }),
+    describeGuard({ kind: 'script', key: MISTAKE_SCRIPT_URL, artefact: null, reason: 'undeclared', outcome: 'allowed', missing: [] }, manifest),
+  ].filter((line): line is Line => line !== null);
+
+test('guide: an injected analytics script on load completes no step and leaves the result alone', () => {
+  const lines = injected();
+  assert.ok(lines.every((line) => line.tone === 'problem'), 'still red in the inspector');
+  const summary = guide(false, none, lines);
+  assert.deepEqual(summary.steps, { reject: 'current', allow: 'todo', mistake: 'todo' });
+  assert.equal(summary.tone, 'pending');
+  assert.match(summary.text, /^No decision yet/);
+  assert.equal(
+    summary.environment,
+    "Also seen: a request to static.cloudflareinsights.com that this demo didn't make (added by the network or a browser extension). The guard still flags it — see the inspector.",
+  );
+});
+
+test('guide: the result follows the steps while an environmental finding stays beside it', () => {
+  const isAccepted = only('analytics');
+  const afterReject = guide(true, none, injected());
+  assert.equal(afterReject.tone, 'off');
+  assert.equal(afterReject.steps.mistake, 'todo');
+  assert.notEqual(afterReject.environment, null);
+
+  const stats = describeRequest({ name: `${VENDOR}/stats.js`, initiatorType: 'script' }, manifest, isAccepted, PAGE, titles);
+  const afterAllow = guide(true, isAccepted, [...injected(), ...(stats ? [stats] : [])]);
+  assert.equal(afterAllow.tone, 'ok');
+  assert.deepEqual(afterAllow.steps, { reject: 'done', allow: 'done', mistake: 'current' });
+
+  const afterMistake = guide(true, isAccepted, [...injected(), ...mistake()]);
+  assert.equal(afterMistake.steps.mistake, 'done');
+  assert.match(afterMistake.text, /^The guard caught a request to tracker\.example,/);
+  assert.doesNotMatch(afterMistake.text, /cloudflareinsights/);
+  assert.match(afterMistake.environment ?? '', /static\.cloudflareinsights\.com/);
+  assert.doesNotMatch(afterMistake.environment ?? '', /tracker\.example/);
+});
+
+test('guide: step 3 is done by the deliberate mistake only, not by another undeclared request to the same host', () => {
+  const other = describeViolation({ blockedURI: 'https://tracker.example/other.js', effectiveDirective: 'script-src-elem' });
+  const summary = guide(true, only('analytics'), [other]);
+  assert.equal(summary.steps.mistake, 'current');
+  assert.match(summary.environment ?? '', /tracker\.example/);
+});
+
+test('guide: once step 3 ran, its own writes without consent are part of it, not environmental', () => {
+  const blocked = describeGuard({ kind: 'cookie', key: '_stats_id', artefact: 'stats_id', reason: 'unconsented', outcome: 'blocked', missing: ['analytics'] }, manifest, titles);
+  const summary = guide(true, none, [...mistake(), ...(blocked ? [blocked] : [])]);
+  assert.equal(summary.environment, null);
+  assert.match(summary.text, /It also stopped what you did not agree to\.$/);
+});
+
+test('shortUrl keeps the host and the first path segment', () => {
+  assert.equal(shortUrl(new URL(MISTAKE_SCRIPT_URL)), 'tracker.example/collect.js');
+  assert.equal(shortUrl(new URL(INJECTED)), 'static.cloudflareinsights.com/beacon.min.js/…');
+  assert.equal(shortUrl(new URL('https://cdn.example/')), 'cdn.example');
+  assert.equal(describeViolation({ blockedURI: INJECTED, effectiveDirective: 'script-src-elem' }).url, INJECTED);
 });
 
 test('guide: the vendor host follows the manifest (local development)', () => {

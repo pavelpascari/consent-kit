@@ -5,6 +5,8 @@
  * The steps' state and the result are not remembered from the clicks: they are read from
  * what the inspector shows (summarizeGuide in model.ts), so they say what actually happened,
  * whichever way the visitor got there (a step, the banner, the preferences, the video).
+ * Undeclared activity the demo did not cause (an injected CDN snippet, an extension) gets a
+ * note of its own under the result: it completes no step and never replaces the result.
  */
 import { STEPS, summarizeGuide, type GuideInput, type Line, type StepId, type StepState } from './model.ts';
 
@@ -21,6 +23,7 @@ export function startGuide(options: GuideOptions): (lines: readonly Line[]) => v
   const { decided, actions, ...input } = options;
   const result = document.getElementById('guide-result');
   const resultText = document.getElementById('guide-result-text');
+  const environment = document.getElementById('guide-environment');
 
   for (const step of STEPS) {
     document.querySelector(`[data-step="${step}"] button`)?.addEventListener('click', actions[step]);
@@ -46,5 +49,9 @@ export function startGuide(options: GuideOptions): (lines: readonly Line[]) => v
     }
     if (result) result.dataset.tone = summary.tone;
     if (resultText) resultText.textContent = summary.text;
+    if (environment) {
+      environment.hidden = summary.environment === null;
+      environment.textContent = summary.environment ?? '';
+    }
   };
 }

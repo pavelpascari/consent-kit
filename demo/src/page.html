@@ -29,6 +29,7 @@
           <li class="step-reset"><button type="button" class="ghost small" id="reset-demo">Start over</button></li>
         </ol>
         <p class="guide-result" id="guide-result" data-tone="pending" aria-live="polite"><strong>Result:</strong> <span id="guide-result-text">No decision yet, so optional features wait.</span></p>
+        <p class="guide-environment" id="guide-environment" aria-live="polite" hidden></p>
       </section>
 
       <div class="app">
@@ -38,8 +39,6 @@
         </header>
 
         <main class="app-main">
-          <p class="lede">A fake app to explore freely: open a recipe, switch the theme, play the video.</p>
-
           <section aria-labelledby="recipes-title">
             <h2 id="recipes-title" class="visually-hidden">Recipes</h2>
             <div class="recipes" role="group" aria-label="Recipes">
@@ -47,10 +46,7 @@
               <button type="button" class="recipe" data-recipe="miso-soup" aria-pressed="false">Miso soup</button>
               <button type="button" class="recipe" data-recipe="lemon-tart" aria-pressed="false">Lemon tart</button>
             </div>
-            <article class="recipe-card" id="recipe-card" aria-live="polite">
-              <h3 id="recipe-name">Shakshuka</h3>
-              <p id="recipe-text">Eggs poached in a spiced tomato and pepper sauce. 25 minutes, one pan.</p>
-            </article>
+            <p class="recipe-card" id="recipe-card" aria-live="polite"><strong id="recipe-name">Shakshuka</strong> <span class="muted" id="recipe-text">25 min, one pan</span></p>
           </section>
 
           <section class="video" aria-labelledby="video-title">
@@ -81,18 +77,18 @@
           <h3 id="panel-consent">Consent</h3>
           <ul class="lines compact" id="list-consent" aria-live="polite"></ul>
         </section>
-        <section class="panel" aria-labelledby="panel-requests">
-          <h3 id="panel-requests">Requests to third parties</h3>
-          <ul class="lines" id="list-requests"></ul>
-        </section>
-        <section class="panel" aria-labelledby="panel-storage">
-          <h3 id="panel-storage">Cookies and localStorage</h3>
-          <ul class="lines" id="list-storage"></ul>
-        </section>
-        <section class="panel" aria-labelledby="panel-guard">
-          <h3 id="panel-guard">Guard and policy decisions</h3>
-          <ul class="lines" id="list-guard"></ul>
-        </section>
+        <details class="panel">
+          <summary><h3 id="panel-requests">Requests to third parties <span class="panel-count">(0)</span></h3></summary>
+          <ul class="lines" id="list-requests" aria-labelledby="panel-requests"></ul>
+        </details>
+        <details class="panel">
+          <summary><h3 id="panel-storage">Cookies and localStorage <span class="panel-count">(0)</span></h3></summary>
+          <ul class="lines" id="list-storage" aria-labelledby="panel-storage"></ul>
+        </details>
+        <details class="panel">
+          <summary><h3 id="panel-guard">Guard and policy decisions <span class="panel-count">(0)</span></h3></summary>
+          <ul class="lines" id="list-guard" aria-labelledby="panel-guard"></ul>
+        </details>
       </aside>
     </div>
   </body>

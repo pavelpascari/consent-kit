@@ -53,6 +53,8 @@ export interface Line {
   finding?: Finding;
   /** The host it went to or came from, when it is a URL. */
   host?: string;
+  /** The full URL, without its query, when it is one; the subject shows a short form. */
+  url?: string;
 }
 
 export type IsAccepted = (category: string) => boolean;
@@ -105,8 +107,17 @@ function missing(entry: ManifestEntry, isAccepted: IsAccepted): string[] {
   return entry.categories.filter((category) => !isAccepted(category));
 }
 
-function shortUrl(url: URL): string {
-  return url.host + (url.pathname === '/' ? '' : url.pathname);
+/** Host and the first path segment: "tracker.example/collect.js", "cdn.example/beacon.min.js/…". */
+export function shortUrl(url: URL): string {
+  const segments = url.pathname.split('/').filter((segment) => segment !== '');
+  const first = segments[0];
+  if (first === undefined) return url.host;
+  const shown = first.length > 24 ? `${first.slice(0, 20)}…` : first;
+  return `${url.host}/${shown}${segments.length > 1 ? '/…' : ''}`;
+}
+
+function fullUrl(url: URL): string {
+  return url.origin + url.pathname;
 }
 
 const INITIATOR_LABELS: Record<string, string> = {
@@ -150,7 +161,7 @@ export function describeRequest(
   const key = `request|${url.origin}${url.pathname}`;
   const subject = `${kind} ${shortUrl(url)}`;
   if (declared === undefined) {
-    return { key, tone: 'problem', verdict: 'Undeclared', subject, detail: 'Sent to a third party the registry does not declare.', finding: 'undeclared', host: url.host };
+    return { key, tone: 'problem', verdict: 'Undeclared', subject, detail: 'Requested from a third party the registry does not declare.', finding: 'undeclared', host: url.host, url: fullUrl(url) };
   }
   const lacking = missing(declared, isAccepted);
   if (lacking.length > 0) {
@@ -163,6 +174,7 @@ export function describeRequest(
       artefact: declared.id,
       finding: 'unconsented',
       host: url.host,
+      url: fullUrl(url),
     };
   }
   return {
@@ -173,6 +185,7 @@ export function describeRequest(
     detail: declared.categories.length > 0 ? `You accepted ${needs(declared, titles)}.` : 'Declared, needs no consent.',
     artefact: declared.id,
     host: url.host,
+    url: fullUrl(url),
   };
 }
 
@@ -265,7 +278,7 @@ export function describeGuard(observation: GuardObservation, manifest: Manifest,
   const lineKey = `guard|${kind}|${key}|${reason}|${outcome}`;
   const categories = observation.missing.map((category) => `“${titleOf(titles, category)}”`).join(' and ');
   const host = kind === 'script' || kind === 'iframe' ? hostOf(key) : undefined;
-  const where = host === undefined ? {} : { host };
+  const where = host === undefined ? {} : { host, url: fullUrl(new URL(key)) };
   if (reason === 'unconsented') {
     return {
       key: lineKey,
@@ -316,10 +329,12 @@ export function describeViolation(event: { blockedURI: string; effectiveDirectiv
   const directive = event.effectiveDirective;
   let subject = event.blockedURI;
   let host: string | undefined;
+  let full: string | undefined;
   try {
     const url = new URL(event.blockedURI);
     subject = shortUrl(url);
     host = url.host || undefined;
+    full = fullUrl(url);
   } catch {
     // "inline", "eval" and the like are not URLs
   }
@@ -332,6 +347,7 @@ export function describeViolation(event: { blockedURI: string; effectiveDirectiv
     detail: `The Content-Security-Policy refused it (${directive}): the registry does not declare this origin.`,
     finding: 'undeclared',
     ...(host === undefined ? {} : { host }),
+    ...(full === undefined ? {} : { url: full }),
   };
 }
 
@@ -363,6 +379,12 @@ export const STEPS = ['reject', 'allow', 'mistake'] as const;
 export type StepId = (typeof STEPS)[number];
 export type StepState = 'done' | 'current' | 'todo';
 
+/**
+ * The script step 3 loads on purpose, from a host the registry does not declare. Step 3 is
+ * done when this URL is caught, and only then: anything else undeclared is environmental.
+ */
+export const MISTAKE_SCRIPT_URL = 'https://tracker.example/collect.js';
+
 export interface GuideInput {
   /** True once the visitor has made a choice, in the banner or with a step. */
   decided: boolean;
@@ -375,16 +397,22 @@ export interface GuideInput {
   titles?: CategoryTitles;
   /** Display names of the services (processors), by the id the manifest gives. */
   services?: Readonly<Record<string, string>>;
+  /** The URL of step 3's deliberate mistake; MISTAKE_SCRIPT_URL by default. */
+  mistakeUrl?: string;
 }
 
 export interface GuideSummary {
   /** Colour of the result line: the same tones as the inspector's lines. */
   tone: Tone;
-  /** The one-line result, without the "Result:" label. */
+  /** The one-line result of the guided path, without the "Result:" label. */
   text: string;
   steps: Record<StepId, StepState>;
+  /**
+   * Problems the visitor did not cause with step 3 (an analytics snippet a CDN injected, a
+   * browser extension): reported beside the result, never in it, and they complete no step.
+   */
+  environment: string | null;
 }
-
 // What the visitor sees of an artefact, by the manifest list that declares it; also the order they are named in.
 const ARTEFACT_NOUNS: [keyof Manifest, string][] = [
   ['scripts', 'script'],
@@ -420,40 +448,54 @@ export function consentHosts(manifest: Manifest): string[] {
   return [...hosts];
 }
 
+/** "Cookie visits" → "cookie visits"; a host → "a request to host". */
+function mention(line: Line): string {
+  if (line.host !== undefined) return `a request to ${line.host}`;
+  return line.subject.charAt(0).toLowerCase() + line.subject.slice(1);
+}
+
 /**
- * The result line of the guided path and the state of its steps, from what the inspector
- * shows. Nothing here is told what the visitor clicked: it reads what actually happened.
+ * The result line of the guided path, the state of its steps and any environmental finding,
+ * from what the inspector shows: it reads what actually happened, not what was clicked.
  *
  * Step 1 is done once there is a decision, step 2 once the step's category is accepted, and
- * step 3 once something undeclared was caught. The current step is the first one not done.
+ * step 3 once the deliberate mistake (the request to `mistakeUrl`) was caught. The current
+ * step is the first one not done. The result follows that progression only.
+ *
+ * Anything else undeclared, and, before step 3, anything against the visitor's choice, the
+ * demo did not do: it goes to `environment`, so it neither completes a step nor replaces the
+ * result. The inspector still shows it in red.
  */
 export function summarizeGuide(input: GuideInput): GuideSummary {
-  const { decided, isAccepted, category, lines, manifest, titles = {}, services = {} } = input;
+  const { decided, isAccepted, category, lines, manifest, titles = {}, services = {}, mistakeUrl = MISTAKE_SCRIPT_URL } = input;
 
+  const isMistake = (line: Line): boolean => line.finding === 'undeclared' && line.url === mistakeUrl;
+  const mistakeMade = lines.some(isMistake);
   const done: Record<StepId, boolean> = {
     reject: decided,
     allow: decided && isAccepted(category),
-    mistake: lines.some((line) => line.finding === 'undeclared'),
+    mistake: mistakeMade,
   };
   const current = STEPS.find((step) => !done[step]);
   const steps = Object.fromEntries(STEPS.map((step) => [step, done[step] ? 'done' : step === current ? 'current' : 'todo'])) as Record<StepId, StepState>;
 
-  const vendors = listOf(consentHosts(manifest)) || 'a third party';
-  const undeclared = lines.filter((line) => line.finding === 'undeclared');
+  // Step 3 also writes the stats cookie and key behind the banner's back: once it ran, what
+  // lacks consent is its doing. Before, it is not the demo's.
   const unconsented = lines.filter((line) => line.finding === 'unconsented');
+  const foreign = lines.filter((line) => (line.finding === 'undeclared' && !isMistake(line)) || (line.finding === 'unconsented' && !mistakeMade));
+  const mentions = [...new Set(foreign.map(mention))];
+  const environment =
+    mentions.length === 0
+      ? null
+      : `Also seen: ${listOf(mentions)} that this demo didn't make (added by the network or a browser extension). The guard still flags ${mentions.length === 1 ? 'it' : 'them'} — see the inspector.`;
 
-  if (undeclared.length > 0) {
-    const caught = [...new Set(undeclared.map((line) => (line.host === undefined ? line.subject : `a request to ${line.host}`)))];
+  const result = (tone: Tone, text: string): GuideSummary => ({ tone, text, steps, environment });
+  const vendors = listOf(consentHosts(manifest)) || 'a third party';
+
+  if (mistakeMade) {
+    const host = lines.find(isMistake)?.host ?? mistakeUrl;
     const also = unconsented.length > 0 ? ' It also stopped what you did not agree to.' : '';
-    return {
-      tone: 'problem',
-      text: `The guard caught ${listOf(caught)}, which the registry doesn't declare. This is what consent-kit flags in an audit, as undeclared drift.${also}`,
-      steps,
-    };
-  }
-  if (unconsented.length > 0) {
-    const subjects = [...new Set(unconsented.map((line) => line.subject))];
-    return { tone: 'problem', text: `Against your choice: ${listOf(subjects)}. This is what consent-kit flags in an audit.`, steps };
+    return result('problem', `The guard caught a request to ${host}, which the registry doesn't declare. This is what consent-kit flags in an audit, as undeclared drift.${also}`);
   }
 
   const optional = [...new Set(Object.values(manifest).flatMap((entries: ManifestEntry[]) => entries.flatMap((entry) => entry.categories)))];
@@ -471,13 +513,13 @@ export function summarizeGuide(input: GuideInput): GuideSummary {
       nouns.set(found.noun, found.rank);
       byService.set(service, nouns);
     }
-    if (byService.size === 0) return { tone: 'ok', text: `${allowed}. Nothing has loaded yet.`, steps };
+    if (byService.size === 0) return result('ok', `${allowed}. Nothing has loaded yet.`);
     const parts = [...byService].map(([service, nouns]) => {
       const named = listOf([...nouns].sort((a, b) => a[1] - b[1]).map(([noun]) => noun));
       return service === '' ? named : `${service} ${named}`;
     });
-    return { tone: 'ok', text: `${allowed}: the declared ${listOf(parts)} appeared, each matched to its registry entry.`, steps };
+    return result('ok', `${allowed}: the declared ${listOf(parts)} appeared, each matched to its registry entry.`);
   }
-  if (decided) return { tone: 'off', text: `Optional features stay off. Nothing was sent to ${vendors}.`, steps };
-  return { tone: 'pending', text: `No decision yet, so optional features wait and nothing is sent to ${vendors}.`, steps };
+  if (decided) return result('off', `Optional features stay off. Nothing was sent to ${vendors}.`);
+  return result('pending', `No decision yet, so optional features wait and nothing is sent to ${vendors}.`);
 }

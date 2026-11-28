@@ -117,27 +117,52 @@ export function startInspector(options: InspectorOptions): void {
   }
 
   const drawn = new Map<HTMLElement, string>();
-  const problemsSeen = new Set<string>();
   const panel = document.querySelector<HTMLElement>('.inspector');
+  /** Keys of the lines already shown, per list: a key not in here is new. */
+  const known = new Map<HTMLElement, Set<string>>();
+  let firstRender = true;
 
-  /** Brings a problem that just appeared into view, scrolling only the inspector, never the page around it. */
-  function revealNewProblem(): void {
-    if (panel === null) return;
-    const fresh = [...panel.querySelectorAll<HTMLElement>('.line.tone-problem[data-key]')].filter((li) => !problemsSeen.has(li.dataset.key ?? ''));
-    for (const li of fresh) problemsSeen.add(li.dataset.key ?? '');
-    const first = fresh[0];
-    if (first === undefined || panel.scrollHeight <= panel.clientHeight) return;
-    const top = first.getBoundingClientRect().top - panel.getBoundingClientRect().top + panel.scrollTop;
-    const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    panel.scrollTo({ top: Math.max(0, top - 48), behavior: smooth ? 'smooth' : 'auto' });
+  /**
+   * Draws one list. Returns its first new line, if any. The detailed lists sit in a closed
+   * <details> with a count; a list that gets a new line opens and highlights it, so each
+   * click shows one obvious change. Problems already there on the first render open it too.
+   */
+  function draw(list: HTMLElement | null, lines: readonly (Line & { count?: number })[], empty: string): HTMLElement | undefined {
+    if (list === null) return undefined;
+    const signature = JSON.stringify(lines);
+    if (drawn.get(list) === signature) return undefined;
+    drawn.set(list, signature);
+
+    const seen = known.get(list) ?? new Set<string>();
+    known.set(list, seen);
+    const fresh = new Set(firstRender ? [] : lines.filter((line) => !seen.has(line.key)).map((line) => line.key));
+    for (const line of lines) seen.add(line.key);
+    const items = lines.map((line) => item(line, fresh.has(line.key)));
+    list.replaceChildren(...(lines.length === 0 ? [emptyItem(empty)] : items));
+
+    const box = list.closest('details');
+    if (box === null) return undefined;
+    const problems = lines.filter((line) => line.tone === 'problem').length;
+    const count = box.querySelector('.panel-count');
+    if (count) {
+      count.textContent = `(${lines.length})`;
+      const flag = document.createElement('span');
+      flag.className = 'panel-problems';
+      flag.textContent = `${problems} problem${problems === 1 ? '' : 's'}`;
+      if (problems > 0) count.append(' ', flag);
+    }
+    if (fresh.size > 0 || (firstRender && problems > 0)) box.open = true;
+    return items.find((li) => li.classList.contains('is-new'));
   }
 
-  function draw(list: HTMLElement | null, lines: readonly (Line & { count?: number })[], empty: string): void {
-    if (list === null) return;
-    const signature = JSON.stringify(lines);
-    if (drawn.get(list) === signature) return;
-    drawn.set(list, signature);
-    list.replaceChildren(...(lines.length === 0 ? [emptyItem(empty)] : lines.map(item)));
+  /** Brings a line that just appeared into view, scrolling only the inspector, never the page around it. */
+  function reveal(line: HTMLElement | undefined): void {
+    if (line === undefined || panel === null || panel.scrollHeight <= panel.clientHeight) return;
+    const box = panel.getBoundingClientRect();
+    const at = line.getBoundingClientRect();
+    if (at.top >= box.top && at.bottom <= box.bottom) return;
+    const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    panel.scrollTo({ top: Math.max(0, at.top - box.top + panel.scrollTop - 48), behavior: smooth ? 'smooth' : 'auto' });
   }
 
   function render(): void {
@@ -146,10 +171,14 @@ export function startInspector(options: InspectorOptions): void {
     const sent = [...requests.values()].filter((line) => !refused.has(line.key));
     const stored = storedLines();
     const decisions = [...stops.values()];
-    draw(lists.requests, sent, 'None yet. Nothing has left for another origin.');
-    draw(lists.storage, stored, 'None. This browser holds nothing for the demo.');
-    draw(lists.guard, decisions, 'Nothing to decide yet.');
-    revealNewProblem();
+    const fresh = [
+      draw(lists.requests, sent, 'None yet. Nothing has left for another origin.'),
+      draw(lists.storage, stored, 'None. This browser holds nothing for the demo.'),
+      draw(lists.guard, decisions, 'Nothing to decide yet.'),
+    ];
+    // A problem first, else the first section that changed.
+    reveal(fresh.find((line) => line?.classList.contains('tone-problem')) ?? fresh.find((line) => line !== undefined));
+    firstRender = false;
     onRender?.([...sent, ...stored, ...decisions]);
   }
 
@@ -166,9 +195,9 @@ function emptyItem(text: string): HTMLLIElement {
   return li;
 }
 
-function item(line: Line & { count?: number }): HTMLLIElement {
+function item(line: Line & { count?: number }, fresh = false): HTMLLIElement {
   const li = document.createElement('li');
-  li.className = `line tone-${line.tone}`;
+  li.className = `line tone-${line.tone}${fresh ? ' is-new' : ''}`;
   li.dataset.key = line.key;
 
   const verdict = document.createElement('span');
@@ -178,6 +207,8 @@ function item(line: Line & { count?: number }): HTMLLIElement {
   const subject = document.createElement('span');
   subject.className = 'subject';
   subject.textContent = line.subject;
+  // The subject shows host and a short path; the whole URL is a hover away.
+  if (line.url !== undefined) subject.title = line.url;
   if (line.count !== undefined && line.count > 1) {
     const count = document.createElement('span');
     count.className = 'count';

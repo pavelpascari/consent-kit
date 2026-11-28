@@ -298,6 +298,22 @@ button {
   background: var(--problem-bg);
 }
 
+/* Something the demo did not do (an injected CDN snippet, an extension): noticeable, not alarming. */
+.guide-environment {
+  padding: 0.25rem 0.6rem;
+  border: 1px dashed var(--warn);
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.guide-environment::before {
+  content: 'Note ';
+  color: var(--warn);
+  font-weight: 700;
+}
+
 .guide-result[data-tone='ok'] strong {
   color: var(--ok);
 }
@@ -349,9 +365,6 @@ button {
   align-content: start;
 }
 
-.lede {
-  color: var(--muted);
-}
 
 .recipes {
   display: flex;
@@ -376,16 +389,12 @@ button {
 }
 
 .recipe-card {
-  padding: 0.45rem 0.65rem;
+  padding: 0.3rem 0.6rem;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
 }
 
-.recipe-card h3 {
-  font-size: 0.9rem;
-  margin-bottom: 0.1rem;
-}
 
 .video h2 {
   font-size: 0.85rem;
@@ -536,6 +545,49 @@ button {
   background: transparent;
 }
 
+.panel summary {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.panel summary::-webkit-details-marker {
+  display: none;
+}
+
+/* A disclosure triangle of our own, so it lines up with the uppercase heading. */
+.panel summary::before {
+  content: '▸';
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.panel[open] summary::before {
+  content: '▾';
+}
+
+.panel[open] summary {
+  margin-bottom: 0.25rem;
+}
+
+.panel summary h3 {
+  margin-bottom: 0;
+}
+
+.panel-count {
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.panel-problems {
+  padding: 0 0.3rem;
+  border-radius: 4px;
+  background: var(--problem-bg);
+  color: var(--problem);
+}
+
 .panel h3 {
   margin-bottom: 0.25rem;
   font-size: 0.78rem;
@@ -656,10 +708,28 @@ button {
   color: var(--text);
 }
 
+/* The line a click just added: outlined, so the change is obvious even without motion. */
+.line.is-new {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
 /* New lines fade in; nothing moves for visitors who asked for less motion. */
 @media (prefers-reduced-motion: no-preference) {
   .line {
     animation: line-in 240ms ease-out;
+  }
+
+  .line.is-new {
+    animation:
+      line-in 240ms ease-out,
+      new-line 1.2s ease-in 2.5s forwards;
+  }
+
+  @keyframes new-line {
+    to {
+      outline-color: transparent;
+    }
   }
 
   @keyframes line-in {
@@ -676,5 +746,41 @@ button {
   *::after {
     animation: none !important;
     transition: none !important;
+  }
+}
+
+/* ------------------------------------------------------- CookieConsent box */
+
+/* At the size the landing page embeds the demo, a smaller box (layout "box inline", set in
+   main.ts) that covers less of the app. Only sizes change: every button keeps the same
+   style, so "Reject all" stays exactly as prominent as "Accept all". */
+@media (min-width: 640px) {
+  #cc-main {
+    font-size: 15px;
+  }
+
+  #cc-main .cm--box {
+    max-width: 21rem;
+  }
+
+  #cc-main .cm__texts {
+    padding-top: 0.75rem;
+  }
+
+  #cc-main .cm__title,
+  #cc-main .cm__desc {
+    padding-inline: 0.9rem;
+  }
+
+  #cc-main .cm__desc {
+    padding-bottom: 0.6em;
+  }
+
+  #cc-main .cm__btns {
+    padding: 0.6rem 0.9rem 0.75rem;
+  }
+
+  #cc-main .cm__btn {
+    min-height: 36px;
   }
 }

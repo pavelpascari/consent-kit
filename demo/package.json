@@ -13,6 +13,7 @@
     "build:dev": "node scripts/build.mjs --target dev",
     "dev": "node scripts/build.mjs --target dev && wrangler dev --env dev --port 8788",
     "audit": "node scripts/audit.mjs",
+    "check:live": "node scripts/check-live.mjs",
     "test": "node --test --experimental-strip-types --disable-warning=ExperimentalWarning \"test/*.test.ts\"",
     "typecheck": "node scripts/build.mjs --target dev > /dev/null && tsc --noEmit",
     "deploy": "npm run build && wrangler deploy --env=\"\""
@@ -25,6 +26,7 @@
     "@consent-kit/audit": "^0.1.0",
     "@consent-kit/cli": "^0.1.0",
     "esbuild": "^0.28.2",
+    "playwright": "^1.65.1",
     "typescript": "^6.0.3",
     "wrangler": "^4.169.0"
   }

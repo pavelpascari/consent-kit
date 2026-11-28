@@ -24,6 +24,8 @@ interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
   /** Hostname the fictional vendors answer on, e.g. "vendor.consent-kit.com". */
   VENDOR_HOSTNAME: string;
+  /** "on" in the `dev` environment only: enables `?simulate=injected-script` (see simulateInjection). */
+  DEV_SIMULATIONS?: string;
 }
 
 /** The vendor's paths and the asset file behind each. */
@@ -45,9 +47,48 @@ export default {
     if (url.pathname === '/_vendor' || url.pathname.startsWith('/_vendor/')) return notFound();
     const route = demoRoutes[url.pathname];
     if (route !== undefined) return route(request, env);
-    return env.ASSETS.fetch(request);
+    const response = noTransform(await env.ASSETS.fetch(request));
+    if (env.DEV_SIMULATIONS === 'on' && url.searchParams.get('simulate') === 'injected-script') return simulateInjection(response);
+    return response;
   },
 };
+
+/**
+ * Development only: adds to the page what Cloudflare's Web Analytics injects into HTML for
+ * some visitors, a module script from static.cloudflareinsights.com, the way it does it (just
+ * before </body>). The demo must report it as an environmental finding, apart from the guided
+ * path. `npm run check:live` and the screenshots use it; production never sets DEV_SIMULATIONS.
+ */
+const INJECTED_SNIPPET =
+  '<script defer type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vcd15cbe7772f49c399c6a5babf22c1241717689176015" ' +
+  'data-cf-beacon=\'{"token":"0123456789abcdef0123456789abcdef"}\' crossorigin="anonymous"></script>';
+
+async function simulateInjection(response: Response): Promise<Response> {
+  if (!(response.headers.get('Content-Type') ?? '').startsWith('text/html')) return response;
+  const html = (await response.text()).replace('</body>', `${INJECTED_SNIPPET}</body>`);
+  const headers = new Headers(response.headers);
+  headers.delete('Content-Length');
+  headers.delete('ETag');
+  return new Response(html, { status: response.status, headers });
+}
+
+/**
+ * The demo's pages must reach the browser exactly as built. Cloudflare's zone-level Web
+ * Analytics injects its beacon script (static.cloudflareinsights.com) into HTML responses
+ * for some visitors; that script is undeclared, so the guard flags it and the demo would
+ * show a finding nobody made. Cloudflare leaves a response alone when its Cache-Control
+ * says `no-transform`. The rest keeps the static assets' default: revalidate every time.
+ */
+const HTML_CACHE_CONTROL = 'public, max-age=0, must-revalidate, no-transform';
+
+function noTransform(response: Response): Response {
+  // A 304 revalidation carries no Content-Type; it refreshes the cached page's headers, so it gets the same.
+  const html = (response.headers.get('Content-Type') ?? '').toLowerCase().startsWith('text/html');
+  if (!html && response.status !== 304) return response;
+  const headers = new Headers(response.headers);
+  headers.set('Cache-Control', HTML_CACHE_CONTROL);
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
 
 async function vendor(request: Request, env: Env, url: URL): Promise<Response> {
   // Acme Stats' beacon endpoint. It reads nothing and stores nothing.

@@ -107,7 +107,7 @@ const embed = consentEmbed(registry, 'video_player', {
   // Shown until syncEmbeds swaps in the iframe, once "media" is accepted.
   placeholder:
     '<div class="embed-placeholder">' +
-    `<p><strong>This video is hosted by ${video}.</strong> Playing it here sends your IP address to them, so it waits for your consent.</p>` +
+    `<p><strong>Hosted by ${video}.</strong> Playing it sends them your IP address, so it waits for your consent.</p>` +
     '<button type="button" class="primary" data-embed-allow>Allow embedded video</button>' +
     '</div>',
 });

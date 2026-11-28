@@ -18,7 +18,7 @@ By the end you will have:
 
 ## Before you start
 
-You need Node.js 20 or newer and a terminal.
+You need Node.js 22 or newer and a terminal.
 
 > [!NOTE]
 > The commands below install the published packages from npm. To try changes that are not released yet, work inside a clone of the consent-kit repository instead: run `pnpm install` and `pnpm build` at its root, create the site as a folder under `examples/` with the four packages declared as `workspace:*` dependencies, run `pnpm install` again, and use `pnpm exec consent-kit` wherever this page says `npx consent-kit`. The repository itself needs Node.js 22.6 or newer and pnpm 10.

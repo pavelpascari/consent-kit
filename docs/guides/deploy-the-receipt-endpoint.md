@@ -227,7 +227,7 @@ To refuse receipts for policies that were replaced long ago, pass `maxSuperseded
 
 ## Not on Cloudflare
 
-`createReceiptHandler` is a plain Fetch API handler: `(request: Request) => Promise<Response>`. It runs in Deno, Bun and Node.js 20 or newer. Implement the one-method `ReceiptStore` interface for your database, and keep the same two properties: store the hash, not the consent id, and never store the IP address.
+`createReceiptHandler` is a plain Fetch API handler: `(request: Request) => Promise<Response>`. It runs in Deno, Bun and Node.js 22 or newer. Implement the one-method `ReceiptStore` interface for your database, and keep the same two properties: store the hash, not the consent id, and never store the IP address.
 
 ## Related
 

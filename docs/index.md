@@ -75,4 +75,4 @@ flowchart LR
 | `@consent-kit/audit` | The Playwright audit. An optional peer of `consent-kit`. |
 | `@consent-kit/server` | The receiving end of consent receipts: a Fetch API handler and a Cloudflare D1 adapter. |
 
-The published packages run on Node.js 20 or newer. Working on the repository itself needs Node.js 22.6 or newer and pnpm 10.
+The published packages run on Node.js 22 or newer. Working on the repository itself needs Node.js 22.6 or newer and pnpm 10.

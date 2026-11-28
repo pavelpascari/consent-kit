@@ -81,7 +81,7 @@ const handle = createReceiptHandler({
 // handle: (request: Request) => Promise<Response>
 ```
 
-The handler is built on the Fetch API alone, with no framework and no Cloudflare import. It runs in a Worker, in Deno, in Bun or in Node.js 20 or newer.
+The handler is built on the Fetch API alone, with no framework and no Cloudflare import. It runs in a Worker, in Deno, in Bun or in Node.js 22 or newer.
 
 | Option | Required | Default | Meaning |
 | --- | --- | --- | --- |

@@ -185,7 +185,7 @@ The [tutorial](docs/getting-started.md) starts from an empty folder.
 
 ## Development
 
-Requires Node.js 22.6 or newer and pnpm 10. Published packages run on Node.js 20 or newer.
+Requires Node.js 22.6 or newer and pnpm 10. Published packages run on Node.js 22 or newer.
 
 ```sh
 pnpm install

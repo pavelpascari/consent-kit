@@ -17,4 +17,4 @@ An audit that passes shows that the pages it visited behaved as declared during 
 - [Audit reference](https://consent-kit.com/docs/manual/reference/audit/)
 - [Run the audit in CI](https://consent-kit.com/docs/manual/guides/run-the-audit-in-ci/)
 
-Requires Node.js 20 or newer. MIT licensed.
+Requires Node.js 22 or newer. MIT licensed.

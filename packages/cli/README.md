@@ -30,4 +30,4 @@ consent-kit is tooling, not legal advice. Generated documents are unreviewed dra
 - [CLI reference](https://consent-kit.com/docs/manual/reference/cli/)
 - [Build-script helpers](https://consent-kit.com/docs/manual/reference/runtime-api/#build-script-helpers)
 
-Requires Node.js 20 or newer. MIT licensed.
+Requires Node.js 22 or newer. MIT licensed.

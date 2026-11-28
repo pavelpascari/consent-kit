@@ -2,7 +2,7 @@
 
 The receiving end of consent-kit's [consent receipts](https://consent-kit.com/docs/project/#consent-receipts). The banner POSTs one receipt per decision. This package checks the receipt against the policy the site was built from, replaces the consent id with a keyed hash and appends the receipt to storage. It also ships an adapter and a migration for Cloudflare D1.
 
-- `createReceiptHandler(options)` returns `(request: Request) => Promise<Response>`. It is built on the Fetch API alone, with no framework and no Cloudflare import, so it runs in a Worker, in Deno, in Bun or in Node 20+.
+- `createReceiptHandler(options)` returns `(request: Request) => Promise<Response>`. It is built on the Fetch API alone, with no framework and no Cloudflare import, so it runs in a Worker, in Deno, in Bun or in Node 22+.
 - `ReceiptStore` is the storage interface. Its one method is `append`: no method changes or removes a receipt.
 - `createD1ReceiptStore(env.DB)` is a `ReceiptStore` over D1, created by `migrations/0001_consent_receipts.sql`.
 

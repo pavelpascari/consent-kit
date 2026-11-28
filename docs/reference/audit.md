@@ -29,7 +29,7 @@ Install it next to consent-kit, then run the command again:
 
 The package also has its own bin, `consent-kit-audit`. It takes the same arguments. The only difference is the registry: `consent-kit audit` falls back to `privacy.registry.yaml` in the current directory, while `consent-kit-audit` requires `--registry`.
 
-The audit needs Node.js 20 or later and drives Chromium only.
+The audit needs Node.js 22 or later and drives Chromium only.
 
 ## Usage
 

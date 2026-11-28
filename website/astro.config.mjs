@@ -12,9 +12,8 @@ export default defineConfig({
       name: 'consent-kit',
       // from README.md
       tagline: 'consent-kit is a toolkit for keeping a website\'s cookie banner, privacy policy data and actual browser behaviour in agreement.',
-      // TODO: the production URL. With wrangler.jsonc as generated, that is
-      // https://consent-kit.<your-subdomain>.workers.dev (or your custom domain).
-      url: 'https://consent-kit.example.workers.dev',
+      // Production, served by the Worker in wrangler.jsonc on its custom domain.
+      url: 'https://consent-kit.com',
       // from git origin
       repo: 'https://github.com/pavelpascari/consent-kit',
       // install: no install command: package.json is private and the README shows none.

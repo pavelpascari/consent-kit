@@ -19,7 +19,7 @@
   // Serve on <name>.<subdomain>.workers.dev. Set to false once a custom domain is the only public address.
   "workers_dev": true,
   // Required for per-PR preview aliases (wrangler versions upload --preview-alias).
-  "preview_urls": true
-  // Custom domain (the zone must be on the same Cloudflare account). Uncomment, then `npm run deploy`:
-  // "routes": [{ "pattern": "docs.example.com", "custom_domain": true }]
+  "preview_urls": true,
+  // Production. The zone is on the same Cloudflare account; wrangler creates the DNS record and certificate.
+  "routes": [{ "pattern": "consent-kit.com", "custom_domain": true }]
 }

@@ -17,7 +17,7 @@ export function renderReport(report: AuditReport): string[] {
     lines.push(`CONSENT RECEIPTS NOT KEPT: the registry opts out. Reason given: ${receipts.optOut.reason}`, '');
   }
   for (const check of report.checks) {
-    lines.push(`${LABEL[check.status]}  ${check.title}`);
+    lines.push(`${LABEL[check.status]}  ${check.title}${check.note ? ` (${check.note})` : ''}`);
     for (const finding of check.findings) {
       const [first, ...rest] = finding.message.split('\n');
       lines.push(`      ${finding.severity === 'error' ? 'error  ' : 'warning'}  ${first}`);

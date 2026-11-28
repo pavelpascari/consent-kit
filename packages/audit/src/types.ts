@@ -124,6 +124,7 @@ export type FindingCode =
   /** The audit could not operate the banner or the preferences modal. */
   | 'cannot-drive'
   | 'banner-missing'
+  | 'banner-without-consent'
   | 'button-missing'
   | 'unequal-weight'
   | 'preferences-unreachable'
@@ -169,6 +170,8 @@ export interface CheckResult {
   title: string;
   /** `fail`: at least one error finding. `warn`: only warnings. `skipped`: not selected. */
   status: 'pass' | 'warn' | 'fail' | 'skipped';
+  /** Why the check had less to do than usual, e.g. "no purpose asks for consent". */
+  note?: string;
   findings: Finding[];
   durationMs: number;
 }

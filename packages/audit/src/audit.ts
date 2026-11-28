@@ -97,7 +97,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditReport> {
       guardStatuses.push(...outcome.guard);
       violations.push(...outcome.violations);
       if (id !== 'undeclared-drift') elsewhere.push(...outcome.observations);
-      results.set(id, { id, title: CHECK_TITLES[id], status: statusOf(outcome.findings), findings: outcome.findings, durationMs });
+      results.set(id, { id, title: CHECK_TITLES[id], status: statusOf(outcome.findings), findings: outcome.findings, durationMs, ...(outcome.note ? { note: outcome.note } : {}) });
     }
   } finally {
     if (ownBrowser) await browser.close();

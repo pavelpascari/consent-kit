@@ -39,7 +39,12 @@ export interface CheckOutcome {
   guard: GuardStatus[];
   /** What the page's Content-Security-Policy refused in the page itself (not requests). */
   violations: PolicyViolation[];
+  /** Why the check had less to do than usual, shown next to its title (e.g. "no purpose asks for consent"). */
+  note?: string;
 }
+
+/** The note of the checks that drive the banner, on a site that rightly has none. */
+export const NOTHING_TO_CONSENT = 'no purpose asks for consent';
 
 export type BrowserCheckId = Exclude<CheckId, 'attribute-drift' | 'unexercised' | 'guard-installed' | 'csp-violations'>;
 
@@ -118,6 +123,8 @@ function preConsentSilence(env: CheckEnvironment): Promise<CheckOutcome> {
 
 /** 2. Click Reject, then navigate: still nothing consent-bound. */
 function rejectMeansReject(env: CheckEnvironment): Promise<CheckOutcome> {
+  // Nothing to reject: check 1 already covers the site before (and without) any decision.
+  if (env.declared.consentCategories.length === 0) return Promise.resolve({ findings: [], ...NO_SESSIONS, note: NOTHING_TO_CONSENT });
   return oneSession(env, {}, async (session) => {
     const [first, ...rest] = env.pages as [string, ...string[]];
     session.setPhase(BEFORE, []);
@@ -291,6 +298,8 @@ function undeclaredDrift(env: CheckEnvironment): Promise<CheckOutcome> {
     const findings: Finding[] = [];
     session.setPhase(BEFORE, []);
     for (const page of env.pages) await session.visit(page);
+    // Without a consent purpose there is no banner to accept: the journey before a decision is the whole journey.
+    if (env.declared.consentCategories.length === 0) return undeclared(env.declared, session.observations);
     try {
       // The banner is on whichever page is open; the decision applies to the whole site.
       await acceptAll(session, env.banner, 'after accepting all');
@@ -301,6 +310,30 @@ function undeclaredDrift(env: CheckEnvironment): Promise<CheckOutcome> {
     }
     return [...findings, ...undeclared(env.declared, session.observations)];
   });
+}
+
+/**
+ * 7, for a registry with no consent purpose: a banner would ask for a consent nothing needs,
+ * which misleads visitors about what the site does. Every audited page must show none.
+ */
+async function noBannerWanted(env: CheckEnvironment): Promise<CheckOutcome> {
+  const outcome = await oneSession(env, {}, async (session) => {
+    const findings: Finding[] = [];
+    session.setPhase(BEFORE, []);
+    for (const page of env.pages) {
+      await session.visit(page);
+      if (await isVisible(session, env.banner.selectors.banner)) {
+        findings.push({
+          severity: 'error',
+          code: 'banner-without-consent',
+          message: `a consent banner (${env.banner.selectors.banner}) is visible on ${page}, but no purpose in the registry asks for consent. Remove the banner, or declare the purpose it asks about.`,
+          page,
+        });
+      }
+    }
+    return findings;
+  });
+  return { ...outcome, note: NOTHING_TO_CONSENT };
 }
 
 async function measure(session: Session, selector: string): Promise<ButtonMeasure> {
@@ -331,6 +364,7 @@ async function measure(session: Session, selector: string): Promise<ButtonMeasur
  */
 function bannerUx(env: CheckEnvironment): Promise<CheckOutcome> {
   const { selectors } = env.banner;
+  if (env.declared.consentCategories.length === 0) return noBannerWanted(env);
   return oneSession(env, {}, async (session) => {
     const findings: Finding[] = [];
     const [first] = env.pages as [string, ...string[]];

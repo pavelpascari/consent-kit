@@ -6,6 +6,8 @@ The receiving end of consent-kit's [consent receipts](../../README.md#consent-re
 - `ReceiptStore` is the storage interface. Its one method is `append`: no method changes or removes a receipt.
 - `createD1ReceiptStore(env.DB)` is a `ReceiptStore` over D1, created by `migrations/0001_consent_receipts.sql`.
 
+It also receives [data subject requests](../../docs/concepts/subject-requests.md). See [Data subject requests](#data-subject-requests) below.
+
 A complete Worker, with `wrangler.toml` and the deploy steps, is in [`examples/cloudflare-receipts`](../../examples/cloudflare-receipts).
 
 ## Usage
@@ -132,3 +134,40 @@ The table is append-only. `DELETE` is left to the database on purpose, because t
 - No rate limiting or bot filtering. Use Cloudflare's rate limiting rules or WAF on the route. The endpoint is unauthenticated by nature: anyone can send a well-formed receipt with a made-up consent id. The record proves what was received, not who sent it.
 - JSON with duplicate keys is read the way `JSON.parse` reads it (the last key wins).
 - No retries on either side. A receipt lost to a network error is not re-sent; the consent cookie in the browser still holds the decision.
+
+## Data subject requests
+
+`createSubjectRequestHandler(options)` answers the request form that `consent-kit build` generates, on the site's own domain. It takes a same-origin POST of `application/x-www-form-urlencoded`, up to 4 KB, and checks the email, the type, the details (at most 2000 characters) and a honeypot. It hashes the consent id in `cc_cookie` with the receipts' key, so the request joins that browser's receipts. It stores the request first and only then emails the controller's mailbox. Every answer is the same 303 to `<path>?request=<id>`. The complete reference is [docs/reference/subject-requests.md](../../docs/reference/subject-requests.md).
+
+```ts
+import { cloudflareEmailSender, createD1ReceiptStore, createD1SubjectRequestStore, createSubjectRequestHandler } from '@consent-kit/server';
+import requestsManifest from './consent.gen/subject-requests.manifest.gen.json';
+
+const handle = createSubjectRequestHandler({
+  store: createD1SubjectRequestStore(env.DB),
+  receipts: createD1ReceiptStore(env.DB),
+  hmacKey: env.RECEIPTS_HMAC_KEY,
+  allowedOrigins: ['https://www.example.com'],
+  manifest: requestsManifest,
+  notifySender: cloudflareEmailSender(env.PRIVACY_EMAIL),
+  from: 'Privacy requests <requests@example.com>',
+});
+// fetch(request, env, ctx) { return handle(request, ctx); }   // emails after the answer
+```
+
+- **Failures.** A store failure is a 503 (`server/store-failed`): the visitor learns that the request was not received, and nothing is emailed. An email failure goes to `onEmailError` with the request id only. The request stays stored with `notifiedAt` empty, and `remindDueRequests` lists it every day until it is closed.
+- **Confirmation** (only when the registry has `requesterEmail`). The link is signed with HMAC, valid for 7 days and used once. Opening it shows a page whose button POSTs the token back; only that POST, same-origin, confirms. Each address gets at most one email an hour, reserved atomically before sending, keyed by an HMAC of the address lowercased and without a `+tag`. All addresses together get at most `maxConfirmationsPerHour` (default 100). `onConfirmationCapReached` reports the cap without personal data. Rate rows are deleted once their hour is over. Put a Cloudflare rate-limiting rule in front of the route: this package stores no IP addresses.
+- **Storage.** `SubjectRequestStore`, with `createMemorySubjectRequestStore` and `createD1SubjectRequestStore` over `migrations/0002_subject_requests.sql`. The table is STRICT, and its triggers keep a request's content fixed and a closed request untouched.
+- **Tasks.** `remindDueRequests({ store, sender, manifest, from, withinDays: 7 })` and `sweepClosedRequests({ store, retention })` run from a Cron Trigger. `findReceipts` and `eraseReceipts` are for the person answering; no handler calls them.
+
+### Email adapters
+
+All of them use `fetch` or a Worker binding, and none of them logs a message, an address or a response body.
+
+| Adapter | Verified against |
+| --- | --- |
+| `cloudflareEmailSender(env.SEND_EMAIL)`: the `send_email` binding's structured `send({ from, to, subject, text, replyTo })`, without MIME and without importing `cloudflare:email`. | <https://developers.cloudflare.com/email-service/api/send-emails/workers-api/>, <https://developers.cloudflare.com/email-service/configuration/send-bindings/>, <https://developers.cloudflare.com/email-routing/email-workers/send-email-workers/> (Email Sending public beta: <https://developers.cloudflare.com/changelog/post/2026-04-16-email-sending-public-beta/>) |
+| `resendEmailSender({ apiKey })`: `POST https://api.resend.com/emails`, bearer key, `User-Agent` set, `{ from, to: [to], subject, text, reply_to }`. | <https://resend.com/docs/api-reference/emails/send-email> |
+| `postmarkEmailSender({ serverToken })`: `POST https://api.postmarkapp.com/email`, `X-Postmark-Server-Token`, `{ From, To, Subject, TextBody, ReplyTo, MessageStream }`, success only with `ErrorCode: 0`. | <https://postmarkapp.com/developer/api/email-api> |
+
+These were checked against the official pages in November 2026, and the tests assert the exact request each adapter sends. Not verified: the JSON shape of Resend's error body (the adapter reads only the status), and delivery through the structured binding call under local `wrangler dev`.

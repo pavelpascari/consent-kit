@@ -112,6 +112,17 @@ A registry that does not validate fails `check`, `build`, `docs` and `release` w
 | `receipts/endpoint-needs-consent` | The `endpoint` artefact that covers `receipts.endpoint` (the longest matching prefix) is bound to a consent purpose. A receipt is sent for a rejection too, so its endpoint cannot wait for consent. | Bind that artefact to a purpose with another lawful basis, or declare a separate endpoint artefact for the receipts. |
 | `receipts/vague-reason` | The reason given for `receipts.optOut` is a stock non-reason ("n/a", "not needed", "TODO", "later") or says nothing. | Say why the site can do without proof of its visitors' decisions: where else they are recorded, or the ticket that tracks adding an endpoint. |
 
+## Subject requests
+
+| Rule | Meaning | Fix |
+| --- | --- | --- |
+| `subject-requests/endpoint-not-same-origin` | `subjectRequests.endpoint` is not a site-relative path, has a query or fragment, or is written in a way browsers read differently. On another origin the browser would not send the consent cookie, so the request could not be tied to its receipts. | Write a path such as `/privacy/requests` and route it to the handler on the site's own domain. |
+| `subject-requests/unknown-type` | `subjectRequests.types` lists something other than `access` or `erasure`. | Remove it. Other requests still reach the controller's contact. |
+| `subject-requests/retention-format` | `subjectRequests.retention` is not `<n>d` or `<n>y`. | Write how long a closed request is kept, e.g. `3y` or `400d`. |
+| `subject-requests/unknown-processor` | `subjectRequests.requesterEmail.processor` is not a declared processor. | Declare the email provider under `processors`, or fix the id. |
+| `subject-requests/invalid-notify` | `subjectRequests.notify` is not an email address. | Write the mailbox, e.g. `privacy@example.com`. |
+| `subject-requests/purpose-id-taken` | A purpose uses the id `subject-requests`, which the section adds as a built-in purpose. | Rename the purpose, or remove it and let the built-in one describe the handling of requests. |
+
 ## Presets
 
 | Rule | Meaning | Fix |

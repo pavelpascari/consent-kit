@@ -27,6 +27,7 @@ Besides purposes, processors, artefacts and collection points, the registry hold
 | `dataCategories`, `dataSubjectCategories`, `retentionEvents` | no | Names for the ids used by purposes. Once a map exists, every id used must be declared in it. `dataCategories.<id>.special: true` marks an Art. 9 category. |
 | `securityMeasures` | no (advisory gap) | General description of the security measures, for the Art. 30 record. |
 | `receipts` | yes once a purpose has `basis: consent`: `{ endpoint }` or `{ optOut: { reason } }` | Where the proof of each consent decision goes. See [Consent receipts](#consent-receipts). |
+| `subjectRequests` | no: `{ endpoint, notify, types, retention, requesterEmail? }` | A form on the site for access and erasure requests. See [Data subject requests](#data-subject-requests). |
 
 A processor that no artefact uses and no purpose lists is a validation error (`processor/unreferenced`). Every one of these fields has change kinds of its own in `consent-kit diff`; none is reported as an unclassified change. `privacy.documents.json` still carries the free-form `intro` and `outro` of the privacy policy, phrase overrides and the cookie-table links, and nothing else.
 
@@ -143,6 +144,20 @@ Nothing else is in the body: no user agent, no page URL, no other cookie content
 
 **Audit.** The check "Consent receipts: one per decision" accepts everything and rejects everything, each in a fresh context, then withdraws what was accepted, and requires exactly one POST to the endpoint per decision, with exactly the fields above, the consent cookie's `consentId`, the right event and purposes, and the audited registry's policy hash. With the opt-out it is a warning that carries the reason.
 
+## Data subject requests
+
+With a `subjectRequests` section, consent-kit gives a site the building blocks to receive access and erasure requests. It receives, records, notifies and reminds; a person gathers or deletes the data and answers.
+
+```yaml
+subjectRequests:
+  endpoint: /privacy/requests      # on the site's own domain, so the consent cookie comes along
+  notify: privacy@example.com
+  types: [access, erasure]
+  retention: 3y                    # how long a closed request is kept
+```
+
+`consent-kit build` writes the form (`subject-request-form.<locale>.html`, a plain POST that the strict policy admits) and `subject-requests.manifest.gen.json`. The documents list the built-in purpose "Handling your data protection requests" (legal obligation) and link the form. `createSubjectRequestHandler` in `@consent-kit/server` stores each request and ties it to the browser's consent receipts by the same keyed hash. It then emails the controller's mailbox with a fulfilment checklist built from the registry. It answers with the same 303 whatever it knows, and can email the requester a confirmation link, which only a POST from its page uses. `remindDueRequests` and `sweepClosedRequests` run from a Cron Trigger. Email goes through Cloudflare's `send_email` binding, Resend or Postmark. The audit checks that the form is reachable and posts same-origin. See [the concept](docs/concepts/subject-requests.md) and [the guide](docs/guides/receive-data-subject-requests.md).
+
 ## Packages
 
 | Package | Directory | What it provides |
@@ -152,7 +167,7 @@ Nothing else is in the body: no user agent, no page URL, no other cookie content
 | `@consent-kit/presets` | `packages/presets` | Provider presets: versioned, sourced declarations of third-party tools that a registry adopts with a `presets` entry instead of declaring the processor and artefacts by hand. See its README and CONTRIBUTING guide. |
 | `@consent-kit/guard` | `packages/guard` | The browser runtime guard: `installGuard` for bundled code and `renderInlineGuard` for the inline `<head>` script. |
 | `@consent-kit/storage` | `packages/storage` | `createStorage`, a typed, consent-aware facade over cookies and web storage with `clearUnconsented()` for cleanup after a withdrawal; `syncEmbeds`, which activates embed placeholders; `installConsentReceipts`, which the generated CookieConsent module calls to send consent receipts; and the generator for a project's storage module. |
-| `@consent-kit/server` | `packages/server` | The receiving end of consent receipts: `createReceiptHandler`, a framework-free Fetch API handler that validates each receipt against the build's receipt manifest, hashes the consent id with HMAC-SHA-256 and appends it through a `ReceiptStore`; `createD1ReceiptStore` and the SQL migration for Cloudflare D1. See its README and `examples/cloudflare-receipts`. |
+| `@consent-kit/server` | `packages/server` | The receiving end of consent receipts and of data subject requests (`createSubjectRequestHandler`, its D1 store and migration, the reminder, the retention sweep and email adapters for Cloudflare, Resend and Postmark). For receipts: `createReceiptHandler`, a framework-free Fetch API handler that validates each receipt against the build's receipt manifest, hashes the consent id with HMAC-SHA-256 and appends it through a `ReceiptStore`; `createD1ReceiptStore` and the SQL migration for Cloudflare D1. See its README and `examples/cloudflare-receipts`. |
 | `eslint-plugin-consent-kit` | `packages/eslint-plugin` | The `consent-kit/no-raw-storage` rule and a `recommended` flat config. |
 | `consent-kit` | `packages/cli` | The `consent-kit` command: `check`, `diff`, `build`, `docs`, `release`, `script-tag` and `audit`. Also re-exports the helpers a site's build script needs (`parseRegistry`, `consentScriptTag`, `consentEmbed`, `guardManifest`, `contentSecurityPolicy`, `renderInlineGuard`). |
 | `@consent-kit/documents` | `packages/documents` | Generates the privacy policy, cookie table, record of processing (Art. 30), processor list, field notices and changelog entry in English and German from a phrase library. Every phrase is an unreviewed draft until a lawyer's review is recorded; documents say so visibly. Run it as `consent-kit docs`. |

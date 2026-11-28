@@ -24,6 +24,9 @@ Written to `src/consent.gen/` unless `--out` says otherwise.
 | `registry.gen.ts` | The registry's ids as TypeScript types and constants. | Your code, for type-safe references to purposes, processors and artefacts. |
 | `policy.json` | The registry in canonical form with its hash. | Tools that need the policy hash or the canonical registry. |
 | `receipts.manifest.gen.json` | The policies a receipt endpoint accepts receipts for. Only written when the registry declares `receipts.endpoint`. | The receipt endpoint (`@consent-kit/server`). |
+| `subject-request-form.<locale>.html` | The request form as an HTML fragment: a plain same-origin POST, labelled fields, a honeypot, no script, no inline style. Only with `subjectRequests`. | Your HTML build: embed it in a page linked from every page. |
+| `subject-request-page.<locale>.html` | The form as a complete page. Only with `subjectRequests`. | A site without a page of its own for it. |
+| `subject-requests.manifest.gen.json` | Endpoint, types, mailbox, retention, policy hash, pages, email texts and fulfilment checklists. Only with `subjectRequests`. | The request handler (`@consent-kit/server`). |
 
 Commit the generated files or generate them in the build; either works, as long as CI runs `build --check` or the build itself.
 
@@ -125,6 +128,10 @@ The hash does not depend on the order of purposes, processors, artefacts, collec
 ```
 
 The first policy is the one this build sends. After it come the released policies from the lock's `history`, newest first, leaving out releases that sent no receipts. See [receipts and server reference](receipts-and-server.md#the-receipt-manifest).
+
+### subject-requests.manifest.gen.json
+
+See [subject requests reference](subject-requests.md#subject-requestsmanifestgenjson). The form, the pages, the emails and the checklists use the phrase overrides of `privacy.documents.json`; the manifest lists the phrases in it that are still unreviewed.
 
 ## From `consent-kit docs`
 

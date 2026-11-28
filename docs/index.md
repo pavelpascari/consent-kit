@@ -44,7 +44,7 @@ flowchart LR
 ## Sections
 
 - **[Getting started](getting-started.md)**: a tutorial that takes a static site from an empty folder to a passing audit.
-- **Concepts** explain how the parts fit and why they are built the way they are: [the registry model](concepts/registry-model.md), [how consent flows at runtime](concepts/runtime-consent-flow.md), [material changes and re-consent](concepts/material-changes.md), [consent receipts](concepts/receipts.md), [Global Privacy Control](concepts/global-privacy-control.md), [documents and phrase review](concepts/documents-and-phrase-review.md), and [the threat model and known limits](concepts/threat-model-and-limits.md).
+- **Concepts** explain how the parts fit and why they are built the way they are: [the registry model](concepts/registry-model.md), [how consent flows at runtime](concepts/runtime-consent-flow.md), [material changes and re-consent](concepts/material-changes.md), [consent receipts](concepts/receipts.md), [Global Privacy Control](concepts/global-privacy-control.md), [documents and phrase review](concepts/documents-and-phrase-review.md), [the threat model and known limits](concepts/threat-model-and-limits.md), and [data subject requests](concepts/subject-requests.md).
 - **Guides** are task instructions. Each assumes you have a project that builds.
 - **Reference** pages are complete and dry: [registry fields](reference/registry.md), [validation rules](reference/validation-rules.md), [change classifications](reference/change-classifications.md), [the CLI](reference/cli.md), [generated files](reference/generated-files.md) and the rest.
 - **[FAQ and compliance notes](faq.md)**: what consent-kit establishes and what it does not.
@@ -58,6 +58,7 @@ flowchart LR
 | A lawyer reviewing phrases and documents | [FAQ and compliance notes](faq.md), [documents and phrase review](concepts/documents-and-phrase-review.md), [record a legal review](guides/record-a-legal-review.md), [documents reference](reference/documents.md), [the threat model and known limits](concepts/threat-model-and-limits.md). |
 | A contributor adding a preset | [Add a vendor with a preset](guides/add-a-vendor-with-a-preset.md), [contribute a preset](guides/contribute-a-preset.md), [presets reference](reference/presets.md). |
 | An operator running the receipt endpoint | [Consent receipts](concepts/receipts.md), [deploy the receipt endpoint](guides/deploy-the-receipt-endpoint.md), [receipts and server reference](reference/receipts-and-server.md). |
+| An operator receiving data subject requests | [Data subject requests](concepts/subject-requests.md), [receive data subject requests](guides/receive-data-subject-requests.md), [subject requests reference](reference/subject-requests.md). |
 
 ## Packages
 

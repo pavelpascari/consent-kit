@@ -163,11 +163,13 @@ interface StoredReceipt {
 }
 ```
 
-The interface has one method. No method changes or removes a receipt. To store receipts somewhere other than D1, implement `append`.
+The interface has one method. No method changes a receipt. To store receipts somewhere other than D1, implement `append`.
+
+For answering [data subject requests](subject-requests.md), `SubjectReceiptStore` adds `listBySubject(subjectHash)` and `deleteBySubject(subjectHash)`, which `findReceipts` and `eraseReceipts` use. The memory and D1 stores implement them. The receipt handler never reads or deletes, and the request handler only counts.
 
 | Export | What it is |
 | --- | --- |
-| `createD1ReceiptStore(db)` | A `ReceiptStore` over a D1 database. One `INSERT` per receipt; it never updates or deletes. `db` is typed structurally as `D1DatabaseLike`, which a real `env.DB` binding satisfies. |
+| `createD1ReceiptStore(db)` | A `SubjectReceiptStore` over a D1 database. The handler makes one `INSERT` per receipt; nothing updates a row, and only `deleteBySubject` (called by a person, through `eraseReceipts`) deletes. `db` is typed structurally as `D1DatabaseLike`, which a real `env.DB` binding satisfies. |
 | `createMemoryReceiptStore()` | A store that keeps receipts in an array (`.receipts`), for tests and local development. |
 | `subjectHasher(key)` | Returns the function that turns a consent id into the subject hash. Use it to find a visitor's rows by the consent id they present. |
 | `checkReceipt`, `parseReceiptManifest` | The checks the handler runs, for use outside it. |

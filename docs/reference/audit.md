@@ -145,6 +145,7 @@ A check that crashes, for example because the site is unreachable or the exercis
 | `undeclared-drift` | `6. Undeclared drift` |
 | `banner-ux` | `7. Banner UX` |
 | `consent-receipts` | `Consent receipts: one per decision` |
+| `subject-requests` | `Subject requests reachable` |
 | `attribute-drift` | `Coverage: attribute drift` |
 | `unexercised` | `Coverage: unexercised declarations` |
 | `guard-installed` | `Setup: runtime guard installed` |
@@ -275,6 +276,24 @@ Findings:
 
 A `policyHash` mismatch usually means the site was built from a different registry than the one passed to the audit. See [Receipts](../concepts/receipts.md).
 
+### `subject-requests`
+
+Only with `subjectRequests`; without it, it passes with the note "the registry declares no subject requests". In one fresh context, before any consent decision:
+
+1. It loads the audited pages until one has a form whose action has the endpoint's path. Failing that, it follows up to 25 same-origin links from them.
+2. The form must POST to the site's own origin.
+3. It fills in `email` with `audit-<time>@consent-kit.invalid` (RFC 2606 reserves `.invalid`), picks the first type and submits. The endpoint must answer the POST with `303 See Other`.
+4. The submission must make the browser contact no third party that the form page itself did not already contact.
+
+Findings:
+
+- **Fails** (`subject-request-form-missing`): no page has the form or links to one that has it.
+- **Fails** (`subject-request-form-foreign`): the form posts to another origin, or not with POST.
+- **Fails** (`subject-request-not-accepted`): the form has no email field or submit button, or the endpoint did not answer 303.
+- **Fails** (`subject-request-third-party`): the submission contacted a third party.
+
+It does not prove that the request was stored, that the mailbox was emailed, or that anyone answers. Those happen on the server, out of the browser's sight. Against a live site it files one real request, which the controller should close as an audit test. The handler of `@consent-kit/server` stores and notifies it like any other, but sends no confirmation email to an `.invalid` address.
+
 ### `attribute-drift`
 
 Derived. Compares every observed cookie that the registry declares with its declaration.
@@ -331,6 +350,7 @@ A registry in which no purpose has `basis: consent` describes a site with no ban
 | `undeclared-drift` | Loads every page once and does not look for an Accept button. |
 | `banner-ux` | Fails for every page that shows a banner (`banner-without-consent`), with the note. |
 | `consent-receipts` | Passes without a browser session when the registry has no `receipts` section. |
+| `subject-requests` | Unaffected: it needs no consent decision. |
 
 The note is printed after the title, as in `PASS  2. Reject means reject (no purpose asks for consent)`, and is the `note` field of the check in the JSON report.
 

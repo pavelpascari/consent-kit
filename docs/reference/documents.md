@@ -41,12 +41,29 @@ Sections are numbered in order; a section that does not apply is left out.
 | Recipients and processors | `processors`, with the purposes each receives data for. |
 | Transfers to third countries | Processors whose `country` is outside the EU/EEA, with their `transferMechanism`. |
 | Cookies and similar technologies | A link to the cookie table (`cookieTableLinks`, or the generated file's name). |
-| Your rights | Fixed text. |
+| Your rights | Fixed text. With `subjectRequests`: a link to the request form (`subjectRequestFormLinks`, or the endpoint), the types it takes, and how long a request record is kept after closing. |
 | Withdrawing your consent | The consent purposes and how to withdraw. With `receipts.endpoint`, a sentence that each choice is kept as proof and what the record holds. With the opt-out, nothing about a record; the opt-out reason is never printed. |
 | Right to lodge a complaint | `controller.supervisoryAuthority` |
 | Automated decision-making | `purposes[].automatedDecisionMaking` |
 | Whether you are required to provide data | `collectionPoints[].fields[].provision` and `.consequence`, when there are collection points |
 | (the `outro` slot) | `privacy.documents.json` |
+
+### The built-in purpose of subjectRequests
+
+With `subjectRequests`, every document lists the purpose `subject-requests`, "Handling your data protection requests", under legal obligation. It is listed like any other: with its data categories, storage period ("3 years after the request is closed"), recipients and data subjects. Its texts and the names of its data categories, data subjects and retention event come from the phrase library, unless the registry's glossaries name the same ids. They count as used only in the documents that print them.
+
+### Fulfilment checklist
+
+`fulfilmentChecklist(registry, type, { locale? })` returns, as plain text, the steps for answering one request type. `consent-kit build` puts one per offered type and locale into `subject-requests.manifest.gen.json`, and the handler adds it to every notification. The steps are:
+
+1. Check that the request comes from the person the data is about (Art. 12(6)).
+2. For each purpose (the built-in one included), its data categories, basis and retention. Where its data lives: its artefacts, its collection points, and for the built-in purpose the request records. Then its recipients.
+3. Each third-party processor, with its `subjectRequestProcess`, or a line saying that none is recorded.
+4. For erasure only: the purposes under `legal_obligation`, whose data must be kept (Art. 17(3)(b)).
+5. With `receipts.endpoint`: `findReceipts` for access, and for erasure the decision whether receipts are still needed as proof before `eraseReceipts`.
+6. Answer by the due date, extend with reasons if needed (Art. 12(3)), and close the request with its outcome.
+
+The checklist lists what the registry declares, and nothing more.
 
 ### Field notices
 

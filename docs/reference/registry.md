@@ -37,6 +37,7 @@ Unknown fields are rejected everywhere (`schema/unknown-property`). A complete, 
 | `securityMeasures` | localized text | No | General description of the technical and organisational security measures (Art. 30(1)(g) GDPR). Printed in the record of processing. Absent: an advisory gap in the documents report. |
 | `csp` | object | No | Deviations from the strict Content-Security-Policy. Absent: the strict policy, enforced. See [csp](#csp). |
 | `receipts` | object | Yes, once any purpose has `basis: consent` | Where the proof of each consent decision goes. See [receipts](#receipts). |
+| `subjectRequests` | object | No | Receiving access and erasure requests through a form on the site. Adds the built-in purpose `subject-requests`. See [subjectRequests](#subjectrequests). |
 | `presets` | [Preset use](#presets)[] | No | Adopted provider presets. Expanded into `processors` and `artefacts` when the file is loaded. |
 
 ## Controller
@@ -91,7 +92,7 @@ purposes:
 | `title` | localized text | Yes | | The category name in the banner and the heading in the documents. |
 | `description` | localized text | Yes | | What is done, with which data, and why. Shown in the banner and the documents. For a consent purpose a description that is nothing more than a stock phrase such as "marketing purposes" or "analytics" is rejected (`purpose/vague-text`). |
 | `dataCategories` | string[], unique | Yes, may be `[]` | | Kinds of personal data processed, as ids. Printed in the documents under their `dataCategories` names. |
-| `retention` | string | Yes | | `session`, `until-withdrawn`, `<n>d`, or `<n>d-after-<event>`. Printed as the storage period. Anything else: `purpose/invalid-retention`. |
+| `retention` | string | Yes | | `session`, `until-withdrawn`, `<n>d` or `<n>y` (calendar years), or either followed by `-after-<event>`. Printed as the storage period. Anything else: `purpose/invalid-retention`. Years compare with days only where every calendar year settles it: `1y` is longer than `364d`, shorter than `367d`, and neither longer nor shorter than `365d`. |
 | `default` | `denied` or `granted` | No | `denied` | Only allowed on a consent purpose, where it must be `denied` or absent (`purpose/consent-default-not-denied`). On any other basis it is an error (`purpose/default-on-non-consent`). |
 | `legitimateInterest` | localized text | Yes when `basis: legitimate_interest`; an error on any other basis | | The interest pursued (Art. 13(1)(d) GDPR). Printed with the purpose in the privacy policy. |
 | `automatedDecisionMaking` | `false`, or `{ logic, consequences }` (both localized text) | Yes | | Art. 13(2)(f) GDPR. `false` states that none takes place. `true` alone is not accepted: the article asks for the logic and the consequences. Introducing it is `needs_review`. |
@@ -282,6 +283,30 @@ receipts:
 | `receipts.optOut.reason` | string | No receipts are sent. `check` and `build` print the warning `receipts/opted-out` with the reason; the audit report states it. A stock non-reason such as "n/a", "not needed" or "TODO" is rejected (`receipts/vague-reason`). |
 
 See [consent receipts](../concepts/receipts.md) and [opt out of receipts](../guides/opt-out-of-receipts.md).
+
+## subjectRequests
+
+Optional. Receiving data subject requests (access, Art. 15, and erasure, Art. 17 GDPR) through a form on the site's own domain. See [data subject requests](../concepts/subject-requests.md).
+
+```yaml
+subjectRequests:
+  endpoint: /privacy/requests
+  notify: privacy@example.com
+  types: [access, erasure]
+  retention: 3y
+  requesterEmail:
+    processor: resend
+```
+
+| Field | Type | Required | What it changes |
+| --- | --- | --- | --- |
+| `endpoint` | a site-relative path, no query or fragment | Yes | Where the generated form posts and the handler answers. Never another origin, so that the browser sends its consent cookie (`subject-requests/endpoint-not-same-origin`). |
+| `notify` | email address | Yes | Every request is emailed here (`subject-requests/invalid-notify`). |
+| `types` | `access`, `erasure`; at least one, unique | Yes | The choices of the form, and what the handler accepts (`subject-requests/unknown-type`). |
+| `retention` | `<n>d` or `<n>y` | Yes, no default | How long a request record is kept after the request is closed (`subject-requests/retention-format`). Printed in the privacy policy and the form's notice. |
+| `requesterEmail.processor` | processor id | No | Also email the requester a confirmation link, through this declared processor (`subject-requests/unknown-processor`). The processor becomes the recipient of the built-in purpose and counts as referenced. |
+
+With the section, `build` writes the request form, its page and `subject-requests.manifest.gen.json` (see [generated files](generated-files.md#subject-requestsmanifestgenjson)). The documents list the built-in purpose `subject-requests` ("Handling your data protection requests"). Its basis is `legal_obligation`, its data categories are `requester_email` and `request_details`, its data subjects are `requesters`, and its retention is `<retention>-after-subject-request-closed`. Its recipients are the `requesterEmail` processor or none. It is derived, not written into `purposes`, and no purpose may use its id while the section exists (`subject-requests/purpose-id-taken`). The registry has no site origin, so the validator cannot check that `notify` is on the site's domain.
 
 ## presets
 

@@ -136,6 +136,27 @@ Copy keys from the output of `consent-kit check` or `consent-kit diff`; do not w
 | `receipts.removed` | `needs_confirmation` | `needs_confirmation` | The whole `receipts` section is gone (only valid without consent purposes). |
 | `receipts.opt_out_reason_changed` | `not_material` | `not_material` | The opt-out reason was reworded. |
 
+### Subject requests
+
+Attributed to the built-in purpose `subject-requests` (basis `legal_obligation`). It has no version to bump: a material change to a processor that only it uses asks for a notice update, not a bump.
+
+| Kind | Classification | When |
+| --- | --- | --- |
+| `subject_requests.added` | `not_material` | The section was added. |
+| `subject_requests.removed` | `needs_confirmation` | The section is gone, and with it the form. |
+| `subject_requests.type_added` | `not_material` | A request type is offered. |
+| `subject_requests.type_removed` | `needs_confirmation` | A request type is no longer offered. |
+| `subject_requests.retention_shorter` | `not_material` | Closed requests are kept for less time. |
+| `subject_requests.retention_longer` | `needs_confirmation` | Closed requests are kept longer. |
+| `subject_requests.retention_changed` | `needs_confirmation` | Neither provably shorter nor longer, e.g. `365d` to `1y`. |
+| `subject_requests.retention_reformatted` | `not_material` | The same duration, spelt differently. |
+| `subject_requests.endpoint_changed` | `not_material` | The endpoint moved. |
+| `subject_requests.notify_changed` | `needs_confirmation` | Requests go to another mailbox. |
+| `subject_requests.requester_email_added` | `needs_confirmation` | A provider now receives the requester's address. |
+| `subject_requests.requester_email_processor_changed` | `needs_confirmation` | Another provider receives it. |
+| `subject_requests.requester_email_removed` | `not_material` | No more confirmation emails. |
+| `subject_requests.unclassified_changed` | `material` | Any other difference in the section. |
+
 ### Purposes
 
 | Kind | Consent purposes | Other purposes | When |

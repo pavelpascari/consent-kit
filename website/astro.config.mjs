@@ -16,7 +16,8 @@ export default defineConfig({
       url: 'https://consent-kit.com',
       // from git origin
       repo: 'https://github.com/pavelpascari/consent-kit',
-      // install: no install command: package.json is private and the README shows none.
+      // The install command shown on the landing page.
+      install: 'npm install --save-dev @consent-kit/cli',
       nav: [
         { label: 'Docs', href: '/docs/' },
         { label: 'Blog', href: '/blog/' },

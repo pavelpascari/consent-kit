@@ -1,0 +1,80 @@
+# The same notes app without a banner: statistics without cookies, on a legitimate
+# interest, and no embedded video. Nothing asks for consent, so there is no banner.
+# Whether a legitimate interest covers your statistics is your call (and your counsel's).
+version: 1
+
+controller:
+  name: Tidy Notes (example)
+  contact: privacy@tidynotes.example
+  address: Example Street 1, 10115 Berlin, Germany
+  dpo: false
+  supervisoryAuthority:
+    name: Example Data Protection Authority
+    url: https://dpa.example
+
+locales: [en]
+defaultLocale: en
+
+purposes:
+  - id: essential
+    version: 1
+    basis: legitimate_interest
+    title:
+      en: Signing in
+    description:
+      en: Keeps you signed in.
+    legitimateInterest:
+      en: Running the app you signed up for.
+    dataCategories: [account_session]
+    retention: 182d
+    automatedDecisionMaking: false
+    dataSubjects: [users]
+    processors: []
+
+  - id: analytics
+    version: 1
+    basis: legitimate_interest
+    title:
+      en: Visitor statistics
+    description:
+      en: Counts page views with Plausible, without cookies and without a visitor id, so I can see which features people use.
+    legitimateInterest:
+      en: Knowing which parts of the app are used, from counts that identify no one.
+    dataCategories: [page_views]
+    retention: 2y
+    automatedDecisionMaking: false
+    dataSubjects: [users]
+
+processors: []
+
+artefacts:
+  - id: session
+    kind: cookie
+    name: tn_session
+    duration: 30d
+    httpOnly: true
+    sameSite: Lax
+    purposes: [essential]
+    description:
+      en: Keeps you signed in.
+
+collectionPoints: []
+
+dataCategories:
+  account_session: { title: { en: Sign-in session } }
+  page_views: { title: { en: Pages viewed } }
+
+dataSubjectCategories:
+  users: { title: { en: People who use Tidy Notes } }
+
+securityMeasures:
+  en: All traffic is encrypted with TLS. Passwords are stored only as hashes.
+
+# Plausible comes from a preset: it writes the processor, the script and the
+# event endpoint. You only pick the purpose and your script's file name.
+presets:
+  - use: plausible
+    version: 1
+    purpose: analytics
+    with:
+      script: pa-XXXXX.js

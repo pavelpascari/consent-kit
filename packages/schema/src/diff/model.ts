@@ -119,6 +119,18 @@ export const CHANGE_KINDS = {
   'csp.reporting_changed': NOT_MATERIAL,
   'csp.reason_changed': NOT_MATERIAL,
 
+  // Consent receipts. Attributed to the consent purposes, whose decisions they prove. Where
+  // receipts go says nothing new to the visitor; keeping none, or no longer saying whether any
+  // are kept, gives up the proof of every decision, so a person confirms it.
+  /** An endpoint where there was none, or an opt-out. */
+  'receipts.endpoint_declared': NOT_MATERIAL,
+  'receipts.endpoint_changed': NOT_MATERIAL,
+  /** The opt-out, where there was an endpoint or no statement. */
+  'receipts.opted_out': CONFIRM,
+  /** The whole section is gone (only valid without consent purposes). */
+  'receipts.removed': CONFIRM,
+  'receipts.opt_out_reason_changed': NOT_MATERIAL,
+
   'purpose.added': MATERIAL,
   'purpose.removed': NOT_MATERIAL,
   'purpose.basis_changed': REVIEW,

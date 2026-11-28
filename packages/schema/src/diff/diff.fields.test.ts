@@ -329,6 +329,72 @@ describe('content security policy', () => {
   });
 });
 
+describe('consent receipts', () => {
+  const optOut = (reason = 'Receipts are kept by the parent site, ticket PRIV-12.') => ({ optOut: { reason } });
+  const receipts = (value: Registry['receipts']) => full((r) => (value === undefined ? delete r.receipts : (r.receipts = value)));
+  const between = (before: Registry['receipts'], after: Registry['receipts']) => only(diffRegistry(receipts(before), receipts(after)));
+
+  it('declaring an endpoint, where there was none or an opt-out, is not material', () => {
+    expect(shape(between(undefined, { endpoint: '/consent-receipts' }))).toEqual({
+      kind: 'receipts.endpoint_declared',
+      classification: 'not_material',
+      affects: ['analytics:changelog'],
+    });
+    expect(between(optOut(), { endpoint: '/consent-receipts' })).toMatchObject({ kind: 'receipts.endpoint_declared', path: 'receipts.endpoint', before: optOut(), after: '/consent-receipts' });
+  });
+
+  it('moving the endpoint is not material', () => {
+    expect(between({ endpoint: '/consent-receipts' }, { endpoint: '/api/receipts' })).toMatchObject({
+      kind: 'receipts.endpoint_changed',
+      path: 'receipts.endpoint',
+      classification: 'not_material',
+      before: '/consent-receipts',
+      after: '/api/receipts',
+    });
+  });
+
+  it('switching to the opt-out needs a confirmation, and never re-consent', () => {
+    const diff = diffRegistry(receipts({ endpoint: '/consent-receipts' }), receipts(optOut()));
+    expect(shape(only(diff))).toEqual({ kind: 'receipts.opted_out', classification: 'needs_confirmation', affects: ['analytics:confirmation'] });
+    expect(only(diff)).toMatchObject({ path: 'receipts.optOut', before: { endpoint: '/consent-receipts' }, after: optOut() });
+    expect(diff.reconsentRequired).toBe(false);
+    expect(diff.purposesNeedingBump).toEqual([]);
+    // Stating the opt-out for the first time is the same decision.
+    expect(between(undefined, optOut()).kind).toBe('receipts.opted_out');
+  });
+
+  it('removing the section needs a confirmation too', () => {
+    expect(shape(between({ endpoint: '/consent-receipts' }, undefined))).toEqual({ kind: 'receipts.removed', classification: 'needs_confirmation', affects: ['analytics:confirmation'] });
+    expect(between(optOut(), undefined)).toMatchObject({ kind: 'receipts.removed', path: 'receipts' });
+  });
+
+  it('a reworded opt-out reason is not material', () => {
+    expect(between(optOut(), optOut('The parent site keeps them, ticket PRIV-13.'))).toMatchObject({ kind: 'receipts.opt_out_reason_changed', path: 'receipts.optOut.reason', classification: 'not_material' });
+  });
+
+  it('is attributed to the consent purposes, and to nobody else', () => {
+    const before = receipts({ endpoint: '/consent-receipts' });
+    const after = receipts(optOut());
+    after.purposes.find((p) => p.id === 'analytics')!.basis = 'legitimate_interest';
+    after.purposes.find((p) => p.id === 'analytics')!.legitimateInterest = { en: 'Counting visits.', de: 'Besuche zu zählen.' };
+    delete after.purposes.find((p) => p.id === 'analytics')!.default;
+    const change = diffRegistry(before, after).changes.find((c) => c.kind === 'receipts.opted_out');
+    expect(change?.affectedPurposes.map((p) => p.id)).toEqual(['analytics']);
+  });
+
+  it('never falls into the catch-all, and an unchanged section is no change', () => {
+    expect(diffRegistry(receipts({ endpoint: '/a' }), receipts({ endpoint: '/a' })).changes).toEqual([]);
+    expect(diffRegistry(receipts(optOut()), receipts(optOut())).changes).toEqual([]);
+    for (const [before, after] of [
+      [undefined, { endpoint: '/a' }],
+      [{ endpoint: '/a' }, optOut()],
+      [optOut(), undefined],
+    ] as const) {
+      expect(diffRegistry(receipts(before), receipts(after)).changes.map((c) => c.kind).filter((kind) => kind.endsWith('unclassified_changed'))).toEqual([]);
+    }
+  });
+});
+
 describe('stylesheets, fonts and media', () => {
   const font = { id: 'brand_font', kind: 'font' as const, src: 'https://fonts.example/brand.woff2', processor: 'mailer', purposes: ['contact'] };
 

@@ -44,8 +44,9 @@ export function changeKey(kind: ChangeKind, path: string): string {
  *   affects every purpose that, in `next`, has an artefact using that processor or lists it under
  *   `processors`; only a processor referenced nowhere (which the validator rejects) cannot be
  *   attributed and is charged to every purpose. A glossary entry (data category, data subject
- *   category, retention event) affects the purposes that use its id. Controller and other
- *   registry-wide changes affect every purpose. References to undeclared purposes are skipped:
+ *   category, retention event) affects the purposes that use its id. A `receipts` change affects
+ *   the consent purposes, on either side. Controller and other registry-wide changes affect
+ *   every purpose. References to undeclared purposes are skipped:
  *   the validator rejects those registries.
  * - **Columns.** Each affected purpose is classified by the table column for its basis. A purpose
  *   counts as a consent purpose when its basis is consent on either side of the diff.
@@ -160,6 +161,7 @@ const REGISTRY_KEYS = new Set([
   'retentionEvents',
   'securityMeasures',
   'csp',
+  'receipts',
 ]);
 
 const CONTROLLER_KINDS: Readonly<Record<string, ChangeKind>> = {
@@ -204,6 +206,7 @@ function diffTopLevel(ctx: Context): void {
   }
   diffGlossaries(ctx);
   diffCsp(ctx);
+  diffReceipts(ctx);
 
   diffUnknownKeys(ctx, 'registry.unclassified_changed', '', allPurposes, previous, next, REGISTRY_KEYS);
 }
@@ -246,6 +249,28 @@ function diffCsp(ctx: Context): void {
     }
   }
   // An explicit `false`/`true` that only restates the default is not a change of the policy.
+}
+
+/**
+ * The `receipts` section: an endpoint, an opt-out, or nothing. Attributed to the purposes that
+ * are based on consent on either side, since receipts prove their decisions.
+ */
+function diffReceipts(ctx: Context): void {
+  const { previous, next, emit } = ctx;
+  const before = previous.receipts;
+  const after = next.receipts;
+  if (deepEqual(before, after)) return;
+  const consent = unique([...previous.purposes, ...next.purposes].filter((purpose) => purpose.basis === 'consent').map((purpose) => purpose.id));
+  if (after === undefined) {
+    emit('receipts.removed', 'receipts', consent, before, undefined);
+  } else if ('endpoint' in after) {
+    if (before !== undefined && 'endpoint' in before) emit('receipts.endpoint_changed', 'receipts.endpoint', consent, before.endpoint, after.endpoint);
+    else emit('receipts.endpoint_declared', 'receipts.endpoint', consent, before, after.endpoint);
+  } else if (before !== undefined && 'optOut' in before) {
+    emit('receipts.opt_out_reason_changed', 'receipts.optOut.reason', consent, before.optOut.reason, after.optOut.reason);
+  } else {
+    emit('receipts.opted_out', 'receipts.optOut', consent, before, after);
+  }
 }
 
 /**

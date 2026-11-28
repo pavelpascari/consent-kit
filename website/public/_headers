@@ -6,8 +6,8 @@
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
-  # Content-Security-Policy: not set here. scripts/csp.mjs appends the policy consent-kit generates
-  # from privacy.registry.yaml to dist/_headers after every build, with the hashes of the inline scripts
+  # Content-Security-Policy: not set here. scripts/csp.mjs adds the policy consent-kit generates
+  # from privacy.registry.yaml to this rule in dist/_headers after every build, with the hashes of the inline scripts
   # that build produced (frame-ancestors 'none' included).
 
 # Astro's bundled assets have content hashes in their names: cache them forever.

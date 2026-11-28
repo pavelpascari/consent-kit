@@ -1,0 +1,21 @@
+$ npx consent-kit audit http://localhost:4180 --page /
+consent-kit audit of http://localhost:4180/
+Pages: /
+
+PASS  1. Pre-consent silence
+PASS  2. Reject means reject (no purpose asks for consent)
+PASS  3. Grant activates exactly what is declared
+PASS  4. Withdrawal cleans up
+PASS  5. GPC honoured
+FAIL  6. Undeclared drift
+      error    script https://tags.analytics.example/tag.js is not declared in the registry; it was requested before any decision on /. Remove it, or add to privacy.registry.yaml:
+                 - id: tags-analytics-example-tag-js
+                   kind: script
+                   src: "https://tags.analytics.example/tag.js"
+                   processor: TODO
+                   purposes: [TODO]
+PASS  7. Banner UX (no purpose asks for consent)
+…     6 more checks (5 pass, 1 warns) and the policy summary, cut here
+Coverage: 0 of 2 declared artefacts observed; 1 undeclared; 0 used without consent; 0 with attribute drift.
+
+Audit FAILED: 11 checks passed, 1 with warnings, 1 failed (3.9s).

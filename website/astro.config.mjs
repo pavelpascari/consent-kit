@@ -6,17 +6,20 @@ import { defineConfig } from 'astro/config';
 import projectSite from 'astro-project-site';
 
 export default defineConfig({
+  // Stylesheets as files, never inline <style> elements: the site's CSP keeps 'unsafe-inline' in style-src
+  // only for the style attributes Starlight sets.
+  build: { inlineStylesheets: 'never' },
   integrations: [
     projectSite({
       // from --name
       name: 'consent-kit',
-      // from README.md
-      tagline: 'consent-kit is a toolkit for keeping a website\'s cookie banner, privacy policy data and actual browser behaviour in agreement.',
+      // The page title of the home page and the default meta description. From README.md, shortened.
+      tagline: 'Keep your cookie banner, privacy policy and what your site really does in agreement.',
       // Production, served by the Worker in wrangler.jsonc on its custom domain.
       url: 'https://consent-kit.com',
       // from git origin
       repo: 'https://github.com/pavelpascari/consent-kit',
-      // The install command shown on the landing page.
+      // The install command shown on the landing page (read by src/pages/index.astro).
       install: 'npm install --save-dev @consent-kit/cli',
       nav: [
         { label: 'Docs', href: '/docs/' },
@@ -37,16 +40,9 @@ export default defineConfig({
       // No gallery: the examples need a build step and a vendor server, so mirroring their
       // source files would publish pages that do not work.
       gallery: false,
-      // The landing page at /. Hero title defaults to `name`, its lead to `tagline`.
-      landing: {
-        hero: {
-          // README.md: the intro
-          lead: 'consent-kit is a toolkit for keeping a website\'s cookie banner, privacy policy data and actual browser behaviour in agreement. You describe every cookie, storage key, third-party script, iframe, endpoint, stylesheet, font and media file your site uses in one file, privacy.registry.yaml, together with its purpose and consent category. The registry is validated, diffed against the last released…',
-          primary: { label: 'Get started', href: '/docs/' },
-          secondary: { label: 'GitHub', href: 'https://github.com/pavelpascari/consent-kit' },
-        },
-        // features: [{ title, body }], cards under the hero (none found in README.md).
-      },
+      // The landing page at / is src/pages/index.astro, which replaces the built-in one. It shows the
+      // `install` command above; the demo it frames comes from PUBLIC_DEMO_ORIGIN
+      // (src/components/landing/demo-origin.ts).
       // The blog at /blog/: one file per post in src/content/blog/ (title, description, date, authors, tags, draft).
       // Authors from git user.name.
       blog: { authors: { pavel: { name: 'Pavel' } } },

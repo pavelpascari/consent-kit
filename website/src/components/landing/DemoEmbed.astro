@@ -1,0 +1,29 @@
+---
+// The live demo app, framed in a window with its address bar, a caption and a link to open it on its own.
+// The demo is a separate site; privacy.registry.yaml declares it as the iframe artefact `demo-embed`.
+import { DEMO_HOST, DEMO_ORIGIN } from './demo-origin';
+
+const src = `${DEMO_ORIGIN}/`;
+---
+
+<figure class="ck-demo" aria-labelledby="ck-demo-caption">
+  <div class="ck-demo__window">
+    <div class="ck-demo__bar" aria-hidden="true">
+      <span class="ck-demo__dots"><span></span><span></span><span></span></span>
+      <span class="ck-demo__address">{DEMO_HOST}</span>
+    </div>
+    <iframe
+      class="ck-demo__frame"
+      src={src}
+      title="consent-kit demo app, running on its own site"
+      loading="lazy"
+      width="760"
+      height="520"
+      referrerpolicy="strict-origin-when-cross-origin"
+      sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"></iframe>
+  </div>
+  <figcaption id="ck-demo-caption" class="ck-demo__caption">
+    A demo app on its own site. Accept, reject, and watch what it's allowed to do.{' '}
+    <a href={src} target="_blank" rel="noopener">Open it on {DEMO_HOST}<span class="site-visually-hidden"> (new tab)</span></a>
+  </figcaption>
+</figure>

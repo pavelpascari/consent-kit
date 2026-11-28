@@ -1,0 +1,240 @@
+---
+// The home page. Replaces the template's built-in landing page (astro-project-site: "Your own pages").
+// Copy rules: plain, second person, only facts from docs/; never "compliant"; documents are drafts.
+import { BaseLayout, InstallCommand, Section } from 'astro-project-site/components';
+import config from 'astro-project-site/config';
+import DemoEmbed from '../components/landing/DemoEmbed.astro';
+import PipelineDiagram from '../components/landing/PipelineDiagram.astro';
+import AuditTerminal from '../components/landing/AuditTerminal.astro';
+import '../components/landing/landing.css';
+
+const REPO = config.repo;
+const REGISTRY_URL = `${REPO}/blob/main/website/privacy.registry.yaml`;
+const AUDIT_SCRIPT_URL = `${REPO}/blob/main/website/package.json`;
+const TUTORIAL = '/docs/manual/getting-started/';
+const PLAYGROUND = '/playground/';
+const install = config.install ?? 'npm install --save-dev @consent-kit/cli';
+
+const drift = [
+  {
+    where: 'The banner',
+    says: 'Analytics loads only if you click Accept.',
+    does: 'A snippet pasted into the page head loads it on the first page view, before anyone clicks anything.',
+  },
+  {
+    where: 'The code',
+    says: 'We store your theme preference.',
+    does: 'A new feature writes a visit counter to localStorage. Nobody told the policy, because nobody thought of it.',
+  },
+  {
+    where: 'The policy',
+    says: 'A template you filled in at launch.',
+    does: 'It still lists the cookies you removed, and none of the ones you added since.',
+  },
+];
+
+const manual = [
+  {
+    title: 'Privacy policy drafts',
+    body: '`consent-kit docs` writes the privacy policy, the cookie table, the record of processing activities and the processor list from the same file, in English and German. They are drafts: until a lawyer has reviewed the wording, every document says so at the top.',
+    href: '/docs/manual/concepts/documents-and-phrase-review/',
+    link: 'Documents and phrase review',
+  },
+  {
+    title: 'Consent receipts',
+    body: 'When a visitor decides in the banner, the site sends one receipt naming the released policy and the version of each purpose they decided on. `@consent-kit/server` is the receiving end: a Fetch API handler that only appends, with a Cloudflare D1 adapter.',
+    href: '/docs/manual/concepts/receipts/',
+    link: 'Consent receipts',
+  },
+  {
+    title: 'Data requests',
+    body: 'Building blocks for access and erasure requests: a form, an endpoint on your domain, a record of each request, an email to your mailbox and a reminder before the deadline. A person still answers. The request is stored first, so a failed email cannot lose it.',
+    href: '/docs/manual/concepts/subject-requests/',
+    link: 'Data subject requests',
+  },
+];
+
+const establishes = [
+  'The banner, the CSP, the guard and the documents say the same thing, because they come from the same file.',
+  'A page cannot load from an origin the file does not declare, when it is served with the generated policy.',
+  'On the pages it ran, the site did nothing undeclared and nothing consent-bound before consent.',
+];
+const doesNot = [
+  'That your file is complete or true. It knows what you declared.',
+  'That your lawful bases hold, or that your consent is valid in law.',
+  'That your documents are sufficient. They are drafts until someone qualified reviews them.',
+  'Anything about your servers, logs or what your processors do.',
+];
+
+const steps = [
+  { title: 'Install the CLI', body: 'Node.js 22 or newer.', code: install },
+  { title: 'Write privacy.registry.yaml', body: 'Every cookie, storage key, script, iframe and endpoint, with its purpose and lawful basis.', code: 'npx consent-kit check' },
+  { title: 'Generate the rest', body: 'Banner configuration, CSP, guard, storage module, then the documents.', code: 'npx consent-kit build && npx consent-kit docs' },
+  { title: 'Audit the running site', body: 'In Chromium, on every deploy. Install @consent-kit/audit first: it brings Playwright.', code: 'npx consent-kit audit http://localhost:4173' },
+];
+
+// Inline `code` in the short texts above, rendered without set:html.
+const withCode = (text: string) => text.split(/(`[^`]+`)/).map((part) => (part.startsWith('`') ? { code: part.slice(1, -1) } : { text: part }));
+---
+
+<BaseLayout description="One file describes what your app stores and why. consent-kit generates the banner configuration, the Content-Security-Policy and privacy policy drafts from it, and checks the running app in a real browser on every deploy.">
+  <div class="ck">
+    <section class="ck-hero" aria-labelledby="hero-title">
+      <div class="site-container ck-hero__inner">
+        <h1 id="hero-title" class="ck-hero__title">
+          Your privacy policy says one thing. <span class="ck-hero__question">Does your app do the same?</span>
+        </h1>
+        <div class="ck-hero__copy">
+          <p class="ck-hero__lead">
+            One file describes what you store and why. consent-kit generates the rest and checks it in a real browser on every deploy.
+          </p>
+          <InstallCommand command={install} />
+          <div class="ck-actions">
+            <a class="site-btn site-btn--primary" href={TUTORIAL}>Read the tutorial</a>
+            <a class="site-btn" href={PLAYGROUND}>Try the playground</a>
+          </div>
+          <p class="ck-hero__note">Open source, MIT. No hosted service, no account, nothing sent to us.</p>
+        </div>
+        <div class="ck-hero__demo">
+          <DemoEmbed />
+        </div>
+      </div>
+    </section>
+
+    <Section id="drift" title="The three places it drifts" intro="Privacy goes wrong quietly. Nothing breaks and no test fails; you hear about it from a visitor, or from a regulator.">
+      <ol class="ck-drift" role="list">
+        {
+          drift.map((d) => (
+            <li class="ck-drift__item">
+              <h3 class="ck-drift__where">{d.where}</h3>
+              <p class="ck-drift__says">
+                <span class="ck-label">Says</span>
+                {d.says}
+              </p>
+              <p class="ck-drift__does">
+                <span class="ck-label ck-label--warn">Does</span>
+                {d.does}
+              </p>
+            </li>
+          ))
+        }
+      </ol>
+      <p class="ck-drift__answer">consent-kit makes all three come from one file, then checks the running app against it.</p>
+    </Section>
+
+    <Section id="how-it-works" tone="surface" title="One file. Everything else follows." intro="You write privacy.registry.yaml: what the app stores and loads, why, and on what lawful basis. consent-kit check validates it and compares it with your last release. Everything else is generated from it, so nothing can say something different.">
+      <PipelineDiagram />
+      <p class="ck-more"><a href="/docs/manual/concepts/registry-model/">How the registry is built up</a></p>
+    </Section>
+
+    <Section id="audit" title="It catches this">
+      <div class="ck-split">
+        <div class="ck-split__text">
+          <p>
+            Someone pastes an analytics snippet into the page head. The registry does not mention it. The audit opens the page in Chromium before any decision, sees the request and fails.
+          </p>
+          <p>
+            It prints the entry to paste into the file, with the one thing it cannot know left as <code>TODO</code>: why. Fill it in, or remove the tag.
+          </p>
+          <p>
+            Served with the generated Content-Security-Policy, the browser blocks the request too. The audit still reports that it was attempted.
+          </p>
+          <p class="ck-more"><a href="/docs/manual/guides/run-the-audit-in-ci/">Run the audit in CI</a></p>
+        </div>
+        <div class="ck-split__media">
+          <AuditTerminal />
+        </div>
+      </div>
+    </Section>
+
+    <Section id="no-banner" tone="surface" title="You might not need a banner. This site proves it.">
+      <div class="ck-split ck-split--even">
+        <div class="ck-split__text">
+          <p>
+            A banner is for things that need consent. If nothing in your file is based on consent, consent-kit generates no banner, and the audit fails if one appears anyway.
+          </p>
+          <p>
+            consent-kit.com is that case. It keeps your colour theme in localStorage and the sidebar's state for the tab, and it frames the demo from our own subdomain. All of it runs the site; none of it asks. Its registry is public, and so is the audit it runs.
+          </p>
+          <p>
+            Whether a purpose may go without consent is a legal question. consent-kit enforces the basis you choose; it does not judge the choice.
+          </p>
+          <ul class="ck-links" role="list">
+            <li><a href={REGISTRY_URL}>Read this site's registry on GitHub</a></li>
+            <li><a href={AUDIT_SCRIPT_URL}>See the audit it runs</a> (<code>npm run audit</code>)</li>
+          </ul>
+        </div>
+        <figure class="ck-file">
+          <figcaption class="ck-file__name">website/privacy.registry.yaml <span class="ck-file__cut">excerpt</span></figcaption>
+          <pre class="ck-file__body"><code><span class="ck-y-k">purposes:</span>
+  - <span class="ck-y-k">id:</span> site-operation
+    <span class="ck-y-k">basis:</span> <span class="ck-y-v">legitimate_interest</span>
+    <span class="ck-y-k">retention:</span> 30d
+
+<span class="ck-y-k">artefacts:</span>
+  - <span class="ck-y-k">id:</span> theme
+    <span class="ck-y-k">kind:</span> storage
+    <span class="ck-y-k">area:</span> local
+    <span class="ck-y-k">key:</span> <span class="ck-y-v">starlight-theme</span>
+    <span class="ck-y-k">purposes:</span> [site-operation]
+    <span class="ck-y-k">description:</span>
+      <span class="ck-y-k">en:</span> Remembers whether you chose the light,
+        the dark or the automatic theme.</code></pre>
+        </figure>
+      </div>
+    </Section>
+
+    <Section id="by-hand" title="What you no longer do by hand">
+      <ul class="ck-cards" role="list">
+        {
+          manual.map((m) => (
+            <li class="ck-card">
+              <h3>{m.title}</h3>
+              <p>{withCode(m.body).map((p) => ('code' in p ? <code>{p.code}</code> : p.text))}</p>
+              <a href={m.href}>{m.link}</a>
+            </li>
+          ))
+        }
+      </ul>
+    </Section>
+
+    <Section id="not-legal-advice" tone="surface" title="Not legal advice" intro="consent-kit is a tool. It does not make your app compliant with the GDPR, the ePrivacy Directive or any other law. Here is what it can show, and what it cannot.">
+      <div class="ck-limits">
+        <div class="ck-limits__col">
+          <h3>What it establishes</h3>
+          <ul role="list" class="ck-limits__list ck-limits__list--yes">
+            {establishes.map((e) => <li>{e}</li>)}
+          </ul>
+        </div>
+        <div class="ck-limits__col">
+          <h3>What it does not</h3>
+          <ul role="list" class="ck-limits__list ck-limits__list--no">
+            {doesNot.map((e) => <li>{e}</li>)}
+          </ul>
+        </div>
+      </div>
+      <p class="ck-more"><a href="/docs/manual/faq/">FAQ and compliance notes, with the condition each statement depends on</a></p>
+    </Section>
+
+    <Section id="get-started" title="Get started in 30 minutes" intro="The tutorial takes a small static site from an empty folder to a passing browser audit and a first release. Everything runs on your machine.">
+      <ol class="ck-steps" role="list">
+        {
+          steps.map((s, i) => (
+            <li class="ck-step">
+              <span class="ck-step__n" aria-hidden="true">{i + 1}</span>
+              <div class="ck-step__text">
+                <h3>{s.title}</h3>
+                <p>{s.body}</p>
+                <pre class="ck-step__code"><code><span class="ck-t-prompt" aria-hidden="true">$ </span>{s.code}</code></pre>
+              </div>
+            </li>
+          ))
+        }
+      </ol>
+      <div class="ck-actions ck-actions--end">
+        <a class="site-btn site-btn--primary" href={TUTORIAL}>Read the tutorial</a>
+        <a class="site-btn" href="/docs/manual/">Browse the documentation</a>
+      </div>
+    </Section>
+  </div>
+</BaseLayout>

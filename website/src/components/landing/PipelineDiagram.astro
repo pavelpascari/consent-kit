@@ -1,0 +1,92 @@
+---
+// One registry, six outputs. Two drawings of the same diagram: a wide one beside the file and a tall tree for
+// narrow screens, so the labels stay readable at every width. Colours come from the theme tokens (landing.css).
+const outputs = [
+  { title: 'Banner configuration', body: 'CookieConsent v3, when consent is needed', command: 'build' },
+  { title: 'Content-Security-Policy', body: 'Admits only the origins you declared', command: 'build' },
+  { title: 'Runtime guard', body: 'Checks writes against consent in the page', command: 'build' },
+  { title: 'Typed storage module', body: 'An undeclared key does not compile', command: 'build' },
+  { title: 'Privacy documents', body: 'Policy, cookie table, records: as drafts', command: 'docs' },
+  { title: 'Browser audit', body: 'Runs the site in Chromium against the file', command: 'audit' },
+];
+const yaml = [
+  ['purposes:', ''],
+  ['  - id: ', 'site-operation'],
+  ['    basis: ', 'legitimate_interest'],
+  ['artefacts:', ''],
+  ['  - kind: ', 'storage'],
+  ['    key: ', 'starlight-theme'],
+];
+const label =
+  'Diagram: privacy.registry.yaml feeds six outputs. consent-kit build writes the banner configuration, the Content-Security-Policy, the runtime guard and the typed storage module; consent-kit docs writes the privacy documents as drafts; consent-kit audit checks the running site against the same file.';
+
+// Wide layout
+const W = { boxX: 560, boxW: 440, boxH: 54, step: 68, top: 12, fileY: 104, fileH: 222 };
+const fileMid = W.fileY + W.fileH / 2;
+// Tall layout
+const T = { boxX: 44, boxW: 316, boxH: 70, step: 80, top: 124, trunk: 20 };
+const tallHeight = T.top + (outputs.length - 1) * T.step + T.boxH + 4;
+---
+
+<div class="ck-diagram">
+  <svg class="ck-diagram__wide" viewBox="0 0 1000 420" role="img" aria-label={label}>
+    <defs>
+      <marker id="ck-arrow-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0 0 L10 5 L0 10 z" class="ck-d-arrow"></path>
+      </marker>
+    </defs>
+    <rect x="1" y={W.fileY} width="300" height={W.fileH} rx="12" class="ck-d-file"></rect>
+    <text x="22" y={W.fileY + 34} class="ck-d-filename">privacy.registry.yaml</text>
+    <line x1="1" x2="301" y1={W.fileY + 52} y2={W.fileY + 52} class="ck-d-rule"></line>
+    {
+      yaml.map(([key, value], i) => (
+        <text x="22" y={W.fileY + 80 + i * 22} class="ck-d-yaml">
+          <tspan class="ck-d-yaml-key">{key}</tspan>
+          <tspan class="ck-d-yaml-value">{value}</tspan>
+        </text>
+      ))
+    }
+    {
+      outputs.map((o, i) => {
+        const y = W.top + i * W.step;
+        const cy = y + W.boxH / 2;
+        return (
+          <g>
+            <path d={`M301 ${fileMid} C 430 ${fileMid}, 430 ${cy}, ${W.boxX - 4} ${cy}`} class="ck-d-link" marker-end="url(#ck-arrow-w)" />
+            <rect x={W.boxX} y={y} width={W.boxW} height={W.boxH} rx="9" class:list={['ck-d-box', o.command === 'audit' && 'ck-d-box--audit']} />
+            <text x={W.boxX + 18} y={y + 23} class="ck-d-title">{o.title}</text>
+            <text x={W.boxX + 18} y={y + 43} class="ck-d-body">{o.body}</text>
+            <text x={W.boxX + W.boxW - 16} y={y + 23} text-anchor="end" class="ck-d-command">{o.command}</text>
+          </g>
+        );
+      })
+    }
+  </svg>
+
+  <svg class="ck-diagram__tall" viewBox={`0 0 360 ${tallHeight}`} role="img" aria-label={label}>
+    <defs>
+      <marker id="ck-arrow-t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0 0 L10 5 L0 10 z" class="ck-d-arrow"></path>
+      </marker>
+    </defs>
+    <rect x="1" y="1" width="358" height="92" rx="12" class="ck-d-file"></rect>
+    <text x="18" y="36" class="ck-d-filename">privacy.registry.yaml</text>
+    <text x="18" y="64" class="ck-d-body">What you store and why: the only file you write</text>
+    <path d={`M${T.trunk} 93 V ${T.top + (outputs.length - 1) * T.step + T.boxH / 2}`} class="ck-d-link" />
+    {
+      outputs.map((o, i) => {
+        const y = T.top + i * T.step;
+        const cy = y + T.boxH / 2;
+        return (
+          <g>
+            <path d={`M${T.trunk} ${cy} H ${T.boxX - 3}`} class="ck-d-link" marker-end="url(#ck-arrow-t)" />
+            <rect x={T.boxX} y={y} width={T.boxW - 1} height={T.boxH} rx="9" class:list={['ck-d-box', o.command === 'audit' && 'ck-d-box--audit']} />
+            <text x={T.boxX + 16} y={y + 29} class="ck-d-title">{o.title}</text>
+            <text x={T.boxX + 16} y={y + 51} class="ck-d-body ck-d-body--sm">{o.body}</text>
+            <text x={T.boxX + T.boxW - 14} y={y + 29} text-anchor="end" class="ck-d-command">{o.command}</text>
+          </g>
+        );
+      })
+    }
+  </svg>
+</div>

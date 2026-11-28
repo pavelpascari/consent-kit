@@ -15,8 +15,23 @@ export const MAX_EMAIL_LENGTH = 254;
 export const MAX_DETAILS_LENGTH = 2000;
 /** The form field that catches automated submissions: filled in, nothing is stored and nothing is sent. */
 export const HONEYPOT_FIELD = 'website';
-/** At most one confirmation email per email address in this window. */
+/** At most one confirmation email per (normalised) email address in this window. */
 export const CONFIRMATION_RATE_LIMIT_MS = 60 * 60 * 1000;
+/** At most this many confirmation emails per hour in all, by default. */
+export const DEFAULT_MAX_CONFIRMATIONS_PER_HOUR = 100;
+
+/**
+ * The address as the rate limit sees it: lowercased, without a "+tag" in the local part, so
+ * "Ada+1@Example.org" and "ada@example.org" share one limit. Only for rate limiting; the
+ * request keeps the address as typed.
+ */
+export function rateLimitAddress(email: string): string {
+  const lower = email.toLowerCase();
+  const at = lower.lastIndexOf('@');
+  const local = lower.slice(0, at);
+  const plus = local.indexOf('+');
+  return `${plus === -1 ? local : local.slice(0, plus)}${lower.slice(at)}`;
+}
 /** How long a confirmation link is valid by default: 7 days. */
 export const DEFAULT_CONFIRMATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 /** CookieConsent's cookie. */
@@ -85,6 +100,11 @@ export interface SubjectRequestHandlerOptions {
   pages?: false | Readonly<Record<string, Partial<SubjectRequestPages>>>;
   /** Accept a POST without `Origin`. Default `false`: browsers send it with every form POST. */
   allowMissingOrigin?: boolean;
+  /**
+   * At most this many confirmation emails per hour in all, whatever the addresses: bounds what
+   * anyone can make the site send to third parties. Default 100. Each address gets at most one an hour anyway.
+   */
+  maxConfirmationsPerHour?: number;
   /** How long a confirmation link is valid, in ms. Default 7 days. */
   confirmationTtlMs?: number;
   /** Default "cc_cookie". */
@@ -184,6 +204,8 @@ export function createSubjectRequestHandler(options: SubjectRequestHandlerOption
     throw new Error(`consent-kit: the manifest asks for a confirmation email to the requester (through "${manifest.requesterEmail?.processor}") but no requesterSender was given`);
   }
   const ttl = options.confirmationTtlMs ?? DEFAULT_CONFIRMATION_TTL_MS;
+  const maxConfirmations = options.maxConfirmationsPerHour ?? DEFAULT_MAX_CONFIRMATIONS_PER_HOUR;
+  if (!Number.isSafeInteger(maxConfirmations) || maxConfirmations < 1) throw new Error('consent-kit: maxConfirmationsPerHour must be a positive integer');
   const now = options.now ?? (() => new Date());
   const onStoreError = options.onStoreError ?? ((error: unknown) => console.error('consent-kit: storing a subject request failed', error));
   const onEmailError = options.onEmailError ?? ((error: unknown, context: { requestId: string; email: string }) => console.error(`consent-kit: the ${context.email} email of subject request ${context.requestId} was not sent`, error));
@@ -232,9 +254,14 @@ export function createSubjectRequestHandler(options: SubjectRequestHandlerOption
     }
     if (!confirming || options.requesterSender === undefined) return;
     try {
-      const last = await store.lastConfirmationSentAt(record.emailHash);
       const at = now();
-      if (last !== null && at.getTime() - Date.parse(last) < CONFIRMATION_RATE_LIMIT_MS) return;
+      const slot = { at: at.toISOString(), windowStart: new Date(at.getTime() - CONFIRMATION_RATE_LIMIT_MS).toISOString() };
+      // Reserved before sending, atomically, per address and then in all: concurrent requests
+      // for one address send one email. A reserved slot that the global cap then refuses stays
+      // used, which errs on the side of sending less.
+      const rateKey = await hash(`consent-kit/confirmation-rate\n${rateLimitAddress(record.email)}`);
+      if (!(await store.reserveConfirmationSlot(rateKey, { ...slot, cap: 1 }))) return;
+      if (!(await store.reserveConfirmationSlot('*', { ...slot, cap: maxConfirmations }))) return;
       const token = await tokens.sign(record.id, new Date(at.getTime() + ttl));
       const email = confirmationEmail(manifest, record, LOCATIONS.confirm(origin, path, token), Math.round(ttl / (24 * 60 * 60 * 1000)));
       await options.requesterSender.send({ to: record.email, from: options.requesterFrom ?? options.from, subject: email.subject, text: email.text });

@@ -15,6 +15,8 @@ export { MIN_KEY_BYTES, subjectHasher } from './subject.ts';
 export {
   CONFIRMATION_RATE_LIMIT_MS,
   DEFAULT_CONFIRMATION_TTL_MS,
+  DEFAULT_MAX_CONFIRMATIONS_PER_HOUR,
+  rateLimitAddress,
   DEFAULT_CONSENT_COOKIE,
   HONEYPOT_FIELD,
   LOCATIONS as SUBJECT_REQUEST_LOCATIONS,
@@ -39,11 +41,12 @@ export {
 export {
   createMemorySubjectRequestStore,
   effectiveDueAt,
+  type ConfirmationSlot,
   type SubjectRequestRecord,
   type SubjectRequestStatus,
   type SubjectRequestStore,
 } from './requests/store.ts';
-export { createD1SubjectRequestStore, SUBJECT_REQUESTS_TABLE } from './requests/d1.ts';
+export { CONFIRMATION_SLOTS_TABLE, createD1SubjectRequestStore, SUBJECT_REQUESTS_TABLE } from './requests/d1.ts';
 export { addMonths, dueDate, retentionCutoff } from './requests/dates.ts';
 export {
   eraseReceipts,

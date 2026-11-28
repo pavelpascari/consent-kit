@@ -357,6 +357,32 @@ describe('the confirmation link', () => {
     expect(requester.sent).toHaveLength(3);
   });
 
+  it('goes out once for N concurrent submissions of the same address: the slot is reserved atomically', async () => {
+    const { handler, requester, store } = setup({}, confirmingRegistry());
+    const responses = await Promise.all(Array.from({ length: 8 }, () => handler(post(FORM))));
+    expect(responses.map((response) => response.status)).toEqual(Array(8).fill(303));
+    expect(store.requests).toHaveLength(8);
+    expect(requester.sent).toHaveLength(1);
+  });
+
+  it('rate-limits by the address without case or a +tag, and still stores the address as typed', async () => {
+    const { handler, requester, store } = setup({}, confirmingRegistry());
+    await handler(post({ ...FORM, email: 'Ada+one@Example.org' }));
+    await handler(post({ ...FORM, email: 'ada+two@example.ORG' }));
+    await handler(post({ ...FORM, email: 'ada@example.org' }));
+    expect(requester.sent).toHaveLength(1);
+    expect(store.requests.map((request) => request.email)).toEqual(['Ada+one@Example.org', 'ada+two@example.ORG', 'ada@example.org']);
+  });
+
+  it('stops at the global cap of confirmation emails per hour, then resumes', async () => {
+    const { handler, requester, tick } = setup({ maxConfirmationsPerHour: 3 }, confirmingRegistry());
+    for (let index = 0; index < 5; index += 1) await handler(post({ ...FORM, email: `person${index}@example.org` }));
+    expect(requester.sent).toHaveLength(3);
+    tick(CONFIRMATION_RATE_LIMIT_MS + 1000);
+    await handler(post({ ...FORM, email: 'later@example.org' }));
+    expect(requester.sent).toHaveLength(4);
+  });
+
   it('is not sent when the manifest asks for none', async () => {
     const { handler, requester, notify } = setup();
     await handler(post(FORM));

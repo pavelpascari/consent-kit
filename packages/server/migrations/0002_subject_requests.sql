@@ -37,7 +37,7 @@ CREATE TABLE subject_requests (
   outcome TEXT,
   -- When the email to the controller's mailbox went out; NULL while it has not.
   notified_at TEXT,
-  -- When the last confirmation email to the requester went out (rate limit per email_hash).
+  -- When the confirmation email of this request went out, if it did.
   confirmation_sent_at TEXT,
   CHECK ((extended_due_at IS NULL) = (extension_reason IS NULL)),
   CHECK ((status = 'closed') = (closed_at IS NOT NULL)),
@@ -77,3 +77,15 @@ WHEN OLD.confirmed_at IS NOT NULL AND NEW.confirmed_at IS NOT OLD.confirmed_at
 BEGIN
   SELECT RAISE(ABORT, 'subject_requests: a confirmation cannot be changed');
 END;
+
+-- Rate limits of the confirmation emails to requesters: one row per normalised address (keyed
+-- hash) and one row "*" for all of them. A send is allowed only when the handler's conditional
+-- upsert changes the row (a new window, or room left under the cap), which only one of several
+-- concurrent requests can do; the others send nothing.
+CREATE TABLE subject_request_confirmation_slots (
+  rate_key TEXT PRIMARY KEY CHECK (rate_key = '*' OR (length(rate_key) = 64 AND rate_key NOT GLOB '*[^0-9a-f]*')),
+  -- When the current window started, ISO 8601 UTC.
+  window_start TEXT NOT NULL,
+  -- Emails sent in the current window.
+  count INTEGER NOT NULL CHECK (count >= 1)
+) STRICT;

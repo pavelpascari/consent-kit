@@ -78,6 +78,8 @@ describe('the migration', () => {
       'notified_at TEXT',
       'confirmation_sent_at TEXT',
     ]);
+    const slots = db.prepare(`SELECT name, type, "notnull" FROM pragma_table_info('subject_request_confirmation_slots') ORDER BY cid`).all();
+    expect(slots.map((column) => `${column.name} ${column.type}${column.notnull ? ' NOT NULL' : ''}`)).toEqual(['rate_key TEXT NOT NULL', 'window_start TEXT NOT NULL', 'count INTEGER NOT NULL']);
     expect(db.prepare(`SELECT strict FROM pragma_table_list WHERE name = '${SUBJECT_REQUESTS_TABLE}'`).get()).toEqual({ strict: 1 });
   });
 
@@ -178,13 +180,18 @@ describe.each([
     expect(await store.markNotified(id, '2026-03-02T00:00:00.000Z')).toBe(false);
   });
 
-  it('finds the last confirmation email of an address', async () => {
+  it('reserves a confirmation slot per key once per window, and up to a cap', async () => {
     const store = make();
-    expect(await store.lastConfirmationSentAt('e'.repeat(64))).toBeNull();
-    await store.create(record({ id: 'a'.repeat(32), confirmationSentAt: '2026-01-01T00:00:00.000Z' }));
-    await store.create(record({ id: 'b'.repeat(32), confirmationSentAt: '2026-01-02T00:00:00.000Z' }));
-    await store.create(record({ id: 'c'.repeat(32), emailHash: 'd'.repeat(64), confirmationSentAt: '2026-01-03T00:00:00.000Z' }));
-    expect(await store.lastConfirmationSentAt('e'.repeat(64))).toBe('2026-01-02T00:00:00.000Z');
+    const at = (time: string, windowStart: string, cap = 1) => ({ at: time, windowStart, cap });
+    const key = 'e'.repeat(64);
+    expect(await store.reserveConfirmationSlot(key, at('2026-01-01T10:00:00.000Z', '2026-01-01T09:00:00.000Z'))).toBe(true);
+    expect(await store.reserveConfirmationSlot(key, at('2026-01-01T10:30:00.000Z', '2026-01-01T09:30:00.000Z'))).toBe(false);
+    expect(await store.reserveConfirmationSlot('d'.repeat(64), at('2026-01-01T10:30:00.000Z', '2026-01-01T09:30:00.000Z'))).toBe(true);
+    expect(await store.reserveConfirmationSlot(key, at('2026-01-01T11:00:01.000Z', '2026-01-01T10:00:01.000Z'))).toBe(true);
+    const all = '*';
+    const capped = await Promise.all([1, 2, 3, 4].map(() => store.reserveConfirmationSlot(all, at('2026-01-01T10:00:00.000Z', '2026-01-01T09:00:00.000Z', 3))));
+    expect(capped.filter(Boolean)).toHaveLength(3);
+    expect(await store.reserveConfirmationSlot(all, at('2026-01-01T11:00:01.000Z', '2026-01-01T10:00:01.000Z', 3))).toBe(true);
   });
 
   it('lists open requests, and those due by a time by their extended deadline if any', async () => {

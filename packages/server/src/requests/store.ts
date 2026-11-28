@@ -37,7 +37,7 @@ export interface SubjectRequestRecord {
   outcome: string | null;
   /** When the email to `notify` went out; `null` while it has not (the reminder lists such requests). */
   notifiedAt: string | null;
-  /** When the last confirmation email to the requester went out. Rate-limits them per address. */
+  /** When the confirmation email of this request went out, if it did. */
   confirmationSentAt: string | null;
 }
 
@@ -56,8 +56,13 @@ export interface SubjectRequestStore {
   confirm(id: string, at: string): Promise<boolean>;
   markNotified(id: string, at: string): Promise<boolean>;
   markConfirmationSent(id: string, at: string): Promise<boolean>;
-  /** The latest `confirmationSentAt` of any request of this email hash, or `null`. */
-  lastConfirmationSentAt(emailHash: string): Promise<string | null>;
+  /**
+   * Reserves one confirmation email under the rate key `key`, atomically: allowed when the key
+   * has no window starting after `slot.windowStart` (a new window then starts at `slot.at`), or
+   * its current window has sent fewer than `slot.cap`. Of several concurrent calls, only as many
+   * as the cap allows resolve `true`; the caller sends only then.
+   */
+  reserveConfirmationSlot(key: string, slot: ConfirmationSlot): Promise<boolean>;
   extend(id: string, extension: { dueAt: string; reason: string }): Promise<boolean>;
   close(id: string, closing: { outcome: string; at: string }): Promise<boolean>;
   /** Every request that is not closed, oldest first. */
@@ -68,6 +73,15 @@ export interface SubjectRequestStore {
   deleteClosedBefore(at: string): Promise<number>;
 }
 
+export interface ConfirmationSlot {
+  /** Now, ISO 8601 UTC. */
+  at: string;
+  /** A window that started at or before this has ended: `at` less the window length. */
+  windowStart: string;
+  /** Sends allowed per window. */
+  cap: number;
+}
+
 /** The deadline that applies: the extended one, if any. */
 export function effectiveDueAt(record: Pick<SubjectRequestRecord, 'dueAt' | 'extendedDueAt'>): string {
   return record.extendedDueAt ?? record.dueAt;
@@ -76,6 +90,7 @@ export function effectiveDueAt(record: Pick<SubjectRequestRecord, 'dueAt' | 'ext
 /** A store that keeps requests in memory, for tests and local development. */
 export function createMemorySubjectRequestStore(): SubjectRequestStore & { readonly requests: readonly SubjectRequestRecord[] } {
   const requests: SubjectRequestRecord[] = [];
+  const slots = new Map<string, { windowStart: string; count: number }>();
   const open = (id: string) => requests.find((request) => request.id === id && request.status !== 'closed');
   const update = (id: string, change: (request: SubjectRequestRecord) => boolean): Promise<boolean> => {
     const request = open(id);
@@ -101,9 +116,16 @@ export function createMemorySubjectRequestStore(): SubjectRequestStore & { reado
       }),
     markNotified: (id, at) => update(id, (request) => ((request.notifiedAt = at), true)),
     markConfirmationSent: (id, at) => update(id, (request) => ((request.confirmationSentAt = at), true)),
-    async lastConfirmationSentAt(emailHash) {
-      const times = requests.filter((request) => request.emailHash === emailHash && request.confirmationSentAt !== null).map((request) => request.confirmationSentAt as string);
-      return times.length === 0 ? null : times.sort().at(-1) ?? null;
+    // No await between the check and the write: atomic within the one JavaScript thread.
+    async reserveConfirmationSlot(key, slot) {
+      const current = slots.get(key);
+      if (current === undefined || current.windowStart <= slot.windowStart) {
+        slots.set(key, { windowStart: slot.at, count: 1 });
+        return true;
+      }
+      if (current.count >= slot.cap) return false;
+      current.count += 1;
+      return true;
     },
     extend: (id, extension) =>
       update(id, (request) => {

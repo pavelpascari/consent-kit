@@ -30,6 +30,12 @@ type Row = Record<(typeof COLUMNS)[number], string | null>;
 const T = SUBJECT_REQUESTS_TABLE;
 const SELECT = `SELECT ${COLUMNS.join(', ')} FROM ${T}`;
 const OPEN = `status <> 'closed'`;
+export const CONFIRMATION_SLOTS_TABLE = 'subject_request_confirmation_slots';
+const RESERVE = `INSERT INTO ${CONFIRMATION_SLOTS_TABLE} (rate_key, window_start, count) VALUES (?, ?, 1)
+ON CONFLICT (rate_key) DO UPDATE SET
+  count = CASE WHEN window_start <= ? THEN 1 ELSE count + 1 END,
+  window_start = CASE WHEN window_start <= ? THEN ? ELSE window_start END
+WHERE window_start <= ? OR count < ?`;
 
 function toRow(record: SubjectRequestRecord): unknown[] {
   return [
@@ -101,9 +107,9 @@ export function createD1SubjectRequestStore(db: D1DatabaseLike): SubjectRequestS
     async markConfirmationSent(id, at) {
       return (await change(`UPDATE ${T} SET confirmation_sent_at = ? WHERE id = ? AND ${OPEN}`, at, id)) > 0;
     },
-    async lastConfirmationSentAt(emailHash) {
-      const { results } = await db.prepare(`SELECT max(confirmation_sent_at) AS last FROM ${T} WHERE email_hash = ?`).bind(emailHash).all<{ last: string | null }>();
-      return results[0]?.last ?? null;
+    // One statement: of concurrent calls, only those whose upsert changes the row win.
+    async reserveConfirmationSlot(key, slot) {
+      return (await change(RESERVE, key, slot.at, slot.windowStart, slot.windowStart, slot.at, slot.windowStart, slot.cap)) > 0;
     },
     async extend(id, extension) {
       return (await change(`UPDATE ${T} SET extended_due_at = ?, extension_reason = ? WHERE id = ? AND ${OPEN}`, extension.dueAt, extension.reason, id)) > 0;

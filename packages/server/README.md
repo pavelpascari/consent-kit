@@ -40,10 +40,11 @@ export default {
 | `store` | Where accepted receipts go. If `append` rejects, the answer is 503 and nothing is stored. |
 | `hmacKey` | The key the consent id is hashed with. A string counts as its UTF-8 bytes, and it must be at least 32 bytes. Keep it in a secret (`wrangler secret put RECEIPTS_HMAC_KEY`), and keep a copy: receipts can only be found by consent id with the same key. |
 | `allowedOrigins` | The site's origins, exactly as browsers send them in `Origin`, e.g. `https://www.example.com`. |
-| `manifest` | The `receipts.manifest.gen.json` from `consent-kit build`, or an array of several. It is checked when the handler is created. |
+| `manifest` | The `receipts.manifest.gen.json` from `consent-kit build`. It is checked when the handler is created. An array of several manifests is also accepted, for example when one endpoint receives the receipts of several sites. |
 | `path` | The path the handler answers. Default: the path of the manifest's `endpoint`. |
 | `allowMissingOrigin` | Accept a POST without an `Origin` header. Default `false`. |
 | `maxClockSkewMs` | How far the browser's timestamp may be from the server's clock. Default one day. |
+| `maxSupersededAgeMs` | How long after a later release replaced it a policy is still accepted. Default unbounded. See [The manifest](#the-manifest). |
 | `now`, `onStoreError` | The server's clock (default `new Date()`) and the store-failure report (default `console.error`, which never includes the receipt). |
 
 `createReceiptHandler` throws straight away if the key is missing or shorter than 32 bytes, if a manifest is malformed, if two manifests disagree about a policy, or if an allowed origin is not an origin. A Worker built this way fails every request with a 500. It never accepts receipts it cannot store safely.
@@ -57,13 +58,20 @@ export default {
   "manifestVersion": 1,
   "endpoint": "/consent-receipts",
   "policies": [
-    { "consentPurposes": { "analytics": 2, "media": 1 }, "otherPurposes": ["essential"], "policyHash": "…", "revision": 2 },
-    { "consentPurposes": { "analytics": 1, "media": 1 }, "otherPurposes": ["essential"], "policyHash": "…", "revision": 1 }
+    { "consentPurposes": { "analytics": 2, "media": 1 }, "otherPurposes": ["essential"], "policyHash": "…", "revision": 2, "supersededAt": null },
+    { "consentPurposes": { "analytics": 2, "media": 1 }, "otherPurposes": ["essential"], "policyHash": "…", "revision": 2, "supersededAt": null },
+    { "consentPurposes": { "analytics": 1, "media": 1 }, "otherPurposes": ["essential"], "policyHash": "…", "revision": 1, "supersededAt": "2026-06-01T00:00:00.000Z" }
   ]
 }
 ```
 
-The first policy belongs to the build: the hash, revision and purpose versions that its generated CookieConsent module sends. The second is the released policy from `privacy.lock.json`. It is listed only while the registry differs from the lock and only if that release also sent receipts. It covers the deploy: pages built from the release can stay open in tabs or caches after the new build is live. To keep accepting a policy for longer, for example after `consent-kit release` has moved the lock forward, keep its manifest and pass both: `manifest: [current, previous]`.
+The first policy belongs to the build: the hash, revision and purpose versions that its generated CookieConsent module sends. After it come all the released policies in the `history` of `privacy.lock.json`, newest first. That covers every policy a page could still be open or cached on. Releases that sent no receipts (an opt-out, or no `receipts` section) are left out. A receipt is checked against the versions of its own policy, so an old policy's receipt must carry the old versions, and a mix of one policy's hash and another's versions is refused.
+
+A policy is its hash at a revision. The same registry released at two revisions is listed twice. A policy released twice at the same revision (a change that was later reverted) is listed once. If several manifests passed together list the same policy, its purposes must agree, or the handler refuses to start.
+
+`supersededAt` is when the next release replaced the policy. It is `null` for the build's own policy, and for the latest release until this build is deployed, because nobody can tell when that will be. By default the handler ignores it: every listed policy is accepted for as long as it is listed. A receipt for a policy that was replaced long ago is unusual, since some page must have been open, or served from a cache, all that time. It is still harmless: the receipt names a real policy with that policy's own purposes, and the row keeps the policy hash, so the age is visible to anyone who reads it. Refusing it would lose a real decision. To refuse it anyway, set `maxSupersededAgeMs`, for example 30 days. A receipt for a policy replaced longer ago is then answered 422 `receipt/policy-superseded`.
+
+The bound is an option of the receiving end and not a field of the registry. It says nothing to visitors and changes nothing in the documents, so it has no place in the policy hash or the diff.
 
 Rebuild and redeploy the receiving end with every release of the registry, just as you do the site.
 
@@ -84,6 +92,7 @@ A receipt is stored only if every check passes. Anything else gets a 4xx answer 
 | `timestamp` is exactly what `toISOString()` writes and names a real date | 400 `receipt/invalid-timestamp` |
 | `timestamp` is within `maxClockSkewMs` of the server's clock | 422 `receipt/timestamp-out-of-range` |
 | `policyHash` and `revision` name a policy in the manifest | 422 `receipt/unknown-policy`, `receipt/revision-mismatch` |
+| That policy was not replaced longer ago than `maxSupersededAgeMs` (unbounded by default) | 422 `receipt/policy-superseded` |
 | Every purpose is a consent purpose of that policy, at that policy's version | 422 `receipt/unknown-purpose`, `receipt/not-consent-purpose`, `receipt/version-mismatch` |
 | No purpose appears twice, or in both lists | 400 `receipt/duplicate-purpose`, `receipt/conflicting-purpose` |
 | Together, `accepted` and `rejected` hold every consent purpose of that policy | 422 `receipt/missing-purpose` |
@@ -93,7 +102,7 @@ Success is 204 with no body. An error is `{"error": "<code>"}` and never echoes 
 
 The choices behind these checks:
 
-- **Versions.** A version is valid only if it is the version that the receipt's own policy (`policyHash` + `revision`) gives the purpose. "Older" is not a property of a version on its own: an older version is accepted with the older policy it came from, as long as the manifest still lists that policy. The current version paired with an old hash is a contradiction and is refused.
+- **Versions.** A version is valid only if it is the version that the receipt's own policy (`policyHash` + `revision`) gives the purpose. "Older" is not a property of a version on its own: an older version is accepted with the older release it came from, and the manifest lists every release. The current version paired with an old hash is a contradiction and is refused.
 - **Missing purposes.** The browser always sends every consent purpose, each in one of the two lists. A receipt that leaves a purpose out proves nothing about it, so it is refused.
 - **Policy hash.** The server knows only the hashes in its manifest, which the build derives from the registry. An unknown hash is refused, because storing a hash the server cannot vouch for would make the record claim a policy nobody can produce.
 - **Timestamps.** The browser's clock is stored as the client's claim (`client_timestamp`). The server's clock (`received_at`) is the time of record. A receipt more than a day off is refused: the server cannot tell a broken clock from a replayed or fabricated body, and a row whose own two times contradict each other is weak proof. The banner fires the beacon as the decision is made, so honest receipts arrive within seconds. Set `maxClockSkewMs: Infinity` to store any well-formed timestamp.

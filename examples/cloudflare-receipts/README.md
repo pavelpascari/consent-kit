@@ -46,6 +46,6 @@ These steps create real Cloudflare resources in your account. Run them yourself;
    curl -i -X POST https://www.example.com/consent-receipts -H 'Content-Type: text/plain' -d '{}'
    ```
 
-After every release of the registry, run `pnpm run deploy` again. The new manifest accepts the new policy, plus the released one while the registry still differs from it.
+After every release of the registry, run `pnpm run deploy` again. The new manifest accepts the new policy and every earlier release from the lock's history.
 
 Rate limiting is not part of the Worker. Add a rate limiting rule for the route in the Cloudflare dashboard.

@@ -1,0 +1,85 @@
+# The documentation site's own privacy registry: consent-kit used on its own website.
+#
+# The site sets no cookies and loads nothing from third parties. It keeps the colour
+# theme in the browser, and the sidebar's state for the tab. (Starlight also stores the
+# choice in tabbed code examples; these docs have none, so it is not declared. Add a
+# starlight-synced-tabs__ storage entry if a page starts using <Tabs syncKey>.) Nothing asks for consent, so there is no banner
+# and no receipts section.
+#
+# TODO: the controller block holds placeholders. Replace them with the real operator
+# of the site before publishing the generated privacy documents.
+version: 1
+
+controller:
+  name: consent-kit maintainers (placeholder)
+  contact: privacy@consent-kit.example
+  address: Placeholder Street 1, 00000 Placeholder
+  dpo: false
+  supervisoryAuthority:
+    name: Placeholder data protection authority
+    url: https://dpa.example
+
+locales: [en]
+defaultLocale: en
+
+purposes:
+  - id: site-operation
+    version: 1
+    basis: legitimate_interest
+    title:
+      en: Running the website
+    description:
+      en: Serves the pages and keeps the display settings you chose, such as the colour theme.
+    dataCategories: [connection_data, display_preferences]
+    retention: 30d
+    legitimateInterest:
+      en: Delivering the documentation reliably and showing it the way you set it up.
+    automatedDecisionMaking: false
+    dataSubjects: [visitors]
+    processors: [cloudflare]
+
+processors:
+  - id: cloudflare
+    name: Cloudflare
+    legalEntity: Cloudflare, Inc.
+    country: US
+    transferMechanism: dpf
+
+artefacts:
+  - id: theme
+    kind: storage
+    area: local
+    key: starlight-theme
+    duration: persistent
+    purposes: [site-operation]
+    description:
+      en: Remembers whether you chose the light, the dark or the automatic theme.
+
+  - id: sidebar-state
+    kind: storage
+    area: session
+    key: sl-sidebar-state
+    purposes: [site-operation]
+    description:
+      en: Keeps the sidebar's open groups and scroll position while you move between pages.
+
+collectionPoints: []
+
+dataCategories:
+  connection_data: { title: { en: "Connection data (IP address, browser request headers)" } }
+  display_preferences: { title: { en: Display preferences } }
+
+dataSubjectCategories:
+  visitors: { title: { en: Visitors of the website } }
+
+securityMeasures:
+  en: The site is static and served over HTTPS by Cloudflare. It stores nothing about visitors on a server of its own.
+
+csp:
+  allow:
+    - directive: style-src
+      sources: ["'unsafe-inline'"]
+      reason: Starlight and Expressive Code set style attributes on elements, which CSP hashes cannot cover.
+    - directive: img-src
+      sources: ["data:"]
+      reason: Starlight's stylesheet draws its icons as inline SVG mask images (url(data:image/svg+xml…)).

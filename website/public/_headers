@@ -6,12 +6,9 @@
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
-  # Only this site may frame its pages (live examples and embedded tools iframe same-origin pages).
-  Content-Security-Policy: frame-ancestors 'self'
-  # A stricter policy, to adopt once you know what your examples need. It still allows the inline module
-  # scripts and same-origin iframes the template uses; 'unsafe-eval' is not included, add it if a live
-  # example evaluates code. Replace the line above with it (one Content-Security-Policy header only):
-  # Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; frame-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'
+  # Content-Security-Policy: not set here. scripts/csp.mjs appends the policy consent-kit generates
+  # from privacy.registry.yaml to dist/_headers after every build, with the hashes of the inline scripts
+  # that build produced (frame-ancestors 'none' included).
 
 # Astro's bundled assets have content hashes in their names: cache them forever.
 /_astro/*

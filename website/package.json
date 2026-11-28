@@ -5,7 +5,7 @@
   "private": true,
   "scripts": {
     "dev": "astro dev",
-    "build": "astro check && astro build && project-site docs:check",
+    "build": "node ../packages/cli/dist/bin.js check && astro check && astro build && node scripts/csp.mjs && project-site docs:check",
     "preview": "astro preview",
     "check": "astro check",
     "docs:gen": "project-site docs:gen",

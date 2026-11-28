@@ -8,6 +8,8 @@ export interface Example {
   label: string;
   summary: string;
   yaml: string;
+  /** The deliberate-error example: shown apart from the others, as an invitation to fix it. */
+  mistakes?: boolean;
 }
 
 export const EXAMPLES: readonly Example[] = [
@@ -25,8 +27,9 @@ export const EXAMPLES: readonly Example[] = [
   },
   {
     id: 'mistakes',
-    label: 'With mistakes',
+    label: 'Try an example with mistakes',
     summary: 'Three errors to fix, with line numbers and links to the rules.',
     yaml: mistakes,
+    mistakes: true,
   },
 ];

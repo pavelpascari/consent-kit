@@ -29,24 +29,34 @@ const sections = [
 ---
 
 <BaseLayout
-  title="Playground"
-  description="Edit a privacy.registry.yaml in your browser and watch the validation, the banner configuration, the Content-Security-Policy, the privacy policy draft and the cookie table follow."
+  title="Registry playground"
+  description="Registry playground: edit a privacy.registry.yaml declaration in your browser and see the validation and the generated outputs: the banner configuration, the Content-Security-Policy, a privacy policy draft and the cookie table."
 >
   <div class="pg site-container" data-playground data-rule-anchors={JSON.stringify(anchors)}>
     <header class="pg-intro">
-      <h1>Playground</h1>
+      <h1>Registry playground</h1>
       <p class="pg-lead">
-        One file, everything follows. Edit the <code>privacy.registry.yaml</code> below and watch consent-kit
-        validate it and write the banner configuration, the Content-Security-Policy, a privacy policy draft and the
-        cookie table from it. It all runs in your browser; nothing you type leaves this page.
+        Edit a declaration and see the generated outputs. Change the <code>privacy.registry.yaml</code> below and
+        consent-kit validates it and writes the banner configuration, the Content-Security-Policy, a privacy policy
+        draft and the cookie table from it. It all runs in your browser; nothing you type leaves this page.
       </p>
       <div class="pg-examples" role="group" aria-labelledby="pg-examples-label">
         <span id="pg-examples-label" class="pg-examples__label">Start from</span>
         {
-          EXAMPLES.map((example, index) => (
+          EXAMPLES.filter((example) => !example.mistakes).map((example, index) => (
             <button type="button" class="pg-example" data-example={example.id} aria-pressed={index === 0 ? 'true' : 'false'} title={example.summary}>
               {example.label}
             </button>
+          ))
+        }
+        {
+          EXAMPLES.filter((example) => example.mistakes).map((example) => (
+            <span class="pg-examples__mistakes">
+              <button type="button" class="pg-example pg-example--mistakes" data-example={example.id} aria-pressed="false" aria-describedby={`pg-example-${example.id}-summary`}>
+                {example.label}
+              </button>
+              <span id={`pg-example-${example.id}-summary`} class="pg-examples__summary">{example.summary}</span>
+            </span>
           ))
         }
       </div>
@@ -78,7 +88,6 @@ const sections = [
         <nav class="pg-toc" aria-label="Results">
           <ul>
             {sections.map((section) => <li><a href={`#pg-${section.id}`}>{section.title}</a></li>)}
-            <li><a href="#pg-preview">Banner preview</a></li>
           </ul>
         </nav>
         {
@@ -98,17 +107,6 @@ const sections = [
             </section>
           ))
         }
-        <section class="pg-panel" id="pg-preview" aria-labelledby="pg-preview-title">
-          <h2 id="pg-preview-title">Banner preview</h2>
-          <!-- Placeholder slot. The preview runs on demo.consent-kit.com, never on this site: see src/playground/preview.ts. -->
-          <div class="pg-preview-slot" data-preview-slot>
-            <p>
-              <strong>Coming soon.</strong> The banner itself will be previewed on <code>demo.consent-kit.com</code>, in a
-              frame on its own origin. This site runs no consent banner and loads no CookieConsent code, and the preview
-              will not change that.
-            </p>
-          </div>
-        </section>
       </div>
     </div>
   </div>

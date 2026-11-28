@@ -1,0 +1,38 @@
+---
+// The one failure in the real audit report (audit-stray-tag.txt), restated as a result panel. Every value is read
+// from the report's error line, so the panel cannot show a finding the report does not contain: if the report's
+// wording changes, the build fails here instead of the page quietly saying something else.
+import transcript from './audit-stray-tag.txt?raw';
+
+const check = /^FAIL\s+(\d+)\.\s+(.+)$/m.exec(transcript);
+const error = /^\s+error\s+(\w+) (\S+) is not declared in the registry; it was requested before any decision on (\S+)\. Remove it, or add to privacy\.registry\.yaml:$/m.exec(transcript);
+if (!check || !error) throw new Error('AuditFinding: audit-stray-tag.txt no longer has the expected FAIL and error lines');
+const [, checkNumber, checkName] = check;
+const [, kind, resource, page] = error;
+const url = new URL(resource);
+---
+
+<div class="ck-finding" role="group" aria-labelledby="ck-finding-title">
+  <p id="ck-finding-title" class="ck-finding__head">
+    <span class="ck-finding__status">Fail</span>
+    <span>Check {checkNumber}: {checkName}</span>
+  </p>
+  <dl class="ck-finding__list">
+    <div>
+      <dt>Finding</dt>
+      <dd>An undeclared {kind} was requested.</dd>
+    </div>
+    <div>
+      <dt>When</dt>
+      <dd>Before any consent decision, on <code>{page}</code>.</dd>
+    </div>
+    <div>
+      <dt>Resource</dt>
+      <dd><code class="ck-finding__resource"><span class="ck-finding__host">{url.host}</span>{url.pathname}</code></dd>
+    </div>
+    <div>
+      <dt>Next step</dt>
+      <dd>Remove it, or declare it in the registry with its purpose. The audit prints the entry to paste, with the purpose left as <code>TODO</code>.</dd>
+    </div>
+  </dl>
+</div>

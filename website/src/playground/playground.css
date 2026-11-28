@@ -69,6 +69,22 @@
   color: var(--site-text);
   cursor: pointer;
 }
+.pg-examples__mistakes {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin-top: 0.25rem;
+}
+.pg-example--mistakes {
+  border: 1px dashed var(--pg-warn);
+  font-weight: 600;
+}
+.pg-examples__summary {
+  color: var(--site-muted);
+  font-size: 0.875rem;
+}
 .pg-example:hover {
   border-color: var(--site-accent);
 }
@@ -428,15 +444,4 @@ button.pg-problem__line:hover {
   vertical-align: top;
   padding: 0.35rem 0.5rem;
   border-bottom: 1px solid var(--site-border);
-}
-
-/* banner preview placeholder */
-.pg-preview-slot {
-  padding: 1.25rem;
-  border: 2px dashed var(--site-border);
-  border-radius: var(--site-radius);
-  color: var(--site-muted);
-}
-.pg-preview-slot p {
-  margin: 0;
 }

@@ -1,0 +1,26 @@
+# The Worker that receives the consent receipts of examples/static-site and appends them to D1.
+# See README.md for the deploy steps. Nothing here is a real Cloudflare resource.
+name = "consent-receipts"
+main = "src/worker.ts"
+compatibility_date = "2026-07-01"
+
+# Serve the Worker on the site's own zone at the path of `receipts.endpoint`, so the endpoint
+# stays site-relative (`connect-src 'self'` already allows it) and the beacon is same-origin:
+# routes = [{ pattern = "www.example.com/consent-receipts", zone_name = "example.com" }]
+
+[vars]
+# The origins of the site's pages, comma-separated, exactly as browsers send them in `Origin`.
+ALLOWED_ORIGINS = "https://www.example.com"
+
+# The HMAC key is a secret, never a var. Set it once per environment (at least 32 bytes), and
+# keep a copy: receipts are found by consent id only with the same key.
+#   openssl rand -base64 48
+#   wrangler secret put RECEIPTS_HMAC_KEY
+# For `wrangler dev`, put RECEIPTS_HMAC_KEY=<key> in .dev.vars (git-ignored).
+
+[[d1_databases]]
+binding = "DB"
+database_name = "consent-receipts"
+# Placeholder: replace with the id `wrangler d1 create consent-receipts` prints.
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"

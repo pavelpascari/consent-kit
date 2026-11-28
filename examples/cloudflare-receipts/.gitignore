@@ -1,0 +1,5 @@
+# Written by `pnpm generate` (consent-kit build): never committed.
+consent.gen
+# Local state of `wrangler dev` and `wrangler d1 … --local`, and local secrets.
+.wrangler
+.dev.vars

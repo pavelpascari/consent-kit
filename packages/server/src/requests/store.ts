@@ -63,6 +63,17 @@ export interface SubjectRequestStore {
    * as the cap allows resolve `true`; the caller sends only then.
    */
   reserveConfirmationSlot(key: string, slot: ConfirmationSlot): Promise<boolean>;
+  /**
+   * Undoes a reservation of `key` made at `at` that sent nothing (the global cap refused), so
+   * the address is not locked out for an hour. Does nothing if the window is not that one.
+   */
+  releaseConfirmationSlot(key: string, at: string): Promise<void>;
+  /**
+   * Deletes the per-address windows that started at or before `windowStart` (they have ended),
+   * never the global "*" row; resolves to how many. Called by every reservation and by
+   * `sweepClosedRequests`, so no rate-limit row outlives its window for long.
+   */
+  deleteExpiredConfirmationSlots(windowStart: string): Promise<number>;
   extend(id: string, extension: { dueAt: string; reason: string }): Promise<boolean>;
   close(id: string, closing: { outcome: string; at: string }): Promise<boolean>;
   /** Every request that is not closed, oldest first. */
@@ -91,6 +102,15 @@ export function effectiveDueAt(record: Pick<SubjectRequestRecord, 'dueAt' | 'ext
 export function createMemorySubjectRequestStore(): SubjectRequestStore & { readonly requests: readonly SubjectRequestRecord[] } {
   const requests: SubjectRequestRecord[] = [];
   const slots = new Map<string, { windowStart: string; count: number }>();
+  const expire = (windowStart: string) => {
+    let deleted = 0;
+    for (const [key, slot] of slots) {
+      if (key === '*' || slot.windowStart > windowStart) continue;
+      slots.delete(key);
+      deleted += 1;
+    }
+    return deleted;
+  };
   const open = (id: string) => requests.find((request) => request.id === id && request.status !== 'closed');
   const update = (id: string, change: (request: SubjectRequestRecord) => boolean): Promise<boolean> => {
     const request = open(id);
@@ -118,6 +138,7 @@ export function createMemorySubjectRequestStore(): SubjectRequestStore & { reado
     markConfirmationSent: (id, at) => update(id, (request) => ((request.confirmationSentAt = at), true)),
     // No await between the check and the write: atomic within the one JavaScript thread.
     async reserveConfirmationSlot(key, slot) {
+      expire(slot.windowStart);
       const current = slots.get(key);
       if (current === undefined || current.windowStart <= slot.windowStart) {
         slots.set(key, { windowStart: slot.at, count: 1 });
@@ -126,6 +147,13 @@ export function createMemorySubjectRequestStore(): SubjectRequestStore & { reado
       if (current.count >= slot.cap) return false;
       current.count += 1;
       return true;
+    },
+    async releaseConfirmationSlot(key, at) {
+      const current = slots.get(key);
+      if (current !== undefined && current.windowStart === at && current.count === 1) slots.delete(key);
+    },
+    async deleteExpiredConfirmationSlots(windowStart) {
+      return expire(windowStart);
     },
     extend: (id, extension) =>
       update(id, (request) => {

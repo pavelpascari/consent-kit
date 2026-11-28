@@ -39,6 +39,7 @@ function setup(overrides: Partial<SubjectRequestHandlerOptions> = {}, registry =
     now: () => clock,
     onStoreError: () => undefined,
     onEmailError: () => undefined,
+    onConfirmationCapReached: () => undefined,
     ...overrides,
   });
   return { store, notify, requester, receipts, handler, tick: (ms: number) => (clock = new Date(clock.getTime() + ms)) };
@@ -413,6 +414,20 @@ describe('the confirmation link', () => {
     tick(CONFIRMATION_RATE_LIMIT_MS + 1000);
     await handler(post({ ...FORM, email: 'later@example.org' }));
     expect(requester.sent).toHaveLength(4);
+  });
+
+  it('when the global cap refuses, leaves the address free to retry once the cap allows, and says so without personal data', async () => {
+    const onConfirmationCapReached = vi.fn();
+    const { handler, requester, tick } = setup({ maxConfirmationsPerHour: 1, onConfirmationCapReached }, confirmingRegistry());
+    await handler(post({ ...FORM, email: 'first@example.org' }));
+    tick(10 * 60 * 1000);
+    await handler(post({ ...FORM, email: 'second@example.org' }));
+    expect(requester.sent.map((email) => email.to)).toEqual(['first@example.org']);
+    expect(onConfirmationCapReached).toHaveBeenCalledExactlyOnceWith({ cap: 1, windowMs: CONFIRMATION_RATE_LIMIT_MS });
+    // The global window has ended; the address's own hour (from the refused attempt) has not.
+    tick(51 * 60 * 1000 + 1000);
+    await handler(post({ ...FORM, email: 'second@example.org' }));
+    expect(requester.sent.map((email) => email.to)).toEqual(['first@example.org', 'second@example.org']);
   });
 
   it('is not sent when the manifest asks for none', async () => {

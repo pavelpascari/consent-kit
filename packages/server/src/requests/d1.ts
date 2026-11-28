@@ -36,6 +36,7 @@ ON CONFLICT (rate_key) DO UPDATE SET
   count = CASE WHEN window_start <= ? THEN 1 ELSE count + 1 END,
   window_start = CASE WHEN window_start <= ? THEN ? ELSE window_start END
 WHERE window_start <= ? OR count < ?`;
+const EXPIRE = `DELETE FROM ${CONFIRMATION_SLOTS_TABLE} WHERE rate_key <> '*' AND window_start <= ?`;
 
 function toRow(record: SubjectRequestRecord): unknown[] {
   return [
@@ -109,8 +110,13 @@ export function createD1SubjectRequestStore(db: D1DatabaseLike): SubjectRequestS
     },
     // One statement: of concurrent calls, only those whose upsert changes the row win.
     async reserveConfirmationSlot(key, slot) {
+      await change(EXPIRE, slot.windowStart);
       return (await change(RESERVE, key, slot.at, slot.windowStart, slot.windowStart, slot.at, slot.windowStart, slot.cap)) > 0;
     },
+    async releaseConfirmationSlot(key, at) {
+      await change(`DELETE FROM ${CONFIRMATION_SLOTS_TABLE} WHERE rate_key = ? AND window_start = ? AND count = 1`, key, at);
+    },
+    deleteExpiredConfirmationSlots: (windowStart) => change(EXPIRE, windowStart),
     async extend(id, extension) {
       return (await change(`UPDATE ${T} SET extended_due_at = ?, extension_reason = ? WHERE id = ? AND ${OPEN}`, extension.dueAt, extension.reason, id)) > 0;
     },

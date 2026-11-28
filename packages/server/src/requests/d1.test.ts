@@ -194,6 +194,29 @@ describe.each([
     expect(await store.reserveConfirmationSlot(all, at('2026-01-01T11:00:01.000Z', '2026-01-01T10:00:01.000Z', 3))).toBe(true);
   });
 
+  it('releases a reservation, so the key can reserve again at once', async () => {
+    const store = make();
+    const slot = { at: '2026-01-01T10:00:00.000Z', windowStart: '2026-01-01T09:00:00.000Z', cap: 1 };
+    expect(await store.reserveConfirmationSlot('e'.repeat(64), slot)).toBe(true);
+    await store.releaseConfirmationSlot('e'.repeat(64), slot.at);
+    expect(await store.reserveConfirmationSlot('e'.repeat(64), { ...slot, at: '2026-01-01T10:01:00.000Z' })).toBe(true);
+    // Releasing someone else's later window does nothing.
+    await store.releaseConfirmationSlot('e'.repeat(64), slot.at);
+    expect(await store.reserveConfirmationSlot('e'.repeat(64), { ...slot, at: '2026-01-01T10:02:00.000Z' })).toBe(false);
+  });
+
+  it('forgets expired per-address windows, on the next reservation and on request, but keeps the global row', async () => {
+    const store = make();
+    const slot = (at: string, windowStart: string) => ({ at, windowStart, cap: 5 });
+    await store.reserveConfirmationSlot('e'.repeat(64), slot('2026-01-01T10:00:00.000Z', '2026-01-01T09:00:00.000Z'));
+    await store.reserveConfirmationSlot('*', slot('2026-01-01T10:00:00.000Z', '2026-01-01T09:00:00.000Z'));
+    expect(await store.deleteExpiredConfirmationSlots('2026-01-01T09:59:00.000Z')).toBe(0);
+    expect(await store.deleteExpiredConfirmationSlots('2026-01-01T10:00:00.000Z')).toBe(1);
+    await store.reserveConfirmationSlot('d'.repeat(64), slot('2026-01-01T10:00:00.000Z', '2026-01-01T09:00:00.000Z'));
+    await store.reserveConfirmationSlot('c'.repeat(64), slot('2026-01-01T12:00:00.000Z', '2026-01-01T11:00:00.000Z'));
+    expect(await store.deleteExpiredConfirmationSlots('2026-01-01T11:59:00.000Z')).toBe(0);
+  });
+
   it('lists open requests, and those due by a time by their extended deadline if any', async () => {
     const store = make();
     await store.create(record({ id: 'a'.repeat(32), receivedAt: '2026-01-01T00:00:00.000Z', dueAt: '2026-02-01T00:00:00.000Z' }));
@@ -214,6 +237,18 @@ describe.each([
     await store.close('b'.repeat(32), { outcome: 'data sent', at: '2026-01-01T00:00:00.000Z' });
     expect(await store.deleteClosedBefore('2024-01-01T00:00:00.000Z')).toBe(1);
     expect((await Promise.all(['a', 'b', 'c'].map((letter) => store.getById(letter.repeat(32))))).map((request) => request?.status ?? null)).toEqual([null, 'closed', 'received']);
+  });
+});
+
+describe('the D1 confirmation slots', () => {
+  it('keep no address: the rate key is a keyed hash, and expired rows are deleted', async () => {
+    const store = createD1SubjectRequestStore(d1(db));
+    await store.reserveConfirmationSlot('e'.repeat(64), { at: '2026-01-01T10:00:00.000Z', windowStart: '2026-01-01T09:00:00.000Z', cap: 1 });
+    await store.reserveConfirmationSlot('*', { at: '2026-01-01T10:00:00.000Z', windowStart: '2026-01-01T09:00:00.000Z', cap: 9 });
+    await store.reserveConfirmationSlot('d'.repeat(64), { at: '2026-01-01T12:00:00.000Z', windowStart: '2026-01-01T11:00:00.000Z', cap: 1 });
+    const keys = db.prepare('SELECT rate_key FROM subject_request_confirmation_slots ORDER BY rate_key').all().map((row) => row.rate_key);
+    expect(keys).toEqual(['*', 'd'.repeat(64)]);
+    expect(() => db.prepare("INSERT INTO subject_request_confirmation_slots VALUES ('ada@example.org', 'x', 1)").run()).toThrow(/CHECK constraint/);
   });
 });
 

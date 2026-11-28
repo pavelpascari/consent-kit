@@ -121,6 +121,14 @@ describe('sweepClosedRequests', () => {
     expect(await sweepClosedRequests({ store, retention, now: NOW })).toBe(1);
     expect(store.requests.map((request) => request.id[0])).toEqual(['b', 'c']);
   });
+
+  it('also forgets the confirmation rate-limit windows that have ended', async () => {
+    const store = createMemorySubjectRequestStore();
+    await store.reserveConfirmationSlot('e'.repeat(64), { at: '2026-11-28T04:00:00.000Z', windowStart: '2026-11-28T03:00:00.000Z', cap: 1 });
+    await store.reserveConfirmationSlot('d'.repeat(64), { at: '2026-11-28T05:30:00.000Z', windowStart: '2026-11-28T04:30:00.000Z', cap: 1 });
+    await sweepClosedRequests({ store, retention: '3y', now: NOW });
+    expect(await store.deleteExpiredConfirmationSlots('2026-11-28T05:30:00.000Z')).toBe(1);
+  });
 });
 
 describe('findReceipts and eraseReceipts', () => {

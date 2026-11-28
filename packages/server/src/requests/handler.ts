@@ -110,6 +110,13 @@ export interface SubjectRequestHandlerOptions {
    * anyone can make the site send to third parties. Default 100. Each address gets at most one an hour anyway.
    */
   maxConfirmationsPerHour?: number;
+  /**
+   * Called when the global cap refuses a confirmation email (the request is stored and notified;
+   * only its confirmation email is not sent). Its argument holds no personal data. Default:
+   * `console.warn`. Bound abuse per client with a Cloudflare rate-limiting rule in front of the
+   * route: this package stores no IP address.
+   */
+  onConfirmationCapReached?: (info: { cap: number; windowMs: number }) => void;
   /** How long a confirmation link is valid, in ms. Default 7 days. */
   confirmationTtlMs?: number;
   /** Default "cc_cookie". */
@@ -216,6 +223,8 @@ export function createSubjectRequestHandler(options: SubjectRequestHandlerOption
   const now = options.now ?? (() => new Date());
   const onStoreError = options.onStoreError ?? ((error: unknown) => console.error('consent-kit: storing a subject request failed', error));
   const onEmailError = options.onEmailError ?? ((error: unknown, context: { requestId: string; email: string }) => console.error(`consent-kit: the ${context.email} email of subject request ${context.requestId} was not sent`, error));
+  const onCapReached =
+    options.onConfirmationCapReached ?? ((info: { cap: number }) => console.warn(`consent-kit: the cap of ${info.cap} confirmation emails per hour was reached; a confirmation email was not sent`));
   const pages = options.pages === false ? undefined : (options.pages ?? Object.fromEntries(Object.entries(manifest.locales).map(([locale, entry]) => [locale, entry.pages])));
   const { store } = options;
 
@@ -267,11 +276,16 @@ export function createSubjectRequestHandler(options: SubjectRequestHandlerOption
       const at = now();
       const slot = { at: at.toISOString(), windowStart: new Date(at.getTime() - CONFIRMATION_RATE_LIMIT_MS).toISOString() };
       // Reserved before sending, atomically, per address and then in all: concurrent requests
-      // for one address send one email. A reserved slot that the global cap then refuses stays
-      // used, which errs on the side of sending less.
+      // for one address send one email. When the global cap refuses, the address's reservation is
+      // released, so that person can try again once the cap allows. The rate key is a keyed hash
+      // (the receipts' key) of the normalised address, never the address.
       const rateKey = await hash(`consent-kit/confirmation-rate\n${rateLimitAddress(record.email)}`);
       if (!(await store.reserveConfirmationSlot(rateKey, { ...slot, cap: 1 }))) return;
-      if (!(await store.reserveConfirmationSlot('*', { ...slot, cap: maxConfirmations }))) return;
+      if (!(await store.reserveConfirmationSlot('*', { ...slot, cap: maxConfirmations }))) {
+        await store.releaseConfirmationSlot(rateKey, slot.at);
+        onCapReached({ cap: maxConfirmations, windowMs: CONFIRMATION_RATE_LIMIT_MS });
+        return;
+      }
       const token = await tokens.sign(record.id, new Date(at.getTime() + ttl));
       const email = confirmationEmail(manifest, record, LOCATIONS.confirm(origin, path, token), Math.round(ttl / (24 * 60 * 60 * 1000)));
       await options.requesterSender.send({ to: record.email, from: options.requesterFrom ?? options.from, subject: email.subject, text: email.text });

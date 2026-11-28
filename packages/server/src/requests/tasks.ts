@@ -2,6 +2,7 @@ import type { EmailSender } from '../email.ts';
 import type { SubjectReceiptStore, StoredReceipt } from '../store.ts';
 import { subjectHasher } from '../subject.ts';
 import { retentionCutoff } from './dates.ts';
+import { CONFIRMATION_RATE_LIMIT_MS } from './handler.ts';
 import { reminderEmail } from './emails.ts';
 import { parseSubjectRequestManifest } from './manifest.ts';
 import { effectiveDueAt, type SubjectRequestRecord, type SubjectRequestStore } from './store.ts';
@@ -51,9 +52,15 @@ export interface SweepOptions {
   now?: Date;
 }
 
-/** Deletes the requests that were closed longer ago than `retention`; resolves to how many. Open requests are never deleted. */
+/**
+ * Deletes the requests that were closed longer ago than `retention`, and the confirmation
+ * rate-limit windows that have ended; resolves to how many requests. Open requests are never
+ * deleted.
+ */
 export async function sweepClosedRequests(options: SweepOptions): Promise<number> {
-  return options.store.deleteClosedBefore(retentionCutoff(options.retention, options.now ?? new Date()).toISOString());
+  const now = options.now ?? new Date();
+  await options.store.deleteExpiredConfirmationSlots(new Date(now.getTime() - CONFIRMATION_RATE_LIMIT_MS).toISOString());
+  return options.store.deleteClosedBefore(retentionCutoff(options.retention, now).toISOString());
 }
 
 const SUBJECT_HASH = /^[0-9a-f]{64}$/;

@@ -79,6 +79,8 @@ describe('drift and banner faults fail exactly the check that owns the fault', (
     expect(findings.map((f) => [f.code, f.page])).toEqual([
       ['guard-not-installed', '/'],
       ['guard-not-installed', '/about.html'],
+      // Opened by the subject-requests check to reach the form.
+      ['guard-not-installed', '/privacy-request.html'],
       ['guard-not-installed', '/video.html'],
     ]);
     expect(findings[0]?.message).toContain('the browser refused to run it');

@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseRegistry } from '@consent-kit/presets';
 import type { PresetReport, Registry } from '@consent-kit/schema';
-import { startSiteServer, startVendorServer } from '../../../../examples/static-site/src/server.ts';
+import { startSiteServer, startVendorServer, type SiteServer } from '../../../../examples/static-site/src/server.ts';
 
 const exampleDir = fileURLToPath(new URL('../../../../examples/static-site/', import.meta.url));
 
@@ -37,6 +37,9 @@ export interface RunningExample {
   vendorHits: string[];
   /** Bodies of the consent receipts the site received. */
   receipts: string[];
+  /** The data subject requests the site received, and the emails its handler sent (both in memory). */
+  requests: SiteServer['requests'];
+  emails: SiteServer['emails'];
   close(): Promise<void>;
 }
 
@@ -101,7 +104,7 @@ export async function startExample(options: ExampleOptions = {}): Promise<Runnin
     options.breakSite?.(siteDir, vendor.origin);
     const parsed = parseRegistry(readFileSync(join(genDir, 'privacy.registry.yaml'), 'utf8'));
     if (!parsed.ok) throw new Error(`the example registry is invalid: ${parsed.errors.map((e) => e.message).join('; ')}`);
-    const site = await startSiteServer({ root: siteDir, port: 0 });
+    const site = await startSiteServer({ root: siteDir, port: 0, genDir });
     return {
       url: site.origin,
       vendorOrigin: vendor.origin,
@@ -109,6 +112,8 @@ export async function startExample(options: ExampleOptions = {}): Promise<Runnin
       presets: parsed.presets,
       vendorHits: vendor.hits,
       receipts: site.receipts,
+      requests: site.requests,
+      emails: site.emails,
       close: async () => {
         await Promise.all([site.close(), vendor.close()]);
         rmSync(work, { recursive: true, force: true });

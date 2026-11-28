@@ -35,6 +35,7 @@ describe('renderReport', () => {
       'PASS  6. Undeclared drift',
       'PASS  7. Banner UX',
       'PASS  Consent receipts: one per decision',
+      'PASS  Subject requests reachable',
       'PASS  Coverage: attribute drift',
       'PASS  Coverage: unexercised declarations',
       'PASS  Setup: runtime guard installed',
@@ -44,7 +45,7 @@ describe('renderReport', () => {
       '',
       'Content-Security-Policy (as generated from the registry): strict.',
       '',
-      'Audit passed: 12 checks passed (5.2s).',
+      'Audit passed: 13 checks passed (5.2s).',
     ]);
   });
 
@@ -105,6 +106,6 @@ describe('renderReport', () => {
     expect(lines).toContain('      warning  cookie "x" (artefact "x") is declared but was never observed.');
     expect(lines).toContain('Coverage: 1 of 2 declared artefacts observed; 1 undeclared; 0 used without consent; 0 with attribute drift.');
     expect(lines).toContain('Unexercised: x');
-    expect(lines[lines.length - 1]).toBe('Audit FAILED: 9 checks passed, 1 with warnings, 1 failed, 1 skipped (5.2s).');
+    expect(lines[lines.length - 1]).toBe('Audit FAILED: 10 checks passed, 1 with warnings, 1 failed, 1 skipped (5.2s).');
   });
 });

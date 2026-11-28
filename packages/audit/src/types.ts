@@ -3,7 +3,7 @@ import type { AppliedPreset, OverrideRecord, Receipts, Registry } from '@consent
 import type { Browser, Page } from 'playwright';
 
 /**
- * The seven checks of spec section 9, the consent-receipts check, the two coverage
+ * The seven checks of spec section 9, the consent-receipts and subject-requests checks, the two coverage
  * classes of 6b that no numbered check owns, and two setup checks: that a guard shipped in the page
  * actually runs, and that the site's own markup and code do not violate its
  * Content-Security-Policy. The last four are derived from what the browser checks' sessions saw.
@@ -17,6 +17,7 @@ export const CHECK_IDS = [
   'undeclared-drift',
   'banner-ux',
   'consent-receipts',
+  'subject-requests',
   'attribute-drift',
   'unexercised',
   'guard-installed',
@@ -34,6 +35,7 @@ export const CHECK_TITLES: Record<CheckId, string> = {
   'undeclared-drift': '6. Undeclared drift',
   'banner-ux': '7. Banner UX',
   'consent-receipts': 'Consent receipts: one per decision',
+  'subject-requests': 'Subject requests reachable',
   'attribute-drift': 'Coverage: attribute drift',
   unexercised: 'Coverage: unexercised declarations',
   'guard-installed': 'Setup: runtime guard installed',
@@ -146,6 +148,14 @@ export type FindingCode =
   | 'receipts-opted-out'
   /** Consent receipts: the registry asks for consent but has no `receipts` section. */
   | 'receipts-not-stated'
+  /** Subject requests: no audited page has the request form, or links to a page that has it. */
+  | 'subject-request-form-missing'
+  /** Subject requests: the form posts to another origin, or not with POST. */
+  | 'subject-request-form-foreign'
+  /** Subject requests: the test submission was not answered 303 by the endpoint. */
+  | 'subject-request-not-accepted'
+  /** Subject requests: submitting the form made the browser contact a third party. */
+  | 'subject-request-third-party'
   /** The check itself crashed. */
   | 'check-error';
 

@@ -17,6 +17,7 @@ describe('the example site', () => {
       ['undeclared-drift', 'pass'],
       ['banner-ux', 'pass'],
       ['consent-receipts', 'pass'],
+      ['subject-requests', 'pass'],
       ['attribute-drift', 'pass'],
       ['unexercised', 'pass'],
       ['guard-installed', 'pass'],

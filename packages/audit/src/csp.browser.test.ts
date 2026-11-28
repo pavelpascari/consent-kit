@@ -94,7 +94,8 @@ describe('the strict Content-Security-Policy in a browser', () => {
     expect(failed(report)).toEqual(['csp-violations']);
     const violations = errors(report, 'csp-violations');
     expect(violations.filter((finding) => finding.page === '/').map((finding) => finding.key)).toEqual(['script-src eval', 'script-src-attr inline', 'style-src-attr inline', 'style-src-elem inline']);
-    expect(new Set(violations.map((finding) => finding.page))).toEqual(new Set(['/', '/about.html', '/video.html']));
+    // The subject-requests check also opens the request page, which carries the same fault.
+    expect(new Set(violations.map((finding) => finding.page))).toEqual(new Set(['/', '/about.html', '/privacy-request.html', '/video.html']));
     expect(text(report)).toContain('refused an inline <style> element (style-src-elem)');
   }, TIMEOUT);
 

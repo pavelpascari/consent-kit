@@ -1,5 +1,5 @@
 /**
- * The seven checks of spec section 9, and the consent-receipts check. Each one opens its own fresh browser
+ * The seven checks of spec section 9, the consent-receipts check and the subject-requests check. Each one opens its own fresh browser
  * context(s), so they are independent and can run in parallel.
  *
  * Who reports what. Checks 1-5 judge DECLARED artefacts against the consent
@@ -515,6 +515,138 @@ function consentReceipts(env: CheckEnvironment): Promise<CheckOutcome> {
   });
 }
 
+/** The address the subject-requests check submits: on a domain reserved for tests (RFC 2606), so no email can reach anyone. */
+export const AUDIT_TEST_DOMAIN = 'consent-kit.invalid';
+
+/** How many same-origin links the subject-requests check follows from the audited pages to find the form. */
+const MAX_LINKS_FOLLOWED = 25;
+
+/**
+ * Subject requests reachable. With `subjectRequests` declared: some audited page has the request
+ * form, or links (same origin) to a page that has it; the form POSTs to the endpoint on the
+ * site's own origin; and a submission from an address on a reserved test domain is answered
+ * `303 See Other` by the endpoint, without the browser contacting a third party it did not
+ * already contact for the form page.
+ *
+ * It does not prove that the request was stored, that the controller was emailed, or that a
+ * person answers it: those happen on the server, out of the browser's sight. Against a live
+ * site it files one real request (from `audit-…@consent-kit.invalid`) for someone to close.
+ */
+function subjectRequestsReachable(env: CheckEnvironment): Promise<CheckOutcome> {
+  const section = env.registry.subjectRequests;
+  if (section === undefined) return Promise.resolve({ findings: [], ...NO_SESSIONS, note: 'the registry declares no subject requests' });
+  const site = new URL(env.session.siteUrl);
+  const endpoint = new URL(section.endpoint, site);
+  const target = endpoint.origin + endpoint.pathname;
+
+  return oneSession(env, {}, async (session) => {
+    session.setPhase(BEFORE, []);
+    /** Marks the request form on the current page; what its action and method are, or null. */
+    const findForm = () =>
+      session.page.evaluate((path) => {
+        for (const form of Array.from(document.forms)) {
+          const action = new URL(form.getAttribute('action') ?? '', location.href);
+          if (action.pathname !== path) continue;
+          form.setAttribute('data-consent-kit-audit', 'subject-request');
+          return { action: action.origin + action.pathname, origin: action.origin, method: (form.getAttribute('method') ?? 'get').toLowerCase() };
+        }
+        return null;
+      }, endpoint.pathname);
+    const sameOriginLinks = () =>
+      session.page.evaluate((origin) => Array.from(document.querySelectorAll('a[href]'), (a) => new URL((a as HTMLAnchorElement).href)).filter((url) => url.origin === origin).map((url) => url.pathname + url.search), site.origin);
+
+    let found: { page: string; form: { action: string; origin: string; method: string } } | undefined;
+    const links: string[] = [];
+    for (const page of env.pages) {
+      await session.visit(page);
+      const form = await findForm();
+      if (form) {
+        found = { page, form };
+        break;
+      }
+      for (const link of await sameOriginLinks()) if (!links.includes(link) && !env.pages.includes(link)) links.push(link);
+    }
+    for (const link of links.slice(0, MAX_LINKS_FOLLOWED)) {
+      if (found) break;
+      await session.visit(link);
+      const form = await findForm();
+      if (form) found = { page: link, form };
+    }
+    if (!found) {
+      return [
+        {
+          severity: 'error',
+          code: 'subject-request-form-missing',
+          message: `no audited page has a form that posts to ${section.endpoint}, nor links to a page that has one (${Math.min(links.length, MAX_LINKS_FOLLOWED)} same-origin link(s) followed). Embed consent-kit's subject-request-form.<locale>.html, and link its page from every page, e.g. next to the privacy policy.`,
+        },
+      ];
+    }
+    const { page, form } = found;
+    if (form.origin !== site.origin || form.method !== 'post') {
+      return [
+        {
+          severity: 'error',
+          code: 'subject-request-form-foreign',
+          message: `the request form on ${page} ${form.origin !== site.origin ? `posts to ${form.action}, another origin than the site's (${site.origin}), so the browser would not send its consent cookie` : `uses method "${form.method}" instead of POST`}.`,
+          page,
+        },
+      ];
+    }
+
+    // What the form page itself contacts is no news; what the submission adds is.
+    const network = (o: Observation) => o.kind === 'request' || o.kind === 'script' || o.kind === 'iframe';
+    const foreign = (o: Observation) => network(o) && originOfKey(o.key) !== site.origin;
+    const baseline = new Set(session.observations.filter((o) => o.page === new URL(page, site).pathname && foreign(o)).map((o) => o.key));
+    const selector = 'form[data-consent-kit-audit="subject-request"]';
+    const address = `audit-${Date.now().toString(36)}@${AUDIT_TEST_DOMAIN}`;
+    if ((await session.page.locator(`${selector} [name="email"]`).count()) === 0 || (await session.page.locator(`${selector} [type="submit"]`).count()) === 0) {
+      return [{ severity: 'error', code: 'subject-request-not-accepted', message: `the request form on ${page} has no "email" field or no submit button, so nobody can send it.`, page }];
+    }
+    await session.page.fill(`${selector} [name="email"]`, address);
+    const type = session.page.locator(`${selector} [name="type"]`).first();
+    if ((await type.getAttribute('type')) === 'radio') await type.check();
+    const from = session.mark();
+    const answered = session.page.waitForResponse((response) => response.request().method() === 'POST' && stripped(response.url()) === target, { timeout: env.session.timeoutMs }).catch(() => null);
+    await session.page.locator(`${selector} [type="submit"]`).first().click();
+    const response = await answered;
+    await session.page.waitForLoadState('load').catch(() => undefined);
+    await session.settle();
+    const findings: Finding[] = [];
+    if (response === null || response.status() !== 303) {
+      findings.push({
+        severity: 'error',
+        code: 'subject-request-not-accepted',
+        message: `submitting the request form on ${page} (as ${address}) was ${response === null ? 'never answered by' : `answered ${response.status()} by`} ${target}; the endpoint answers an accepted request with 303 See Other.`,
+        page,
+      });
+    }
+    const contacted = [...new Set(session.observations.slice(from).filter(foreign).map((o) => o.key))].filter((key) => !baseline.has(key));
+    for (const key of contacted) {
+      findings.push({
+        severity: 'error',
+        code: 'subject-request-third-party',
+        message: `submitting the request form on ${page} made the browser contact ${key}, a third party: a request (and the requester's address) must stay on the site's own domain.`,
+        page,
+        key,
+      });
+    }
+    return findings;
+  });
+}
+
+function originOfKey(key: string): string | null {
+  try {
+    return new URL(key).origin;
+  } catch {
+    return null;
+  }
+}
+
+function stripped(url: string): string {
+  const parsed = new URL(url);
+  return parsed.origin + parsed.pathname;
+}
+
 export const BROWSER_CHECKS: Record<BrowserCheckId, (env: CheckEnvironment) => Promise<CheckOutcome>> = {
   'pre-consent-silence': preConsentSilence,
   'reject-means-reject': rejectMeansReject,
@@ -524,4 +656,5 @@ export const BROWSER_CHECKS: Record<BrowserCheckId, (env: CheckEnvironment) => P
   'undeclared-drift': undeclaredDrift,
   'banner-ux': bannerUx,
   'consent-receipts': consentReceipts,
+  'subject-requests': subjectRequestsReachable,
 };

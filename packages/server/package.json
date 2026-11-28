@@ -1,0 +1,41 @@
+{
+  "name": "@consent-kit/server",
+  "version": "0.0.0",
+  "description": "The receiving end of consent-kit's consent receipts: a Fetch API handler that validates each receipt and appends it to storage, with a Cloudflare D1 adapter.",
+  "type": "module",
+  "license": "MIT",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=20"
+  },
+  "files": [
+    "dist",
+    "migrations"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./migrations/0001_consent_receipts.sql": "./migrations/0001_consent_receipts.sql"
+  },
+  "publishConfig": {
+    "access": "public",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      },
+      "./migrations/0001_consent_receipts.sql": "./migrations/0001_consent_receipts.sql",
+      "./package.json": "./package.json"
+    }
+  },
+  "scripts": {
+    "build": "tsup"
+  },
+  "devDependencies": {
+    "@consent-kit/compiler": "workspace:*",
+    "@consent-kit/storage": "workspace:*",
+    "playwright": "^1.65.0",
+    "wrangler": "^4.169.0"
+  }
+}

@@ -1,0 +1,22 @@
+/* The beta notice: a quiet strip, readable in light and dark themes (the --site-* tokens come from the
+   template's theme.css, loaded on every page). */
+.ck-beta {
+  border-bottom: 1px solid var(--site-border, color-mix(in srgb, currentColor 15%, transparent));
+  background: var(--site-accent-soft, #eef2ff);
+  color: var(--site-text, inherit);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.ck-beta p {
+  max-width: 80rem;
+  margin: 0 auto;
+  padding: 0.5rem 1.25rem;
+  text-align: center;
+}
+.ck-beta strong {
+  color: var(--site-accent-strong, inherit);
+}
+.ck-beta a {
+  color: var(--site-accent-strong, inherit);
+  text-decoration: underline;
+}

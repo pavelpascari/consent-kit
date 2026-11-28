@@ -48,6 +48,10 @@ export default defineConfig({
       blog: { authors: { pavel: { name: 'Pavel' } } },
       // from LICENSE
       footer: { note: 'Released under the MIT licence.' },
+      // The beta notice (src/components/beta/): its stylesheet on every page, and Starlight's Banner slot on docs
+      // pages. src/middleware.ts adds it to the other pages.
+      customCss: ['./src/components/beta/beta.css'],
+      starlight: { components: { Banner: './src/components/beta/BetaBanner.astro' } },
       // A default social image (1200×630) in public/:
       // ogImage: '/og.png',
     }),

@@ -7,6 +7,8 @@ sidebar:
 
 A tutorial that takes a small static site from an empty folder to a passing browser audit and a first release. It takes about half an hour.
 
+Adding consent-kit to an app you already have? See [add consent-kit to an existing app](guides/add-to-an-existing-app.md).
+
 You will build "Trip Notes": two pages, a consent banner, and one optional feature that needs consent. The feature remembers the page a visitor opened last and offers a link back to it. The site has no third-party vendor, so everything runs on your machine.
 
 By the end you will have:

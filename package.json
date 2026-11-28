@@ -9,7 +9,9 @@
   },
   "scripts": {
     "build": "pnpm -r --filter './packages/*' --if-present run build",
-    "test": "vitest run",
+    "test": "pnpm test:unit && pnpm test:browser",
+    "test:unit": "vitest run --exclude '**/*.browser.test.ts' --exclude 'packages/server/test/**'",
+    "test:browser": "vitest run --maxWorkers=3 --minWorkers=1 .browser.test packages/server/test",
     "typecheck": "pnpm --filter './examples/*' --if-present run generate && pnpm -r exec tsc --noEmit",
     "check": "pnpm typecheck && pnpm test && pnpm build",
     "generate": "pnpm --filter @consent-kit/guard generate",

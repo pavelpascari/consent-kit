@@ -314,32 +314,64 @@ describe('the confirmation link', () => {
     expect(store.requests[0]?.confirmationSentAt).toBe(NOW.toISOString());
   });
 
-  it('confirms the request once: the second use is invalid', async () => {
+  const tokenOf = (link: string) => new URL(link).searchParams.get('confirm') as string;
+  const confirmPost = (token: string, origin: string | null = SITE, extra: Record<string, string> = {}) => post({ confirm: token, ...extra }, { origin });
+
+  it('opened with GET, shows a page with a same-origin POST button carrying the token, and changes nothing', async () => {
     const { handler, requester, store } = setup({}, confirmingRegistry());
     await handler(post(FORM));
     const link = linkOf(requester.sent[0]?.text);
-    expect((await answer(handler(new Request(link)))).location).toBe('/privacy/requests?status=confirmed');
+    const shown = await answer(handler(new Request(link)));
+    expect([shown.status, shown.headers.get('Content-Type')]).toEqual([200, 'text/html; charset=utf-8']);
+    expect(shown.body).toContain('<form class="ck-subject-request-confirm" method="post" action="/privacy/requests">');
+    expect(shown.body).toContain(`<input type="hidden" name="confirm" value="${tokenOf(link)}">`);
+    expect(shown.body).toMatch(/<button type="submit">[^<]+<\/button>/);
+    expect(shown.body).not.toMatch(/<script|\sstyle=|\son[a-z]+=/i);
+    // A mail scanner or prefetcher opening the link twice confirms nothing.
+    await handler(new Request(link));
+    expect(store.requests[0]).toMatchObject({ status: 'received', confirmedAt: null });
+  });
+
+  it('confirms the request with the POST, once: a second POST with the same token is refused', async () => {
+    const { handler, requester, store } = setup({}, confirmingRegistry());
+    await handler(post(FORM));
+    const token = tokenOf(linkOf(requester.sent[0]?.text));
+    expect((await answer(handler(confirmPost(token)))).location).toBe('/privacy/requests?status=confirmed');
     expect(store.requests[0]).toMatchObject({ status: 'confirmed', confirmedAt: NOW.toISOString() });
-    expect((await answer(handler(new Request(link)))).location).toBe('/privacy/requests?status=link-invalid');
+    expect((await answer(handler(confirmPost(token)))).location).toBe('/privacy/requests?status=link-invalid');
+  });
+
+  it('refuses a confirming POST from another origin, without one, or with other fields, and changes nothing', async () => {
+    const { handler, requester, store } = setup({}, confirmingRegistry());
+    await handler(post(FORM));
+    const token = tokenOf(linkOf(requester.sent[0]?.text));
+    expect((await handler(confirmPost(token, 'https://evil.example'))).status).toBe(403);
+    expect((await handler(confirmPost(token, null))).status).toBe(403);
+    expect((await handler(confirmPost(token, SITE, { email: 'x@y.example' }))).status).toBe(400);
+    expect(store.requests[0]?.status).toBe('received');
+  });
+
+  it('sends an invalid link opened with GET to the invalid-link page, without showing a button', async () => {
+    const { handler } = setup({}, confirmingRegistry());
+    expect((await answer(handler(get('?confirm=garbage')))).location).toBe('/privacy/requests?status=link-invalid');
   });
 
   it('expires', async () => {
     const { handler, requester, store, tick } = setup({}, confirmingRegistry());
     await handler(post(FORM));
     tick(7 * 24 * 60 * 60 * 1000 + 1000);
-    expect((await answer(handler(new Request(linkOf(requester.sent[0]?.text))))).location).toBe('/privacy/requests?status=link-invalid');
+    expect((await answer(handler(confirmPost(tokenOf(linkOf(requester.sent[0]?.text)))))).location).toBe('/privacy/requests?status=link-invalid');
     expect(store.requests[0]?.status).toBe('received');
   });
 
   it('cannot be forged or altered', async () => {
     const { handler, requester, store } = setup({}, confirmingRegistry());
     await handler(post(FORM));
-    const link = linkOf(requester.sent[0]?.text);
-    const token = decodeURIComponent(new URL(link).searchParams.get('confirm') as string);
+    const token = tokenOf(linkOf(requester.sent[0]?.text));
     const [id, expires, signature] = token.split('.') as [string, string, string];
     const tries = [`${id}.${Number(expires) + 86400}.${signature}`, `${'0'.repeat(32)}.${expires}.${signature}`, `${id}.${expires}.${signature.slice(0, -2)}AA`, 'garbage', ''];
     for (const forged of tries) {
-      expect((await answer(handler(new Request(`${SITE}/privacy/requests?confirm=${encodeURIComponent(forged)}`)))).location, forged).toBe('/privacy/requests?status=link-invalid');
+      expect((await answer(handler(confirmPost(forged)))).location, forged).toBe('/privacy/requests?status=link-invalid');
     }
     expect(store.requests[0]?.status).toBe('received');
   });
@@ -410,9 +442,13 @@ describe('the pages', () => {
   });
 
   it('answers GET 404 with pages: false, but still handles a confirmation link', async () => {
-    const { handler } = setup({ pages: false });
+    const { handler, requester } = setup({ pages: false }, confirmingRegistry());
     expect((await handler(get())).status).toBe(404);
     expect((await answer(handler(get('?confirm=x')))).location).toBe('/privacy/requests?status=link-invalid');
+    await handler(post(FORM));
+    const link = /https:\/\/\S+\?confirm=\S+/.exec(requester.sent[0]?.text ?? '')?.[0] as string;
+    const shown = await answer(handler(new Request(link)));
+    expect([shown.status, shown.body.includes('name="confirm"')]).toEqual([200, true]);
   });
 });
 

@@ -231,7 +231,12 @@ export interface SubjectRequestPages {
   form: string;
   /** After a request was sent (the 303 of a POST). The same page whatever the request held. */
   received: string;
-  /** After a confirmation link was used. */
+  /**
+   * What a confirmation link opens: a button that POSTs the token back. `{token}` is filled in
+   * by the handler. Opening the link changes nothing, so a mail scanner confirms nothing.
+   */
+  confirm: string;
+  /** After a request was confirmed. */
   confirmed: string;
   /** For a confirmation link that is expired, used or altered. */
   linkInvalid: string;
@@ -249,6 +254,18 @@ export function pages(doc: Doc, options: PageOptions = {}): SubjectRequestPages 
       doc,
       t('subject_request.page.received.title'),
       [paragraph(t('subject_request.page.received.body')), ...(section.requesterEmail === undefined ? [] : [paragraph(t('subject_request.page.received.confirm'))])],
+      options,
+    ),
+    confirm: page(
+      doc,
+      t('subject_request.page.confirm.title'),
+      [
+        paragraph(t('subject_request.page.confirm.body')),
+        `<form class="ck-subject-request-confirm" method="post" action="${escapeHtml(section.endpoint)}">`,
+        '<input type="hidden" name="confirm" value="{token}">',
+        `<button type="submit">${escapeHtml(t('subject_request.page.confirm.button'))}</button>`,
+        '</form>',
+      ],
       options,
     ),
     confirmed: page(doc, t('subject_request.page.confirmed.title'), [paragraph(t('subject_request.page.confirmed.body'))], options),

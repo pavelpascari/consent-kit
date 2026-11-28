@@ -209,7 +209,7 @@ describe('subjectRequestOutputs', () => {
       });
       expect(Object.keys(manifest?.locales ?? {})).toEqual(['en', 'de']);
       expect(Object.keys(manifest?.locales.en?.checklists ?? {})).toEqual(['access', 'erasure']);
-      expect(Object.keys(manifest?.locales.en?.pages ?? {})).toEqual(['form', 'received', 'confirmed', 'linkInvalid']);
+      expect(Object.keys(manifest?.locales.en?.pages ?? {})).toEqual(['form', 'received', 'confirm', 'confirmed', 'linkInvalid']);
     });
 
     it('leaves the placeholders of the emails for the handler', () => {

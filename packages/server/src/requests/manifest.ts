@@ -15,6 +15,8 @@ export const SUBJECT_REQUEST_TYPES: readonly SubjectRequestType[] = ['access', '
 export interface SubjectRequestPages {
   form: string;
   received: string;
+  /** With `{token}`, which the handler fills in. */
+  confirm: string;
   confirmed: string;
   linkInvalid: string;
 }
@@ -97,7 +99,8 @@ export function parseSubjectRequestManifest(value: unknown): SubjectRequestManif
     strings(texts.notification, ['subject', 'body'], `${at}.texts.notification`);
     strings(texts.confirmation, ['subject', 'body'], `${at}.texts.confirmation`);
     strings(texts.reminder, ['subject', 'body', 'item', 'overdue', 'notNotified'], `${at}.texts.reminder`);
-    strings(entry.pages, ['form', 'received', 'confirmed', 'linkInvalid'], `${at}.pages`);
+    strings(entry.pages, ['form', 'received', 'confirm', 'confirmed', 'linkInvalid'], `${at}.pages`);
+    if (!(entry.pages.confirm as string).includes('{token}')) fail(`${at}.pages.confirm must hold the {token} placeholder`);
     strings(entry.checklists, types, `${at}.checklists`);
     locales[locale] = entry as unknown as SubjectRequestLocale;
   }

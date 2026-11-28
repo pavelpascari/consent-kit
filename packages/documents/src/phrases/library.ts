@@ -870,6 +870,13 @@ export const PHRASES = {
     de: 'Wenn die angegebene Adresse gültig ist, erhalten Sie in Kürze eine E-Mail mit einem Link zur Bestätigung des Antrags.',
     note: 'Added to the received page when the registry has `subjectRequests.requesterEmail`.',
   },
+  'subject_request.page.confirm.title': { en: 'Confirm your request', de: 'Antrag bestätigen', note: 'Page the confirmation link opens.' },
+  'subject_request.page.confirm.body': {
+    en: 'Press the button to confirm that you sent this data protection request. Opening the link alone confirms nothing.',
+    de: 'Drücken Sie die Schaltfläche, um zu bestätigen, dass Sie diesen Datenschutzantrag gestellt haben. Das Öffnen des Links allein bestätigt nichts.',
+    note: 'Page the confirmation link opens, above the button.',
+  },
+  'subject_request.page.confirm.button': { en: 'Confirm my request', de: 'Meinen Antrag bestätigen', note: 'The button that confirms the request.' },
   'subject_request.page.confirmed.title': { en: 'Request confirmed', de: 'Antrag bestätigt', note: 'Page after the confirmation link was opened.' },
   'subject_request.page.confirmed.body': {
     en: 'Thank you for confirming your request. We will answer it by email.',
@@ -926,8 +933,8 @@ export const PHRASES = {
     note: 'Subject of the confirmation email to the requester.',
   },
   'subject_request.email.confirmation.body': {
-    en: 'We received a data protection request ({type}) that gave this email address.\n\nTo confirm that you sent it, open this link within {days} days:\n{link}\n\nIf you did not send this request, ignore this email.\n\n{controller}',
-    de: 'Wir haben einen Datenschutzantrag ({type}) erhalten, in dem diese E-Mail-Adresse angegeben wurde.\n\nUm zu bestätigen, dass der Antrag von Ihnen stammt, öffnen Sie innerhalb von {days} Tagen diesen Link:\n{link}\n\nWenn Sie diesen Antrag nicht gestellt haben, ignorieren Sie diese E-Mail.\n\n{controller}',
+    en: 'We received a data protection request ({type}) that gave this email address.\n\nTo confirm that you sent it, open this link within {days} days and press the button on the page:\n{link}\n\nIf you did not send this request, ignore this email.\n\n{controller}',
+    de: 'Wir haben einen Datenschutzantrag ({type}) erhalten, in dem diese E-Mail-Adresse angegeben wurde.\n\nUm zu bestätigen, dass der Antrag von Ihnen stammt, öffnen Sie innerhalb von {days} Tagen diesen Link und drücken Sie die Schaltfläche auf der Seite:\n{link}\n\nWenn Sie diesen Antrag nicht gestellt haben, ignorieren Sie diese E-Mail.\n\n{controller}',
     note: 'Body of the confirmation email to the requester. {controller} is the controller\'s name. Addressed to the requester.',
   },
   'subject_request.email.reminder.subject': {

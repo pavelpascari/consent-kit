@@ -271,6 +271,11 @@ export const PHRASES = {
     de: 'Dies betrifft folgende Zwecke:',
     note: 'Before the list of consent-based purposes.',
   },
+  'policy.withdraw.receipts': {
+    en: 'When you make or change a choice in the privacy settings of this website, we keep a record of it as proof of your consent: the random identifier of your choice that is stored in your browser, which of the purposes above you accepted or refused, the version of this privacy information and the time of your choice.',
+    de: 'Wenn Sie in den Datenschutz-Einstellungen dieser Website eine Auswahl treffen oder ändern, bewahren wir einen Nachweis darüber auf: die zufällige Kennung Ihrer Auswahl, die in Ihrem Browser gespeichert ist, welche der oben genannten Zwecke Sie angenommen oder abgelehnt haben, die Version dieser Datenschutzinformationen und den Zeitpunkt Ihrer Auswahl.',
+    note: 'Privacy policy, after the list of consent-based purposes, when the registry declares receipts.endpoint (each decision is sent there as a consent receipt). Not printed when the registry opts out of receipts.',
+  },
   'policy.withdraw.none': {
     en: 'We currently do not process any data on the basis of consent.',
     de: 'Derzeit verarbeiten wir keine Daten auf Grundlage einer Einwilligung.',
@@ -641,6 +646,11 @@ export const PHRASES = {
     en: 'We changed a technical security setting of this website (its Content Security Policy).',
     de: 'Wir haben eine technische Sicherheitseinstellung dieser Website (ihre Content Security Policy) geändert.',
     note: 'Changelog item for a change to the registry\'s `csp` section. It concerns no purpose.',
+  },
+  'change.consent_records_changed': {
+    en: 'We changed whether and how we keep a record of the choices you make in the privacy settings.',
+    de: 'Wir haben geändert, ob und wie wir die Auswahl festhalten, die Sie in den Datenschutz-Einstellungen treffen.',
+    note: 'Changelog item for the registry\'s `receipts` section: receipts are now sent to an endpoint, the site opts out of them, or the section is gone.',
   },
   'change.contacts_changed': {
     en: 'The details of the data protection officer, the supervisory authority or our representative in the European Union changed.',

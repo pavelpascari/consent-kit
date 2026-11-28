@@ -55,6 +55,7 @@ type Topic =
   | 'collection_changed'
   | 'locales_changed'
   | 'security_policy_changed'
+  | 'consent_records_changed'
   | 'contacts_changed'
   | 'glossary_changed'
   | 'special_category_changed'
@@ -76,10 +77,10 @@ export const CHANGE_TOPICS: Readonly<Record<ChangeKind, Topic>> = {
   'csp.tightened': 'security_policy_changed',
   'csp.reporting_changed': 'security_policy_changed',
   'csp.reason_changed': 'editorial',
-  'receipts.endpoint_declared': 'editorial',
+  'receipts.endpoint_declared': 'consent_records_changed',
   'receipts.endpoint_changed': 'editorial',
-  'receipts.opted_out': 'other',
-  'receipts.removed': 'other',
+  'receipts.opted_out': 'consent_records_changed',
+  'receipts.removed': 'consent_records_changed',
   'receipts.opt_out_reason_changed': 'editorial',
   'controller.dpo_changed': 'contacts_changed',
   'controller.supervisory_authority_changed': 'contacts_changed',
@@ -238,6 +239,7 @@ const NO_SUFFIX: ReadonlySet<Topic> = new Set<Topic>([
   'controller_changed',
   'locales_changed',
   'security_policy_changed',
+  'consent_records_changed',
   'contacts_changed',
   'glossary_changed',
   'special_category_changed',

@@ -198,6 +198,9 @@ export function privacyPolicy(doc: Doc, links: PolicyLinks): string {
     body.push(t('policy.withdraw.body', { contact }), '', t('policy.withdraw.purposes'), '');
     for (const purpose of consentPurposes) body.push(`- ${doc.text(purpose.title) ?? purpose.id}`);
     body.push('');
+    // Only where receipts are actually sent: an opt-out keeps no record to speak of.
+    const receipts = registry.receipts;
+    if (receipts !== undefined && 'endpoint' in receipts) body.push(t('policy.withdraw.receipts'), '');
   }
 
   heading(t('policy.complaint.heading'));

@@ -497,6 +497,18 @@ describe('privacy policy', () => {
     expect(en).toContain('This applies to the following purposes:\n\n- Visitor statistics\n- Crediting you by name\n');
   });
 
+  it('says that each consent decision is recorded, only when the registry sends receipts somewhere', () => {
+    const sentence = 'When you make or change a choice in the privacy settings of this website, we keep a record of it as proof of your consent';
+    expect(policy('en')).toContain(`- Crediting you by name\n\n${sentence}`);
+    expect(policy('de')).toContain('Wenn Sie in den Datenschutz-Einstellungen dieser Website eine Auswahl treffen oder ändern, bewahren wir einen Nachweis darüber auf');
+    const optedOut = fixture();
+    optedOut.receipts = { optOut: { reason: 'The parent site records every decision, ticket PRIV-12.' } };
+    const en = generate(optedOut).files['privacy-policy.en.md'] ?? '';
+    expect(en).not.toContain('keep a record of it');
+    // The opt-out reason is addressed to the operator, never printed for visitors.
+    expect(en).not.toContain('PRIV-12');
+  });
+
   it('is written in German legal terminology for de', () => {
     const de = policy('de');
     for (const term of [

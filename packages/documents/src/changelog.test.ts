@@ -62,6 +62,15 @@ describe('changelogEntry', () => {
     expect(JSON.parse(files['changelog-entry.en.json'] as string)).toEqual(entries.en);
   });
 
+  it('tells visitors when the record of their choices starts or stops, and keeps a moved endpoint editorial', () => {
+    const optedOut = entry((registry) => (registry.receipts = { optOut: { reason: 'The parent site records every decision, ticket PRIV-12.' } }));
+    expect(optedOut.diff.reconsentRequired).toBe(false);
+    expect(optedOut.entries.en?.other).toEqual(['We changed whether and how we keep a record of the choices you make in the privacy settings.']);
+    expect(optedOut.entries.de?.other).toEqual(['Wir haben geändert, ob und wie wir die Auswahl festhalten, die Sie in den Datenschutz-Einstellungen treffen.']);
+    expect(JSON.stringify(optedOut.entries)).not.toContain('PRIV-12');
+    expect(entry((registry) => (registry.receipts = { endpoint: '/api/receipts' })).entries.en?.other).toEqual(['Editorial correction without a change in meaning.']);
+  });
+
   it('lists a non-material change under other changes and does not ask again', () => {
     const { files, entries, diff } = entry((registry) => {
       purpose(registry, 'analytics').retention = '30d';

@@ -25,8 +25,17 @@ export interface Manifest {
   endpoints: ManifestEntry[];
 }
 
-/** ok: allowed. blocked: stopped, or something that should not have happened. recorded: let through and noted. */
-export type Tone = 'ok' | 'blocked' | 'recorded';
+/**
+ * ok: declared and allowed, or active because you agreed (green).
+ * problem: a real problem, and only that (red): something the registry does not declare, or
+ *   something that ran or tried to run against your choice.
+ * off: you said no, so it does not run (neutral).
+ * pending: no decision yet, so it does not run (neutral).
+ */
+export type Tone = 'ok' | 'problem' | 'off' | 'pending';
+
+/** Why a problem line is a problem. */
+export type Finding = 'undeclared' | 'unconsented';
 
 export interface Line {
   /** Identity of the line: the same thing seen again updates it instead of adding one. */
@@ -40,6 +49,10 @@ export interface Line {
   detail: string;
   /** The registry artefact id, when the thing is declared. */
   artefact?: string;
+  /** Set on problem lines: the registry does not declare it, or it lacks consent. */
+  finding?: Finding;
+  /** The host it went to or came from, when it is a URL. */
+  host?: string;
 }
 
 export type IsAccepted = (category: string) => boolean;
@@ -137,11 +150,20 @@ export function describeRequest(
   const key = `request|${url.origin}${url.pathname}`;
   const subject = `${kind} ${shortUrl(url)}`;
   if (declared === undefined) {
-    return { key, tone: 'blocked', verdict: 'Undeclared', subject, detail: 'Sent to a third party the registry does not declare.' };
+    return { key, tone: 'problem', verdict: 'Undeclared', subject, detail: 'Sent to a third party the registry does not declare.', finding: 'undeclared', host: url.host };
   }
   const lacking = missing(declared, isAccepted);
   if (lacking.length > 0) {
-    return { key, tone: 'blocked', verdict: 'No consent', subject, detail: `Sent although ${needs(declared, titles)} is not accepted.`, artefact: declared.id };
+    return {
+      key,
+      tone: 'problem',
+      verdict: 'No consent',
+      subject,
+      detail: `Sent although ${needs(declared, titles)} is not accepted.`,
+      artefact: declared.id,
+      finding: 'unconsented',
+      host: url.host,
+    };
   }
   return {
     key,
@@ -150,6 +172,7 @@ export function describeRequest(
     subject,
     detail: declared.categories.length > 0 ? `You accepted ${needs(declared, titles)}.` : 'Declared, needs no consent.',
     artefact: declared.id,
+    host: url.host,
   };
 }
 
@@ -165,11 +188,19 @@ export function describeStored(
   const key = `${area}|${name}`;
   const subject = area === 'cookie' ? `Cookie ${name}` : `localStorage ${name}`;
   if (declared === undefined) {
-    return { key, tone: 'blocked', verdict: 'Undeclared', subject, detail: 'Present, but the registry does not declare it.' };
+    return { key, tone: 'problem', verdict: 'Undeclared', subject, detail: 'Present, but the registry does not declare it.', finding: 'undeclared' };
   }
   const lacking = missing(declared, isAccepted);
   if (lacking.length > 0) {
-    return { key, tone: 'blocked', verdict: 'No consent', subject, detail: `Present although ${needs(declared, titles)} is not accepted.`, artefact: declared.id };
+    return {
+      key,
+      tone: 'problem',
+      verdict: 'No consent',
+      subject,
+      detail: `Present although ${needs(declared, titles)} is not accepted.`,
+      artefact: declared.id,
+      finding: 'unconsented',
+    };
   }
   return {
     key,
@@ -201,6 +232,14 @@ const GUARD_KINDS: Record<string, string> = {
   iframe: 'Embedded page',
 };
 
+function hostOf(value: string): string | undefined {
+  try {
+    return new URL(value).host || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function guardSubject(kind: string, key: string): string {
   const label = GUARD_KINDS[kind] ?? kind;
   if (kind === 'script' || kind === 'iframe') {
@@ -225,23 +264,36 @@ export function describeGuard(observation: GuardObservation, manifest: Manifest,
   const subject = guardSubject(kind, key);
   const lineKey = `guard|${kind}|${key}|${reason}|${outcome}`;
   const categories = observation.missing.map((category) => `“${titleOf(titles, category)}”`).join(' and ');
+  const host = kind === 'script' || kind === 'iframe' ? hostOf(key) : undefined;
+  const where = host === undefined ? {} : { host };
   if (reason === 'unconsented') {
-    return { key: lineKey, tone: 'blocked', verdict: 'Blocked', subject, detail: `The guard stopped it: ${categories} is not accepted.`, ...(artefact ? { artefact } : {}) };
+    return {
+      key: lineKey,
+      tone: 'problem',
+      verdict: 'Blocked',
+      subject,
+      detail: `The guard stopped it: ${categories} is not accepted.`,
+      finding: 'unconsented',
+      ...(artefact ? { artefact } : {}),
+      ...where,
+    };
   }
   if (reason === 'undeclared') {
     if (outcome === 'allowed') {
       return {
         key: lineKey,
-        tone: 'recorded',
+        tone: 'problem',
         verdict: 'Recorded',
         subject,
         detail: 'Not in the registry. The guard runs in record mode here, so it noted it and let the policy decide.',
+        finding: 'undeclared',
+        ...where,
       };
     }
-    return { key: lineKey, tone: 'blocked', verdict: 'Blocked', subject, detail: 'Not in the registry: the guard stopped it.' };
+    return { key: lineKey, tone: 'problem', verdict: 'Blocked', subject, detail: 'Not in the registry: the guard stopped it.', finding: 'undeclared', ...where };
   }
   if (reason === 'internal-error') {
-    return { key: lineKey, tone: 'blocked', verdict: 'Blocked', subject, detail: `The guard failed closed: ${observation.error ?? 'internal error'}.` };
+    return { key: lineKey, tone: 'problem', verdict: 'Blocked', subject, detail: `The guard failed closed: ${observation.error ?? 'internal error'}.`, ...where };
   }
   if (reason === 'ok') {
     const entry = artefact === undefined ? undefined : findArtefact(manifest, artefact);
@@ -263,18 +315,23 @@ function findArtefact(manifest: Manifest, id: string): ManifestEntry | undefined
 export function describeViolation(event: { blockedURI: string; effectiveDirective: string }): Line {
   const directive = event.effectiveDirective;
   let subject = event.blockedURI;
+  let host: string | undefined;
   try {
-    subject = shortUrl(new URL(event.blockedURI));
+    const url = new URL(event.blockedURI);
+    subject = shortUrl(url);
+    host = url.host || undefined;
   } catch {
     // "inline", "eval" and the like are not URLs
   }
   const what = directive.startsWith('script') ? 'Script' : directive.startsWith('frame') ? 'Embedded page' : directive.startsWith('connect') ? 'Request' : 'Load';
   return {
     key: `csp|${directive}|${event.blockedURI}`,
-    tone: 'blocked',
+    tone: 'problem',
     verdict: 'Blocked',
     subject: `${what} ${subject}`,
     detail: `The Content-Security-Policy refused it (${directive}): the registry does not declare this origin.`,
+    finding: 'undeclared',
+    ...(host === undefined ? {} : { host }),
   };
 }
 
@@ -282,14 +339,9 @@ export function describeViolation(event: { blockedURI: string; effectiveDirectiv
 export function describeConsent(categories: readonly { id: string; title: string; readOnly: boolean }[], decided: boolean, isAccepted: IsAccepted): Line[] {
   return categories.map(({ id, title, readOnly }) => {
     if (readOnly) return { key: `consent|${id}`, tone: 'ok', verdict: 'Always on', subject: title, detail: 'Essential: needs no consent.' };
-    if (isAccepted(id)) return { key: `consent|${id}`, tone: 'ok', verdict: 'Accepted', subject: title, detail: 'You agreed: it may run.' };
-    return {
-      key: `consent|${id}`,
-      tone: 'blocked',
-      verdict: decided ? 'Rejected' : 'Not yet',
-      subject: title,
-      detail: decided ? 'You said no: it does not run.' : 'No decision yet, so it does not run.',
-    };
+    if (isAccepted(id)) return { key: `consent|${id}`, tone: 'ok', verdict: 'Allowed', subject: title, detail: 'You agreed: it may run.' };
+    if (decided) return { key: `consent|${id}`, tone: 'off', verdict: 'Off — you said no', subject: title, detail: 'You said no: it does not run.' };
+    return { key: `consent|${id}`, tone: 'pending', verdict: 'No decision yet', subject: title, detail: 'No decision yet, so it does not run.' };
   });
 }
 
@@ -302,4 +354,130 @@ export function cookieNames(cookieString: string): string[] {
     if (name !== '') names.add(name);
   }
   return [...names].sort();
+}
+
+// --- the guided path ---------------------------------------------------------------------
+
+/** The three steps of the bar above the demo, in order. */
+export const STEPS = ['reject', 'allow', 'mistake'] as const;
+export type StepId = (typeof STEPS)[number];
+export type StepState = 'done' | 'current' | 'todo';
+
+export interface GuideInput {
+  /** True once the visitor has made a choice, in the banner or with a step. */
+  decided: boolean;
+  isAccepted: IsAccepted;
+  /** The category step 2 allows. */
+  category: string;
+  /** Every line the inspector shows outside its consent panel: requests, storage, guard and policy. */
+  lines: readonly Line[];
+  manifest: Manifest;
+  titles?: CategoryTitles;
+  /** Display names of the services (processors), by the id the manifest gives. */
+  services?: Readonly<Record<string, string>>;
+}
+
+export interface GuideSummary {
+  /** Colour of the result line: the same tones as the inspector's lines. */
+  tone: Tone;
+  /** The one-line result, without the "Result:" label. */
+  text: string;
+  steps: Record<StepId, StepState>;
+}
+
+// What the visitor sees of an artefact, by the manifest list that declares it; also the order they are named in.
+const ARTEFACT_NOUNS: [keyof Manifest, string][] = [
+  ['scripts', 'script'],
+  ['cookies', 'cookie'],
+  ['localStorage', 'storage key'],
+  ['sessionStorage', 'storage key'],
+  ['endpoints', 'beacon'],
+  ['iframes', 'player'],
+];
+
+function declaredBy(manifest: Manifest, id: string): { entry: ManifestEntry; noun: string; rank: number } | undefined {
+  for (const [rank, [list, noun]] of ARTEFACT_NOUNS.entries()) {
+    const entry = manifest[list].find((candidate) => candidate.id === id);
+    if (entry !== undefined) return { entry, noun, rank };
+  }
+  return undefined;
+}
+
+/** "a", "a and b", "a, b and c". */
+function listOf(items: readonly string[]): string {
+  if (items.length <= 1) return items.join('');
+  return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+}
+
+/** The hosts of the third parties the registry declares behind a consent category. */
+export function consentHosts(manifest: Manifest): string[] {
+  const hosts = new Set<string>();
+  for (const entry of [...manifest.scripts, ...manifest.iframes, ...manifest.endpoints]) {
+    if (entry.categories.length === 0 || entry.name === undefined) continue;
+    const host = hostOf(entry.name);
+    if (host !== undefined) hosts.add(host);
+  }
+  return [...hosts];
+}
+
+/**
+ * The result line of the guided path and the state of its steps, from what the inspector
+ * shows. Nothing here is told what the visitor clicked: it reads what actually happened.
+ *
+ * Step 1 is done once there is a decision, step 2 once the step's category is accepted, and
+ * step 3 once something undeclared was caught. The current step is the first one not done.
+ */
+export function summarizeGuide(input: GuideInput): GuideSummary {
+  const { decided, isAccepted, category, lines, manifest, titles = {}, services = {} } = input;
+
+  const done: Record<StepId, boolean> = {
+    reject: decided,
+    allow: decided && isAccepted(category),
+    mistake: lines.some((line) => line.finding === 'undeclared'),
+  };
+  const current = STEPS.find((step) => !done[step]);
+  const steps = Object.fromEntries(STEPS.map((step) => [step, done[step] ? 'done' : step === current ? 'current' : 'todo'])) as Record<StepId, StepState>;
+
+  const vendors = listOf(consentHosts(manifest)) || 'a third party';
+  const undeclared = lines.filter((line) => line.finding === 'undeclared');
+  const unconsented = lines.filter((line) => line.finding === 'unconsented');
+
+  if (undeclared.length > 0) {
+    const caught = [...new Set(undeclared.map((line) => (line.host === undefined ? line.subject : `a request to ${line.host}`)))];
+    const also = unconsented.length > 0 ? ' It also stopped what you did not agree to.' : '';
+    return {
+      tone: 'problem',
+      text: `The guard caught ${listOf(caught)}, which the registry doesn't declare. This is what consent-kit flags in an audit, as undeclared drift.${also}`,
+      steps,
+    };
+  }
+  if (unconsented.length > 0) {
+    const subjects = [...new Set(unconsented.map((line) => line.subject))];
+    return { tone: 'problem', text: `Against your choice: ${listOf(subjects)}. This is what consent-kit flags in an audit.`, steps };
+  }
+
+  const optional = [...new Set(Object.values(manifest).flatMap((entries: ManifestEntry[]) => entries.flatMap((entry) => entry.categories)))];
+  const accepted = optional.filter((id) => isAccepted(id));
+  if (decided && accepted.length > 0) {
+    const allowed = `${listOf(accepted.map((id) => `“${titleOf(titles, id)}”`))} allowed`;
+    // Lines that are active because of a consent, grouped by service.
+    const byService = new Map<string, Map<string, number>>();
+    for (const line of lines) {
+      if (line.tone !== 'ok' || line.artefact === undefined) continue;
+      const found = declaredBy(manifest, line.artefact);
+      if (found === undefined || found.entry.categories.length === 0) continue;
+      const service = found.entry.service === undefined ? '' : (services[found.entry.service] ?? found.entry.service);
+      const nouns = byService.get(service) ?? new Map<string, number>();
+      nouns.set(found.noun, found.rank);
+      byService.set(service, nouns);
+    }
+    if (byService.size === 0) return { tone: 'ok', text: `${allowed}. Nothing has loaded yet.`, steps };
+    const parts = [...byService].map(([service, nouns]) => {
+      const named = listOf([...nouns].sort((a, b) => a[1] - b[1]).map(([noun]) => noun));
+      return service === '' ? named : `${service} ${named}`;
+    });
+    return { tone: 'ok', text: `${allowed}: the declared ${listOf(parts)} appeared, each matched to its registry entry.`, steps };
+  }
+  if (decided) return { tone: 'off', text: `Optional features stay off. Nothing was sent to ${vendors}.`, steps };
+  return { tone: 'pending', text: `No decision yet, so optional features wait and nothing is sent to ${vendors}.`, steps };
 }

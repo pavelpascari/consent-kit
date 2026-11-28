@@ -11,6 +11,7 @@ import { cookieConsentAccepted, syncEmbeds } from '@consent-kit/storage';
 import { cookieConsentConfig } from '../consent.gen/cookieconsent.config.gen.ts';
 import { createProjectStorage } from '../consent.gen/storage.gen.ts';
 import manifest from '../consent.gen/guard-manifest.json';
+import { startGuide } from './guide.ts';
 import { startInspector } from './inspector.ts';
 import { cookieNames, type Manifest } from './model.ts';
 
@@ -78,7 +79,7 @@ document.addEventListener('click', (event) => {
 
 // --- demo controls ---------------------------------------------------------------------
 
-document.getElementById('reset-demo')?.addEventListener('click', () => {
+function resetDemo(): void {
   // Forget everything this origin holds, then start over as a first-time visitor.
   CookieConsent.reset(true);
   for (const name of cookieNames(document.cookie)) document.cookie = `${name}=; Max-Age=0; Path=/; SameSite=Lax`;
@@ -89,9 +90,11 @@ document.getElementById('reset-demo')?.addEventListener('click', () => {
     // storage unavailable
   }
   location.reload();
-});
+}
 
-document.getElementById('misbehave')?.addEventListener('click', () => {
+document.getElementById('reset-demo')?.addEventListener('click', resetDemo);
+
+function misbehave(): void {
   // Deliberately what an app must not do: a careless SDK that bypasses the storage facade
   // and the banner. The guard checks these writes against the registry and the consent;
   // the policy refuses the script host, which the registry does not declare.
@@ -104,9 +107,17 @@ document.getElementById('misbehave')?.addEventListener('click', () => {
   const script = document.createElement('script');
   script.src = 'https://tracker.example/collect.js';
   document.head.append(script);
-  const hint = document.getElementById('misbehave-hint');
-  if (hint) hint.textContent = 'Done. Each attempt has a line above: allowed only if the registry declares it and you agreed to it.';
-});
+}
+
+/** Step 2 of the guided path allows this category: Acme Stats. */
+const GUIDE_CATEGORY = 'analytics';
+
+/** A decision made from the guided path, as the banner's buttons make it. */
+function decide(categories: string[]): void {
+  CookieConsent.acceptCategory(categories);
+  CookieConsent.hide();
+  CookieConsent.hidePreferences();
+}
 
 // --- CookieConsent, with the generated config ------------------------------------------
 
@@ -138,13 +149,40 @@ if (typeof sections === 'object' && 'preferencesModal' in sections) {
   }
 }
 
+const categories = Object.entries(config.categories).map(([id, category]) => ({
+  id,
+  title: sectionTitles.get(id) ?? id,
+  readOnly: category.readOnly === true,
+}));
+const serviceNames: Record<string, string> = {};
+for (const category of Object.values(config.categories)) {
+  for (const [id, service] of Object.entries(category.services ?? {})) serviceNames[id] = service.label ?? id;
+}
+const isCategoryAccepted = (category: string): boolean => CookieConsent.acceptedCategory(category);
+const decided = (): boolean => CookieConsent.validConsent();
+
+const updateGuide = startGuide({
+  manifest: manifest as Manifest,
+  category: GUIDE_CATEGORY,
+  isAccepted: isCategoryAccepted,
+  decided,
+  titles: Object.fromEntries(categories.map(({ id, title }) => [id, title])),
+  services: serviceNames,
+  actions: {
+    // Only what is always on: the same as "Reject all".
+    reject: () => decide([]),
+    allow: () => {
+      const accepted = decided() ? CookieConsent.getUserPreferences().acceptedCategories : [];
+      decide([...new Set([...accepted, GUIDE_CATEGORY])]);
+    },
+    mistake: misbehave,
+  },
+});
+
 startInspector({
   manifest: manifest as Manifest,
-  categories: Object.entries(config.categories).map(([id, category]) => ({
-    id,
-    title: sectionTitles.get(id) ?? id,
-    readOnly: category.readOnly === true,
-  })),
-  isAccepted: (category) => CookieConsent.acceptedCategory(category),
-  decided: () => CookieConsent.validConsent(),
+  categories,
+  isAccepted: isCategoryAccepted,
+  decided,
+  onRender: updateGuide,
 });

@@ -34,6 +34,8 @@ export interface InspectorOptions {
   isAccepted: IsAccepted;
   /** True once the visitor has made a choice in the banner. */
   decided: () => boolean;
+  /** Called after every render with the lines shown outside the consent panel (the guided path reads them). */
+  onRender?: (lines: readonly Line[]) => void;
 }
 
 const POLL_MS = 400;
@@ -46,7 +48,7 @@ declare global {
 }
 
 export function startInspector(options: InspectorOptions): void {
-  const { manifest, categories, isAccepted, decided } = options;
+  const { manifest, categories, isAccepted, decided, onRender } = options;
   const titles: CategoryTitles = Object.fromEntries(categories.map(({ id, title }) => [id, title]));
   const lists = {
     consent: document.getElementById('list-consent'),
@@ -115,6 +117,20 @@ export function startInspector(options: InspectorOptions): void {
   }
 
   const drawn = new Map<HTMLElement, string>();
+  const problemsSeen = new Set<string>();
+  const panel = document.querySelector<HTMLElement>('.inspector');
+
+  /** Brings a problem that just appeared into view, scrolling only the inspector, never the page around it. */
+  function revealNewProblem(): void {
+    if (panel === null) return;
+    const fresh = [...panel.querySelectorAll<HTMLElement>('.line.tone-problem[data-key]')].filter((li) => !problemsSeen.has(li.dataset.key ?? ''));
+    for (const li of fresh) problemsSeen.add(li.dataset.key ?? '');
+    const first = fresh[0];
+    if (first === undefined || panel.scrollHeight <= panel.clientHeight) return;
+    const top = first.getBoundingClientRect().top - panel.getBoundingClientRect().top + panel.scrollTop;
+    const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    panel.scrollTo({ top: Math.max(0, top - 48), behavior: smooth ? 'smooth' : 'auto' });
+  }
 
   function draw(list: HTMLElement | null, lines: readonly (Line & { count?: number })[], empty: string): void {
     if (list === null) return;
@@ -127,13 +143,14 @@ export function startInspector(options: InspectorOptions): void {
   function render(): void {
     readGuard();
     draw(lists.consent, describeConsent(categories, decided(), isAccepted), 'No categories.');
-    draw(
-      lists.requests,
-      [...requests.values()].filter((line) => !refused.has(line.key)),
-      'None yet. Nothing has left for another origin.',
-    );
-    draw(lists.storage, storedLines(), 'None. This browser holds nothing for the demo.');
-    draw(lists.guard, [...stops.values()], 'Nothing to decide yet.');
+    const sent = [...requests.values()].filter((line) => !refused.has(line.key));
+    const stored = storedLines();
+    const decisions = [...stops.values()];
+    draw(lists.requests, sent, 'None yet. Nothing has left for another origin.');
+    draw(lists.storage, stored, 'None. This browser holds nothing for the demo.');
+    draw(lists.guard, decisions, 'Nothing to decide yet.');
+    revealNewProblem();
+    onRender?.([...sent, ...stored, ...decisions]);
   }
 
   render();
@@ -152,6 +169,7 @@ function emptyItem(text: string): HTMLLIElement {
 function item(line: Line & { count?: number }): HTMLLIElement {
   const li = document.createElement('li');
   li.className = `line tone-${line.tone}`;
+  li.dataset.key = line.key;
 
   const verdict = document.createElement('span');
   verdict.className = 'verdict';
@@ -166,17 +184,18 @@ function item(line: Line & { count?: number }): HTMLLIElement {
     count.textContent = ` ×${line.count}`;
     subject.append(count);
   }
-
-  const detail = document.createElement('span');
-  detail.className = 'detail';
-  detail.textContent = line.detail;
+  // The registry entry it matched, on the subject's row: what the inspector is for.
   if (line.artefact !== undefined) {
     const artefact = document.createElement('code');
     artefact.className = 'artefact';
     artefact.title = 'Artefact id in privacy.registry.yaml';
     artefact.textContent = line.artefact;
-    detail.append(' ', artefact);
+    subject.append(' ', artefact);
   }
+
+  const detail = document.createElement('span');
+  detail.className = 'detail';
+  detail.textContent = line.detail;
 
   li.append(verdict, subject, detail);
   return li;

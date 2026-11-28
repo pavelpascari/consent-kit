@@ -11,12 +11,16 @@
   --accent: #9c3d12;
   --accent-text: #ffffff;
   --focus: #1b5fc1;
+  /* Status colours. Red is for real problems only: undeclared, or against the visitor's choice. */
   --ok: #17663a;
   --ok-bg: #e5f4ea;
-  --blocked: #a6200f;
-  --blocked-bg: #fbe8e5;
-  --recorded: #7a4d00;
-  --recorded-bg: #fbf0d9;
+  --problem: #a6200f;
+  --problem-bg: #fbe8e5;
+  /* Neutral: no decision yet, or off because the visitor said no. */
+  --neutral: #6b655c;
+  --neutral-bg: #ece7df;
+  /* The "deliberate mistake" label of step 3: a warning, not a problem. */
+  --warn: #7a4d00;
   --inspector-bg: #f4f1ec;
   --radius: 8px;
   --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -50,10 +54,11 @@
   --focus: #8cb8ff;
   --ok: #7fd69c;
   --ok-bg: #173523;
-  --blocked: #ff9c8f;
-  --blocked-bg: #3d1b16;
-  --recorded: #f2c46b;
-  --recorded-bg: #3a2c10;
+  --problem: #ff9c8f;
+  --problem-bg: #3d1b16;
+  --neutral: #a8a197;
+  --neutral-bg: #2e2b27;
+  --warn: #f2c46b;
   --inspector-bg: #1f1d1a;
   --cc-btn-primary-hover-bg: #f6bd97;
   --cc-btn-primary-hover-border-color: #f6bd97;
@@ -118,9 +123,15 @@ button {
   grid-template-columns: minmax(0, 1fr);
 }
 
+/* The guided path spans the page above the app and the inspector. */
+.guide {
+  grid-column: 1 / -1;
+}
+
 @media (min-width: 640px) {
   .layout {
     grid-template-columns: minmax(0, 1fr) minmax(17rem, 22rem);
+    grid-template-rows: auto minmax(0, 1fr);
     height: 100vh;
   }
 
@@ -145,12 +156,154 @@ button {
     width: min(100%, 44rem);
     margin-inline: auto;
   }
+
+  .steps,
+  .guide-result {
+    width: min(100%, 72rem);
+    margin-inline: auto;
+  }
 }
 
 @media (max-width: 639px) {
   .inspector {
     border-top: 1px solid var(--border);
   }
+}
+
+/* ------------------------------------------------------------ guided path */
+
+.guide {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  flex: 1 1 9rem;
+  min-width: 0;
+}
+
+.step button {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  width: 100%;
+  height: 100%;
+  min-height: 2.6rem;
+  padding: 0.3rem 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text);
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: left;
+}
+
+.step button:hover {
+  border-color: var(--accent);
+}
+
+.step-num {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.45rem;
+  height: 1.45rem;
+  border: 2px solid var(--neutral);
+  border-radius: 50%;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.step[data-state='current'] button {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.step[data-state='current'] .step-num {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+/* Done: a check in place of the number. */
+.step[data-state='done'] .step-num {
+  border-color: var(--ok);
+  background: var(--ok);
+  color: var(--surface);
+  font-size: 0;
+}
+
+.step[data-state='done'] .step-num::after {
+  content: '✓';
+  font-size: 0.8rem;
+}
+
+.step[data-state='done'] .step-label {
+  color: var(--muted);
+}
+
+.step-mistake button {
+  border-style: dashed;
+}
+
+.step-tag {
+  display: block;
+  color: var(--warn);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.step-reset {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+
+.guide-result {
+  padding: 0.3rem 0.6rem;
+  border-left: 3px solid var(--neutral);
+  border-radius: 6px;
+  background: var(--neutral-bg);
+  line-height: 1.35;
+}
+
+.guide-result[data-tone='pending'] {
+  border-left-style: dashed;
+}
+
+.guide-result[data-tone='ok'] {
+  border-left-color: var(--ok);
+  background: var(--ok-bg);
+}
+
+.guide-result[data-tone='problem'] {
+  border-left-color: var(--problem);
+  background: var(--problem-bg);
+}
+
+.guide-result[data-tone='ok'] strong {
+  color: var(--ok);
+}
+
+.guide-result[data-tone='problem'] strong {
+  color: var(--problem);
 }
 
 /* --------------------------------------------------------------------- app */
@@ -161,24 +314,28 @@ button {
   min-width: 0;
 }
 
+.app {
+  font-size: 13px;
+}
+
 .app-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 0.8rem 1rem 0.4rem;
+  padding: 0.5rem 0.75rem 0.2rem;
 }
 
 .app-header h1 {
   display: flex;
   align-items: center;
-  gap: 0.45rem;
-  font-size: 1.15rem;
+  gap: 0.4rem;
+  font-size: 0.95rem;
 }
 
 .logo {
-  width: 1.1rem;
-  height: 1.3rem;
+  width: 0.85rem;
+  height: 1rem;
   border-radius: 2px 5px 5px 2px;
   background: var(--accent);
   box-shadow: inset 3px 0 0 rgb(0 0 0 / 0.25);
@@ -186,8 +343,8 @@ button {
 
 .app-main {
   display: grid;
-  gap: 0.9rem;
-  padding: 0.4rem 1rem 1rem;
+  gap: 0.6rem;
+  padding: 0.3rem 0.75rem 0.75rem;
   flex: 1;
   align-content: start;
 }
@@ -199,13 +356,13 @@ button {
 .recipes {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
-  margin-bottom: 0.5rem;
+  gap: 0.3rem;
+  margin-bottom: 0.35rem;
 }
 
 .recipe {
-  min-height: 2.25rem;
-  padding: 0.35rem 0.8rem;
+  min-height: 1.9rem;
+  padding: 0.15rem 0.65rem;
   border: 1px solid var(--border);
   border-radius: 999px;
   background: var(--surface);
@@ -219,28 +376,28 @@ button {
 }
 
 .recipe-card {
-  padding: 0.75rem 0.9rem;
+  padding: 0.45rem 0.65rem;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
 }
 
 .recipe-card h3 {
-  font-size: 1rem;
-  margin-bottom: 0.2rem;
+  font-size: 0.9rem;
+  margin-bottom: 0.1rem;
 }
 
 .video h2 {
-  font-size: 0.95rem;
-  margin-bottom: 0.4rem;
+  font-size: 0.85rem;
+  margin-bottom: 0.3rem;
 }
 
 .video [data-ck-embed] {
   display: block;
   width: 100%;
-  aspect-ratio: 16 / 7;
-  min-height: 8.5rem;
-  max-height: 16rem;
+  aspect-ratio: 16 / 6;
+  min-height: 6.5rem;
+  max-height: 12rem;
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -257,11 +414,16 @@ button {
 
 .embed-placeholder {
   display: grid;
-  gap: 0.6rem;
+  gap: 0.45rem;
   align-content: center;
   justify-items: start;
   height: 100%;
-  padding: 0.9rem;
+  padding: 0.6rem 0.75rem;
+}
+
+.embed-placeholder .primary {
+  min-height: 2rem;
+  padding: 0.2rem 0.7rem;
 }
 
 .app-footer {
@@ -270,7 +432,7 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  padding: 0.6rem 1rem;
+  padding: 0.4rem 0.75rem;
   border-top: 1px solid var(--border);
 }
 
@@ -324,32 +486,19 @@ button {
 .inspector {
   display: grid;
   align-content: start;
-  gap: 0.7rem;
-  padding: 0.8rem 0.9rem 1rem;
+  gap: 0.55rem;
+  padding: 0.55rem 0.75rem 0.8rem;
   background: var(--inspector-bg);
   font-size: 13px;
-}
-
-.inspector-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  flex-wrap: wrap;
 }
 
 .inspector-head h2 {
   font-size: 1rem;
 }
 
-.inspector-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
 .inspector-intro {
   color: var(--muted);
+  font-size: 12px;
 }
 
 .inspector-intro code {
@@ -359,8 +508,8 @@ button {
 .legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem 0.8rem;
-  margin-top: -0.4rem;
+  gap: 0.15rem 0.7rem;
+  font-size: 12px;
 }
 
 .tone {
@@ -376,12 +525,19 @@ button {
   flex: none;
   width: 0.55rem;
   height: 0.55rem;
+  border: 2px solid currentColor;
   border-radius: 50%;
   background: currentColor;
 }
 
+/* No decision yet: an empty ring, not a filled dot. */
+.tone-pending::before,
+.line.tone-pending .verdict::before {
+  background: transparent;
+}
+
 .panel h3 {
-  margin-bottom: 0.3rem;
+  margin-bottom: 0.25rem;
   font-size: 0.78rem;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -390,7 +546,7 @@ button {
 
 .lines {
   display: grid;
-  gap: 0.3rem;
+  gap: 0.25rem;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -399,8 +555,9 @@ button {
 .line {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
   column-gap: 0.5rem;
-  padding: 0.35rem 0.5rem;
+  padding: 0.25rem 0.45rem;
   border-radius: 6px;
   border-left: 3px solid transparent;
   background: var(--surface);
@@ -422,6 +579,19 @@ button {
 .line .detail {
   grid-column: 1 / -1;
   color: var(--muted);
+  font-size: 12px;
+}
+
+/* The verdict says it all for consent, and for what is allowed (its registry entry is on the
+   subject row); the detail stays for screen readers. Problems keep their explanation. */
+.lines.compact .detail,
+.line.tone-ok .detail {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
 .line .count {
@@ -449,14 +619,16 @@ button {
   color: var(--ok);
 }
 
-.tone-blocked,
-.line.tone-blocked .verdict {
-  color: var(--blocked);
+.tone-problem,
+.line.tone-problem .verdict {
+  color: var(--problem);
 }
 
-.tone-recorded,
-.line.tone-recorded .verdict {
-  color: var(--recorded);
+.tone-off,
+.tone-pending,
+.line.tone-off .verdict,
+.line.tone-pending .verdict {
+  color: var(--muted);
 }
 
 .line.tone-ok {
@@ -464,29 +636,24 @@ button {
   background: var(--ok-bg);
 }
 
-.line.tone-blocked {
-  border-left-color: var(--blocked);
-  background: var(--blocked-bg);
+.line.tone-problem {
+  border-left-color: var(--problem);
+  background: var(--problem-bg);
 }
 
-.line.tone-recorded {
-  border-left-color: var(--recorded);
-  background: var(--recorded-bg);
+.line.tone-off,
+.line.tone-pending {
+  border-left-color: var(--neutral);
+  background: var(--neutral-bg);
+}
+
+.line.tone-pending {
+  border-left-style: dashed;
 }
 
 .line.tone-ok .detail,
-.line.tone-blocked .detail,
-.line.tone-recorded .detail {
+.line.tone-problem .detail {
   color: var(--text);
-}
-
-#misbehave {
-  margin-top: 0.5rem;
-}
-
-.hint {
-  margin-top: 0.3rem;
-  color: var(--muted);
 }
 
 /* New lines fade in; nothing moves for visitors who asked for less motion. */

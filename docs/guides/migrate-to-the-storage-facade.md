@@ -13,7 +13,7 @@ You need a `privacy.registry.yaml` that passes `npx consent-kit check`. The exam
 Install the plugin and the facade's runtime package:
 
 ```sh
-npm install --save-dev eslint-plugin-consent-kit
+npm install --save-dev @consent-kit/eslint-plugin
 npm install @consent-kit/storage
 ```
 
@@ -21,17 +21,17 @@ Add the recommended config to your flat config:
 
 ```js
 // eslint.config.js
-import consentKit from 'eslint-plugin-consent-kit';
+import consentKit from '@consent-kit/eslint-plugin';
 
 export default [consentKit.configs.recommended];
 ```
 
-This sets `consent-kit/no-raw-storage` to `error`. In a large codebase, start with `warn` so the migration does not block other work:
+This sets `@consent-kit/no-raw-storage` to `error`. In a large codebase, start with `warn` so the migration does not block other work:
 
 ```js
 export default [
   consentKit.configs.recommended,
-  { rules: { 'consent-kit/no-raw-storage': 'warn' } },
+  { rules: { '@consent-kit/no-raw-storage': 'warn' } },
 ];
 ```
 
@@ -236,7 +236,7 @@ A key you find in the browser that no artefact declares is a different problem. 
 
 ```ts
 if (isAccepted('analytics')) {
-  // eslint-disable-next-line consent-kit/no-raw-storage -- sends to the declared endpoint, after the consent check above
+  // eslint-disable-next-line @consent-kit/no-raw-storage -- sends to the declared endpoint, after the consent check above
   navigator.sendBeacon('/collect', body);
 }
 ```

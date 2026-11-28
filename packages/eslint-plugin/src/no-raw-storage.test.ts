@@ -114,7 +114,7 @@ describe('no-raw-storage', () => {
 
   it('message names the facade call and the module', () => {
     const [message] = new Linter().verify("localStorage.setItem('a', 'b');", [recommended]);
-    expect(message?.ruleId).toBe('consent-kit/no-raw-storage');
+    expect(message?.ruleId).toBe('@consent-kit/no-raw-storage');
     expect(message?.message).toBe("Raw `localStorage` bypasses the consent registry. Use `storage.local.set(key, value)` from './storage.gen' instead.");
     expect(message?.severity).toBe(2);
     expect(message?.fix).toBeUndefined();
@@ -123,17 +123,21 @@ describe('no-raw-storage', () => {
 
   it('the sendBeacon message shows the disable comment with the configured rule id', () => {
     const [message] = new Linter().verify("navigator.sendBeacon('/x');", [recommended]);
-    expect(message?.message).toContain('// eslint-disable-next-line consent-kit/no-raw-storage -- <reason>');
+    expect(message?.message).toContain('// eslint-disable-next-line @consent-kit/no-raw-storage -- <reason>');
   });
 
   it('an inline disable comment with a reason silences it', () => {
-    const code = "// eslint-disable-next-line consent-kit/no-raw-storage -- migrating legacy key\nlocalStorage.getItem('a');";
+    const code = "// eslint-disable-next-line @consent-kit/no-raw-storage -- migrating legacy key\nlocalStorage.getItem('a');";
     expect(new Linter().verify(code, [recommended])).toEqual([]);
   });
 
   it('exports a flat recommended config wired to the plugin', () => {
     expect(plugin.configs.recommended).toBe(recommended);
-    expect(recommended.plugins?.['consent-kit']).toBe(plugin);
+    expect(recommended.plugins?.['@consent-kit']).toBe(plugin);
     expect(plugin.rules?.['no-raw-storage']).toBe(noRawStorage);
+  });
+
+  it('names itself as the scoped package, so ESLint refers to it as @consent-kit', () => {
+    expect(plugin.meta).toEqual({ name: '@consent-kit/eslint-plugin', version: expect.stringMatching(/^\d+\.\d+\.\d+/) });
   });
 });

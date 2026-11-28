@@ -69,7 +69,7 @@ flowchart LR
 | `@consent-kit/compiler` | Policy snapshot, CookieConsent config, guard manifest, Content-Security-Policy, consent-gated script tags and iframe placeholders. |
 | `@consent-kit/guard` | The browser runtime guard, as an inline script or an installable function. |
 | `@consent-kit/storage` | The typed, consent-aware storage facade, embed activation and the receipt sender. |
-| `eslint-plugin-consent-kit` | The `consent-kit/no-raw-storage` rule. |
+| `@consent-kit/eslint-plugin` | The `@consent-kit/no-raw-storage` rule. |
 | `@consent-kit/documents` | The document generator and its English and German phrase library. |
 | `@consent-kit/presets` | Versioned, sourced declarations of third-party tools. |
 | `@consent-kit/audit` | The Playwright audit. An optional peer of `consent-kit`. |

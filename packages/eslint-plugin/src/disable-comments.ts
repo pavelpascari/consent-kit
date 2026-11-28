@@ -10,7 +10,7 @@ export interface DisableComment {
   missingReason: boolean;
 }
 
-export const RULE_ID = 'consent-kit/no-raw-storage';
+export const RULE_ID = '@consent-kit/no-raw-storage';
 
 const DIRECTIVE = /^\s*(eslint-disable(?:-next-line|-line)?)(?=\s|$)([\s\S]*)$/;
 const REASON_SEPARATOR = /\s-{2,}\s/;

@@ -48,7 +48,7 @@ Sidebar order: `index`, `getting-started`, `concepts/`, `guides/`, `reference/`,
 | `guides/write-a-registry-entry.md` | Declare a purpose, a processor and each artefact kind by hand; fix the usual validation errors. |
 | `guides/loosen-the-csp.md` | Add a `csp.allow` entry with a reason, roll out with report-only, confirm the change. |
 | `guides/embed-an-iframe.md` | Declare the iframe, render the placeholder with `consentEmbed`, activate it with `syncEmbeds`. |
-| `guides/migrate-to-the-storage-facade.md` | Turn on `consent-kit/no-raw-storage`, declare keys, replace raw `localStorage` and `document.cookie`. |
+| `guides/migrate-to-the-storage-facade.md` | Turn on `@consent-kit/no-raw-storage`, declare keys, replace raw `localStorage` and `document.cookie`. |
 | `guides/run-the-audit-in-ci.md` | Install the audit, serve the built site, run it in CI, read the report, write an exercise file. |
 | `guides/release-a-policy-change.md` | Edit, `check`, bump versions, acknowledge, `build`, `docs`, `release`, redeploy. |
 | `guides/record-a-legal-review.md` | Export the phrases, get them reviewed, record the review against the text hash; project overrides. |
@@ -68,7 +68,7 @@ Sidebar order: `index`, `getting-started`, `concepts/`, `guides/`, `reference/`,
 | `reference/project-files.md` | `privacy.lock.json`, `privacy.review.json`, `privacy.documents.json`: formats and who writes them. |
 | `reference/content-security-policy.md` | The generated policy, which artefact kind feeds which directive, deviations, `csp.json`. |
 | `reference/runtime-api.md` | Guard modes and options, the storage facade, script tags, embeds. |
-| `reference/eslint-plugin.md` | `consent-kit/no-raw-storage`: what it reports, options, the recommended config. |
+| `reference/eslint-plugin.md` | `@consent-kit/no-raw-storage`: what it reports, options, the recommended config. |
 | `reference/audit.md` | The audit command, its flags and exit codes, every check, the report. |
 | `reference/receipts-and-server.md` | Receipt JSON, receipt manifest, `createReceiptHandler`, HTTP status codes, the D1 table. |
 | `reference/presets.md` | The `presets` entry, the catalogue, preset rules and warnings, the preset definition format. |

@@ -4,7 +4,7 @@ sidebar:
 ---
 # ESLint plugin reference
 
-`eslint-plugin-consent-kit` has one rule, `consent-kit/no-raw-storage`, which reports raw browser storage and beacon APIs in first-party code and points at the generated storage facade instead. This page lists what the rule reports, its options, the `recommended` config and the helper for finding disable comments.
+`@consent-kit/eslint-plugin` has one rule, `@consent-kit/no-raw-storage`, which reports raw browser storage and beacon APIs in first-party code and points at the generated storage facade instead. This page lists what the rule reports, its options, the `recommended` config and the helper for finding disable comments.
 
 The plugin needs ESLint 9 or later and is written for flat config.
 
@@ -12,35 +12,35 @@ The plugin needs ESLint 9 or later and is written for flat config.
 
 ```js
 // eslint.config.js
-import consentKit from 'eslint-plugin-consent-kit';
+import consentKit from '@consent-kit/eslint-plugin';
 
 export default [consentKit.configs.recommended];
 ```
 
-The `recommended` config registers the plugin under the `consent-kit` namespace and sets `consent-kit/no-raw-storage` to `error`. It is also a named export:
+The `recommended` config registers the plugin under the `@consent-kit` namespace and sets `@consent-kit/no-raw-storage` to `error`. It is also a named export:
 
 ```js
-import { recommended } from 'eslint-plugin-consent-kit';
+import { recommended } from '@consent-kit/eslint-plugin';
 ```
 
 To pass options, or to limit the rule to some files, register the plugin yourself:
 
 ```js
 // eslint.config.js
-import consentKit from 'eslint-plugin-consent-kit';
+import consentKit from '@consent-kit/eslint-plugin';
 
 export default [
   {
     files: ['src/**/*.ts'],
-    plugins: { 'consent-kit': consentKit },
+    plugins: { '@consent-kit': consentKit },
     rules: {
-      'consent-kit/no-raw-storage': ['error', { facadeModule: '@/lib/storage', facadeName: 'store' }],
+      '@consent-kit/no-raw-storage': ['error', { facadeModule: '@/lib/storage', facadeName: 'store' }],
     },
   },
 ];
 ```
 
-## `consent-kit/no-raw-storage`
+## `@consent-kit/no-raw-storage`
 
 A `problem` rule with suggestions. It has no automatic fix.
 
@@ -112,7 +112,7 @@ It is a suggestion and not a fix because the facade behaves differently: values 
 
 ```ts
 if (isAccepted('analytics')) {
-  // eslint-disable-next-line consent-kit/no-raw-storage -- sends to the declared endpoint acme_collect, after the consent check above
+  // eslint-disable-next-line @consent-kit/no-raw-storage -- sends to the declared endpoint acme_collect, after the consent check above
   navigator.sendBeacon('/collect', body);
 }
 ```
@@ -130,7 +130,7 @@ One optional object.
 Unknown properties, and values of `allow` outside the list, are rejected by the options schema. The list of API names is exported as `RAW_APIS`.
 
 ```js
-'consent-kit/no-raw-storage': ['error', { allow: ['navigator.sendBeacon'] }]
+'@consent-kit/no-raw-storage': ['error', { allow: ['navigator.sendBeacon'] }]
 ```
 
 ### Generated files and the facade itself
@@ -147,19 +147,19 @@ If you keep a hand-written wrapper around a raw API, scope the rule with `files`
 An exception to the rule is an ordinary ESLint directive. Give it a reason after `--`:
 
 ```ts
-// eslint-disable-next-line consent-kit/no-raw-storage -- reads the server's CSRF cookie
+// eslint-disable-next-line @consent-kit/no-raw-storage -- reads the server's CSRF cookie
 const token = document.cookie;
 ```
 
 The plugin exports a helper that finds these exceptions in a source text, so that a script can list them or fail when one has no reason:
 
 ```ts
-import { findDisableComments, RULE_ID } from 'eslint-plugin-consent-kit';
+import { findDisableComments, RULE_ID } from '@consent-kit/eslint-plugin';
 
 function findDisableComments(sourceText: string, ruleId?: string): DisableComment[];
 ```
 
-`RULE_ID` is `'consent-kit/no-raw-storage'` and is the default for `ruleId`. Pass another id when you registered the plugin under a different namespace.
+`RULE_ID` is `'@consent-kit/no-raw-storage'` and is the default for `ruleId`. Pass another id when you registered the plugin under a different namespace.
 
 Each `DisableComment` has:
 
@@ -175,7 +175,7 @@ A script for CI:
 
 ```js
 import { readFileSync } from 'node:fs';
-import { findDisableComments } from 'eslint-plugin-consent-kit';
+import { findDisableComments } from '@consent-kit/eslint-plugin';
 
 let failed = false;
 for (const file of process.argv.slice(2)) {
@@ -192,7 +192,7 @@ The helper follows ESLint's directive grammar: `eslint-disable` counts only in a
 What it does not cover:
 
 - A bare `/* eslint-disable */` that names no rule. It silences this rule too, but is not specific to it.
-- A rule switched off in the config: `rules: { 'consent-kit/no-raw-storage': 'off' }`.
+- A rule switched off in the config: `rules: { '@consent-kit/no-raw-storage': 'off' }`.
 - Regular expression literals. The helper finds comments with a small scanner that skips string and template literals, not with a parser. A regex literal that contains a quote or `//` can hide or fake a comment on the same line.
 
 > [!NOTE]

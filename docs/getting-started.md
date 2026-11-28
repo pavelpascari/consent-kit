@@ -427,7 +427,7 @@ FAIL  6. Undeclared drift
 
 `--check` runs one check and skips the others. The audit exits with code 1 and prints the registry entry to paste, with the one thing it cannot know left as `TODO`: the purpose. Remove the line and run `node build.mjs` again.
 
-In a real project the ESLint rule `consent-kit/no-raw-storage` reports that line before it reaches a browser; see [migrate raw storage calls to the facade](guides/migrate-to-the-storage-facade.md).
+In a real project the ESLint rule `@consent-kit/no-raw-storage` reports that line before it reaches a browser; see [migrate raw storage calls to the facade](guides/migrate-to-the-storage-facade.md).
 
 ## 10. Write the documents and release
 

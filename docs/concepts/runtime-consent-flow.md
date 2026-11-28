@@ -77,7 +77,7 @@ A key that the registry does not declare is a compile error. A write without the
 
 On withdrawal, CookieConsent erases the cookies of the category. It cannot erase localStorage, sessionStorage or IndexedDB, so your `onChange` handler calls `storage.clearUnconsented()`, which removes every declared entry that is no longer consented.
 
-The ESLint rule `consent-kit/no-raw-storage` keeps code from bypassing the facade with `localStorage.setItem` or `document.cookie`.
+The ESLint rule `@consent-kit/no-raw-storage` keeps code from bypassing the facade with `localStorage.setItem` or `document.cookie`.
 
 ## Iframes
 

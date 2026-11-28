@@ -1,15 +1,38 @@
 {
   "name": "@consent-kit/documents",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Generated privacy documents for consent-kit.",
-  "type": "module",
+  "keywords": [
+    "consent-kit",
+    "consent",
+    "privacy",
+    "gdpr",
+    "eprivacy",
+    "cookie-consent",
+    "privacy-policy",
+    "cookie-policy",
+    "record-of-processing",
+    "documents"
+  ],
+  "homepage": "https://consent-kit.com",
+  "bugs": {
+    "url": "https://github.com/pavelpascari/consent-kit/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pavelpascari/consent-kit.git",
+    "directory": "packages/documents"
+  },
   "license": "MIT",
+  "type": "module",
   "sideEffects": false,
   "engines": {
     "node": ">=20"
   },
   "files": [
-    "dist"
+    "dist",
+    "README.md",
+    "LICENSE"
   ],
   "exports": {
     ".": "./src/index.ts"

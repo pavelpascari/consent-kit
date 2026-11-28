@@ -1,15 +1,38 @@
 {
   "name": "@consent-kit/guard",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Browser runtime guard for consent-kit: checks cookie, storage, script and iframe writes against the registry and the visitor's consent.",
-  "type": "module",
+  "keywords": [
+    "consent-kit",
+    "consent",
+    "privacy",
+    "gdpr",
+    "eprivacy",
+    "cookie-consent",
+    "runtime-guard",
+    "cookies",
+    "localstorage",
+    "browser"
+  ],
+  "homepage": "https://consent-kit.com",
+  "bugs": {
+    "url": "https://github.com/pavelpascari/consent-kit/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pavelpascari/consent-kit.git",
+    "directory": "packages/guard"
+  },
   "license": "MIT",
+  "type": "module",
   "sideEffects": false,
   "engines": {
     "node": ">=20"
   },
   "files": [
-    "dist"
+    "dist",
+    "README.md",
+    "LICENSE"
   ],
   "exports": {
     ".": "./src/index.ts"

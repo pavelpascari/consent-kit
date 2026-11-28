@@ -14,7 +14,8 @@ export function packageBuild(entry: string[], overrides: Options = {}): Options 
     platform: 'neutral',
     dts: true,
     clean: true,
-    sourcemap: true,
+    // No source maps in the published packages: they would point at src/, which is not shipped.
+    sourcemap: false,
     splitting: true,
     treeshake: true,
     // Keep `node:crypto` as written; a bare `crypto` import means something else to browser bundlers.

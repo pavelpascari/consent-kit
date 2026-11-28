@@ -1,16 +1,40 @@
 {
   "name": "@consent-kit/server",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "The receiving end of consent-kit: consent receipts and data subject requests, as Fetch API handlers with Cloudflare D1 adapters and email adapters.",
-  "type": "module",
+  "keywords": [
+    "consent-kit",
+    "consent",
+    "privacy",
+    "gdpr",
+    "eprivacy",
+    "cookie-consent",
+    "consent-receipts",
+    "data-subject-requests",
+    "cloudflare-workers",
+    "d1",
+    "fetch-api"
+  ],
+  "homepage": "https://consent-kit.com",
+  "bugs": {
+    "url": "https://github.com/pavelpascari/consent-kit/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pavelpascari/consent-kit.git",
+    "directory": "packages/server"
+  },
   "license": "MIT",
+  "type": "module",
   "sideEffects": false,
   "engines": {
     "node": ">=20"
   },
   "files": [
     "dist",
-    "migrations"
+    "migrations",
+    "README.md",
+    "LICENSE"
   ],
   "exports": {
     ".": "./src/index.ts",

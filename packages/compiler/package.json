@@ -1,15 +1,37 @@
 {
   "name": "@consent-kit/compiler",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Compiles a consent-kit registry into a policy snapshot, CookieConsent config, guard manifest and Content-Security-Policy.",
-  "type": "module",
+  "keywords": [
+    "consent-kit",
+    "consent",
+    "privacy",
+    "gdpr",
+    "eprivacy",
+    "cookie-consent",
+    "cookieconsent",
+    "content-security-policy",
+    "compiler"
+  ],
+  "homepage": "https://consent-kit.com",
+  "bugs": {
+    "url": "https://github.com/pavelpascari/consent-kit/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pavelpascari/consent-kit.git",
+    "directory": "packages/compiler"
+  },
   "license": "MIT",
+  "type": "module",
   "sideEffects": false,
   "engines": {
     "node": ">=20"
   },
   "files": [
-    "dist"
+    "dist",
+    "README.md",
+    "LICENSE"
   ],
   "exports": {
     ".": "./src/index.ts"

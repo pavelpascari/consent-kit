@@ -1,14 +1,14 @@
 # @consent-kit/server
 
-The receiving end of consent-kit's [consent receipts](../../README.md#consent-receipts). The banner POSTs one receipt per decision. This package checks the receipt against the policy the site was built from, replaces the consent id with a keyed hash and appends the receipt to storage. It also ships an adapter and a migration for Cloudflare D1.
+The receiving end of consent-kit's [consent receipts](https://consent-kit.com/docs/project/#consent-receipts). The banner POSTs one receipt per decision. This package checks the receipt against the policy the site was built from, replaces the consent id with a keyed hash and appends the receipt to storage. It also ships an adapter and a migration for Cloudflare D1.
 
 - `createReceiptHandler(options)` returns `(request: Request) => Promise<Response>`. It is built on the Fetch API alone, with no framework and no Cloudflare import, so it runs in a Worker, in Deno, in Bun or in Node 20+.
 - `ReceiptStore` is the storage interface. Its one method is `append`: no method changes or removes a receipt.
 - `createD1ReceiptStore(env.DB)` is a `ReceiptStore` over D1, created by `migrations/0001_consent_receipts.sql`.
 
-It also receives [data subject requests](../../docs/concepts/subject-requests.md). See [Data subject requests](#data-subject-requests) below.
+It also receives [data subject requests](https://consent-kit.com/docs/manual/concepts/subject-requests/). See [Data subject requests](#data-subject-requests) below.
 
-A complete Worker, with `wrangler.toml` and the deploy steps, is in [`examples/cloudflare-receipts`](../../examples/cloudflare-receipts).
+A complete Worker, with `wrangler.toml` and the deploy steps, is in [`examples/cloudflare-receipts`](https://github.com/pavelpascari/consent-kit/tree/main/examples/cloudflare-receipts).
 
 ## Usage
 
@@ -137,7 +137,7 @@ The table is append-only. `DELETE` is left to the database on purpose, because t
 
 ## Data subject requests
 
-`createSubjectRequestHandler(options)` answers the request form that `consent-kit build` generates, on the site's own domain. It takes a same-origin POST of `application/x-www-form-urlencoded`, up to 4 KB, and checks the email, the type, the details (at most 2000 characters) and a honeypot. It hashes the consent id in `cc_cookie` with the receipts' key, so the request joins that browser's receipts. It stores the request first and only then emails the controller's mailbox. Every answer is the same 303 to `<path>?request=<id>`. The complete reference is [docs/reference/subject-requests.md](../../docs/reference/subject-requests.md).
+`createSubjectRequestHandler(options)` answers the request form that `consent-kit build` generates, on the site's own domain. It takes a same-origin POST of `application/x-www-form-urlencoded`, up to 4 KB, and checks the email, the type, the details (at most 2000 characters) and a honeypot. It hashes the consent id in `cc_cookie` with the receipts' key, so the request joins that browser's receipts. It stores the request first and only then emails the controller's mailbox. Every answer is the same 303 to `<path>?request=<id>`. The complete reference is [the subject requests reference](https://consent-kit.com/docs/manual/reference/subject-requests/).
 
 ```ts
 import { cloudflareEmailSender, createD1ReceiptStore, createD1SubjectRequestStore, createSubjectRequestHandler } from '@consent-kit/server';

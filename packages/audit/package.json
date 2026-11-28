@@ -1,15 +1,38 @@
 {
   "name": "@consent-kit/audit",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Browser audit for consent-kit: drives a running site with Playwright and checks what it does against the privacy registry.",
-  "type": "module",
+  "keywords": [
+    "consent-kit",
+    "consent",
+    "privacy",
+    "gdpr",
+    "eprivacy",
+    "cookie-consent",
+    "audit",
+    "playwright",
+    "cookies",
+    "content-security-policy"
+  ],
+  "homepage": "https://consent-kit.com",
+  "bugs": {
+    "url": "https://github.com/pavelpascari/consent-kit/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pavelpascari/consent-kit.git",
+    "directory": "packages/audit"
+  },
   "license": "MIT",
+  "type": "module",
   "sideEffects": false,
   "engines": {
     "node": ">=20"
   },
   "files": [
-    "dist"
+    "dist",
+    "README.md",
+    "LICENSE"
   ],
   "exports": {
     ".": "./src/index.ts"

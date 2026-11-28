@@ -1,15 +1,38 @@
 {
   "name": "@consent-kit/cli",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Command-line tool for consent-kit: validate, diff, check, build and audit a privacy registry.",
-  "type": "module",
+  "keywords": [
+    "consent-kit",
+    "consent",
+    "privacy",
+    "gdpr",
+    "eprivacy",
+    "cookie-consent",
+    "cli",
+    "cookie-banner",
+    "content-security-policy",
+    "privacy-policy"
+  ],
+  "homepage": "https://consent-kit.com",
+  "bugs": {
+    "url": "https://github.com/pavelpascari/consent-kit/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pavelpascari/consent-kit.git",
+    "directory": "packages/cli"
+  },
   "license": "MIT",
+  "type": "module",
   "sideEffects": false,
   "engines": {
     "node": ">=20"
   },
   "files": [
-    "dist"
+    "dist",
+    "README.md",
+    "LICENSE"
   ],
   "exports": {
     ".": "./src/index.ts"
@@ -44,7 +67,7 @@
     "@consent-kit/storage": "workspace:*"
   },
   "peerDependencies": {
-    "@consent-kit/audit": "workspace:*"
+    "@consent-kit/audit": "workspace:>=0.1.0"
   },
   "peerDependenciesMeta": {
     "@consent-kit/audit": {

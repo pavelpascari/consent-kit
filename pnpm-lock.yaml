@@ -88,7 +88,7 @@ importers:
   packages/cli:
     dependencies:
       '@consent-kit/audit':
-        specifier: workspace:*
+        specifier: workspace:>=0.1.0
         version: link:../audit
       '@consent-kit/compiler':
         specifier: workspace:*

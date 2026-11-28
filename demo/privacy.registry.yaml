@@ -163,5 +163,8 @@ csp:
     # default; this admits exactly the landing page's origin. A dev build
     # (scripts/build.mjs --target dev) adds the local origins of the website.
     - directive: frame-ancestors
-      sources: [https://consent-kit.com]
-      reason: The landing page https://consent-kit.com embeds this demo in an iframe.
+      # The site's preview deploys (pr-<n>-consent-kit.<subdomain>.workers.dev) frame it too.
+      # CSP wildcards cover only a whole leading label, so the account's workers.dev subdomain
+      # is admitted as a whole: those are all our own Workers, and the demo collects nothing.
+      sources: [https://consent-kit.com, "https://*.pascaripavel.workers.dev"]
+      reason: The landing page https://consent-kit.com, and its preview deploys on workers.dev, embed this demo in an iframe.

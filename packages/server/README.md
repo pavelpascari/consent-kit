@@ -38,7 +38,7 @@ export default {
 | Option | |
 | --- | --- |
 | `store` | Where accepted receipts go. If `append` rejects, the answer is 503 and nothing is stored. |
-| `hmacKey` | The key the consent id is hashed with. A string counts as its UTF-8 bytes, and it must be at least 32 bytes. Keep it in a secret (`openssl rand -base64 48 \| wrangler secret put RECEIPTS_HMAC_KEY`). |
+| `hmacKey` | The key the consent id is hashed with. A string counts as its UTF-8 bytes, and it must be at least 32 bytes. Keep it in a secret (`wrangler secret put RECEIPTS_HMAC_KEY`), and keep a copy: receipts can only be found by consent id with the same key. |
 | `allowedOrigins` | The site's origins, exactly as browsers send them in `Origin`, e.g. `https://www.example.com`. |
 | `manifest` | The `receipts.manifest.gen.json` from `consent-kit build`, or an array of several. It is checked when the handler is created. |
 | `path` | The path the handler answers. Default: the path of the manifest's `endpoint`. |

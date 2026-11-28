@@ -135,7 +135,7 @@ receipts:
 
 Nothing else is in the body: no user agent, no page URL, no other cookie content. The request itself still carries what every request carries, the visitor's IP address and the cookies the browser holds for the endpoint's origin.
 
-**The endpoint is yours.** consent-kit has no server package yet, so the handler that receives receipts is the site's to provide, until there is one. It must hash `consentId` before storing it (for example HMAC-SHA-256 with a secret of the site's), so that the stored record proves a decision without holding the identifier the browser keeps; store the rest as received, and keep the IP address out of it. `examples/static-site/src/server.ts` only collects the bodies, for the audit.
+**Receiving them.** [`@consent-kit/server`](packages/server) is the receiving end: `createReceiptHandler`, a Fetch API handler that checks each receipt and appends it through a storage adapter, plus an adapter and migration for Cloudflare D1. With an endpoint, `consent-kit build` also writes `receipts.manifest.gen.json`. It lists the policy hash, revision and consent purposes with their versions that the build's generated module sends, and, while the registry differs from the lock, the released policy as well. The handler accepts a receipt only if it matches one of those policies exactly: every consent purpose once, each at that policy's version. In place of `consentId` it stores HMAC-SHA-256 of it under a secret key. It never stores the IP address, user agent, headers, URL or raw body. [`examples/cloudflare-receipts`](examples/cloudflare-receipts) is a complete Worker on D1 for the static site. A site with its own endpoint must do the same: hash `consentId` before storing it, and keep the IP address out of the record. `examples/static-site/src/server.ts` only collects the bodies, for the audit.
 
 **Global Privacy Control.** With the GPC signal set, CookieConsent treats the visitor as having refused and fires neither event, so no receipt is sent for such a visitor. That is expected: the visitor made no choice in the banner, and the audit's GPC check verifies that nothing consent-bound runs.
 
@@ -150,6 +150,7 @@ Nothing else is in the body: no user agent, no page URL, no other cookie content
 | `@consent-kit/presets` | `packages/presets` | Provider presets: versioned, sourced declarations of third-party tools that a registry adopts with a `presets` entry instead of declaring the processor and artefacts by hand. See its README and CONTRIBUTING guide. |
 | `@consent-kit/guard` | `packages/guard` | The browser runtime guard: `installGuard` for bundled code and `renderInlineGuard` for the inline `<head>` script. |
 | `@consent-kit/storage` | `packages/storage` | `createStorage`, a typed, consent-aware facade over cookies and web storage with `clearUnconsented()` for cleanup after a withdrawal; `syncEmbeds`, which activates embed placeholders; `installConsentReceipts`, which the generated CookieConsent module calls to send consent receipts; and the generator for a project's storage module. |
+| `@consent-kit/server` | `packages/server` | The receiving end of consent receipts: `createReceiptHandler`, a framework-free Fetch API handler that validates each receipt against the build's receipt manifest, hashes the consent id with HMAC-SHA-256 and appends it through a `ReceiptStore`; `createD1ReceiptStore` and the SQL migration for Cloudflare D1. See its README and `examples/cloudflare-receipts`. |
 | `eslint-plugin-consent-kit` | `packages/eslint-plugin` | The `consent-kit/no-raw-storage` rule and a `recommended` flat config. |
 | `consent-kit` | `packages/cli` | The `consent-kit` command: `check`, `diff`, `build`, `docs`, `release`, `script-tag` and `audit`. Also re-exports the helpers a site's build script needs (`parseRegistry`, `consentScriptTag`, `consentEmbed`, `guardManifest`, `contentSecurityPolicy`, `renderInlineGuard`). |
 | `@consent-kit/documents` | `packages/documents` | Generates the privacy policy, cookie table, record of processing (Art. 30), processor list, field notices and changelog entry in English and German from a phrase library. Every phrase is an unreviewed draft until a lawyer's review is recorded; documents say so visibly. Run it as `consent-kit docs`. |
@@ -181,6 +182,8 @@ node packages/cli/dist/bin.js --help
 ```
 
 `examples/static-site` imports files that `consent-kit build` generates (`src/consent.gen/`, git-ignored). `pnpm typecheck` generates them first, so it works on a fresh clone; `pnpm --filter @consent-kit/example-static-site build` builds the whole example site.
+
+`examples/cloudflare-receipts` imports the receipt manifest that `consent-kit build` writes from the static site's registry into its `consent.gen/` (git-ignored), and `pnpm typecheck` generates that too. Its test (`packages/server/test/worker.test.ts`) runs the Worker in workerd through wrangler, against a local D1 database. It needs no Cloudflare account.
 
 ### The inline guard
 

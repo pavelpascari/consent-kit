@@ -68,7 +68,13 @@ npm asks for two-factor authentication: either it prints a URL to approve the pu
 pnpm release --otp=123456
 ```
 
-A code expires after about 30 seconds and may not last through all ten packages. If a publish fails with `EOTP`, run `pnpm release` again with a fresh code: the packages already published are skipped.
+A code expires after about 30 seconds and may not last through all ten packages. `pnpm release` builds first, which can use up the code before the first upload; when the packages are already built, publish directly so the code goes further:
+
+```sh
+pnpm -r --filter './packages/*' publish --access public --otp=123456
+```
+
+A shell that cannot prompt (a script, CI, or a command run through an assistant's `!` prefix) gets no prompt at all and fails with `EOTP`: pass `--otp` there. If a publish fails with `EOTP`, run `pnpm release` again with a fresh code: the packages already published are skipped.
 
 ### 6. Tag
 
@@ -83,7 +89,7 @@ Check the result on npm: `npm view @consent-kit/cli version` prints the new vers
 
 ## The first release, 0.1.0
 
-The versions are already set to 0.1.0 in every `package.json`; there is no changeset for it, and the first `CHANGELOG.md` entries appear with the next release. So the first release skips steps 1 and 2:
+The versions are already set to 0.1.0 in every `package.json`; there is no changeset for it, and the first `CHANGELOG.md` entries appear with the next release. So the first release skipped steps 1 and 2. It was published on 28 November 2026 and tagged `v0.1.0`; the commands, for reference:
 
 ```sh
 npm login

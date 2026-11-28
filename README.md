@@ -160,6 +160,15 @@ subjectRequests:
 
 ## Packages
 
+A site usually needs the CLI and the storage facade, plus the audit for checking in a browser:
+
+```sh
+npm install @consent-kit/storage vanilla-cookieconsent
+npm install --save-dev @consent-kit/cli @consent-kit/audit
+```
+
+The [tutorial](docs/getting-started.md) starts from an empty folder.
+
 | Package | Directory | What it provides |
 | --- | --- | --- |
 | `@consent-kit/schema` | `packages/schema` | Registry types and JSON Schema, `parseRegistry` / `validateRegistry`, and the semantic diff between two registry versions. |
@@ -197,6 +206,8 @@ The published entry points (`dist/`) are set through `publishConfig` in each `pa
 ```sh
 node packages/cli/dist/bin.js --help
 ```
+
+Every package is published to npm in the `@consent-kit` scope, all at one version. [RELEASING.md](RELEASING.md) describes how a release is versioned with changesets and published.
 
 `examples/static-site` imports files that `consent-kit build` generates (`src/consent.gen/`, git-ignored). `pnpm typecheck` generates them first, so it works on a fresh clone; `pnpm --filter @consent-kit/example-static-site build` builds the whole example site.
 

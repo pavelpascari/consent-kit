@@ -16,6 +16,8 @@
     "check": "pnpm typecheck && pnpm test && pnpm build",
     "generate": "pnpm --filter @consent-kit/guard generate",
     "changeset": "changeset",
+    "release:dry": "pnpm build && pnpm -r --filter './packages/*' publish --dry-run --no-git-checks",
+    "release": "pnpm build && pnpm -r --filter './packages/*' publish --access public",
     "prepare": "husky"
   },
   "devDependencies": {

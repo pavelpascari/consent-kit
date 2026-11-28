@@ -15,6 +15,7 @@ export default {
         'presets',
         'audit',
         'cli',
+        'server',
         'example',
         'deps',
         'release',

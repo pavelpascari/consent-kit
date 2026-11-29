@@ -1,0 +1,42 @@
+# The packages: `pnpm check` (typecheck, unit tests, browser tests, build) on every pull request and push to main.
+# The website has its own workflow (site.yml); releases have release-prepare.yml and release.yml.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    name: check # = the job id, so the check name stays "check"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      # pnpm at the version in package.json's packageManager.
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+
+      # The browser tests drive Chromium through the Playwright that @consent-kit/audit depends on.
+      - name: Chromium
+        run: pnpm --filter @consent-kit/audit exec playwright install --with-deps chromium
+
+      - run: pnpm check

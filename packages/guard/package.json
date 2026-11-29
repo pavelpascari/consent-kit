@@ -1,6 +1,6 @@
 {
   "name": "@consent-kit/guard",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Browser runtime guard for consent-kit: checks cookie, storage, script and iframe writes against the registry and the visitor's consent.",
   "keywords": [
     "consent-kit",

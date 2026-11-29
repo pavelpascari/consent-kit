@@ -1,6 +1,6 @@
 {
   "name": "@consent-kit/schema",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Registry format for consent-kit: types, JSON Schema, validation and semantic diff of a privacy registry.",
   "keywords": [
     "consent-kit",

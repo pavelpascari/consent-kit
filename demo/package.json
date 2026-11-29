@@ -19,12 +19,12 @@
     "deploy": "npm run build && wrangler deploy --env=\"\""
   },
   "dependencies": {
-    "@consent-kit/storage": "^0.1.0",
+    "@consent-kit/storage": "^0.2.0",
     "vanilla-cookieconsent": "^3.3.0"
   },
   "devDependencies": {
-    "@consent-kit/audit": "^0.1.0",
-    "@consent-kit/cli": "^0.1.0",
+    "@consent-kit/audit": "^0.2.0",
+    "@consent-kit/cli": "^0.2.0",
     "esbuild": "^0.28.2",
     "playwright": "^1.65.1",
     "typescript": "^6.0.3",

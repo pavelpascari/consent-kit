@@ -206,8 +206,10 @@ void CookieConsent.run({
   ...cookieConsentConfig,
   onChange: ({ changedCategories }) => {
     storage.clearUnconsented();
-    // A script that already ran cannot be unloaded: reload once something was withdrawn.
-    if (changedCategories.some((category) => !CookieConsent.acceptedCategory(category))) location.reload();
+    // A script that already ran cannot be unloaded: reload once something was withdrawn. Reload in
+    // the next task: CookieConsent fires its cc:onChange event (which sends the consent receipt)
+    // only after this callback returns, and a reload started first can lose that receipt.
+    if (changedCategories.some((category) => !CookieConsent.acceptedCategory(category))) setTimeout(() => location.reload());
   },
 });
 ```

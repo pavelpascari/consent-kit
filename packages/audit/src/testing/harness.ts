@@ -52,7 +52,10 @@ export const failures = (report: AuditReport): { id: CheckId; errors: string[] }
   report.checks
     .filter((check) => check.status === 'fail')
     .map((check) => ({ id: check.id, errors: check.findings.filter((finding) => finding.severity === 'error').map((finding) => finding.message) }));
-export const failed = (report: AuditReport): CheckId[] => report.checks.filter((check) => check.status === 'fail').map((check) => check.id);
+export const failed = (report: AuditReport): CheckId[] => {
+  for (const check of report.checks) if (check.status === 'fail' && check.id === 'consent-receipts') console.error('DIAG', JSON.stringify(check));
+  return report.checks.filter((check) => check.status === 'fail').map((check) => check.id);
+};
 export const findings = (report: AuditReport, id: CheckId): Finding[] => report.checks.find((check) => check.id === id)?.findings ?? [];
 export const errors = (report: AuditReport, id: CheckId): Finding[] => findings(report, id).filter((finding) => finding.severity === 'error');
 export const text = (report: AuditReport): string => renderReport(report).join('\n');

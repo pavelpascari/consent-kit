@@ -1,5 +1,12 @@
 # @consent-kit/storage
 
+## 0.2.1
+
+### Patch Changes
+
+- Updated dependencies [e9e540c]
+  - @consent-kit/schema@0.2.1
+
 ## 0.2.0
 
 ### Patch Changes
